@@ -42,7 +42,7 @@ One teacher for now, so these have no profile key. Add one if a second teacher j
 
 ## `site_settings`
 
-`site_name`, `tagline`, `short_disclaimer` (`text`), `contact_email`, `contact_phone` (`text`, nullable). One row.
+`site_name`, `tagline`, `short_disclaimer` (`text`), `contact_email`, `contact_phone` (`text`, nullable), `alert_email` (`text`, nullable, private: where enquiry alerts go). One row.
 
 ## `courses`
 
@@ -79,6 +79,7 @@ Not content, so it has no slug, status or sort order.
 | `phone`, `message` | `text`, nullable | |
 | `course_id` | `bigint`, nullable | Set null on delete |
 | `status` | `text` | Check: `new` (default), `contacted`, `closed` |
+| `alert_status` | `text` | Check: `off` (default), `pending`, `sent`, `failed` |
 | `consented_at` | `timestamptz` | When consent was given |
 | `created_at` | `timestamptz` | Indexed, for newest-first reading and later deletion of old records |
 

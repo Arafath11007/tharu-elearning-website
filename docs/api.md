@@ -213,6 +213,17 @@ Success is `201`:
 - Enquiries: read, filter, and set a status of `new`, `contacted` or `closed`. The visitor's own words cannot be edited. An enquiry can be deleted, after a confirmation, so a person's request for deletion can be met.
 - Login attempts are rate limited. The session cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` in production.
 
+## Enquiry alerts
+
+Each stored enquiry sends one email to the address in Site settings, "Send enquiry alerts to". That address is private and is never returned by the API.
+
+- The email holds the visitor's name, email, phone, course and question, with a link to the entry in the admin. Replying to it writes to the visitor.
+- It is sent after the enquiry is saved and the visitor has their answer, so a mail problem never loses an enquiry, delays the form or shows an error.
+- A failed send is tried again twice. The admin shows each enquiry's alert as sent, not sent or off.
+- Honeypot and refused enquiries send nothing.
+- The mail server is set with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_SECURITY` and `MAIL_FROM`. Without a server or an address, alerts are off and the admin says so on the enquiries page.
+- Logs never contain the visitor's details, the recipient or the mail password.
+
 ## `GET /health`
 
 `200 {"status": "ok"}` when the database answers, otherwise `503 {"status": "unavailable"}`. Not versioned.
