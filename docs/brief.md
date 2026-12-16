@@ -1,0 +1,149 @@
+# Build brief: EduFex
+
+The owner's brief. The only change is the agent names in section 2, which the owner asked for later.
+
+## 1. Product
+
+EduFex is the website of Rajesh, an online trader in Indian (NSE, BSE) and US (NYSE, Nasdaq) stocks who teaches trading and stock market courses.
+
+The site has two jobs, in this order:
+1. Make a visitor trust Rajesh as a teacher (portfolio).
+2. Help them choose a course and send an enquiry (course showcase).
+
+Audience: beginners and early-stage traders in India, mostly on phones. Language: English. Currency: INR.
+
+Out of scope for now: payments, student login, video hosting, admin panel. Design the code so they can be added later without a rewrite.
+
+## 2. Skills and agents
+
+Before writing any UI, load the `frontend-design` skill and follow its two-pass process (plan, critique against this brief, then build). Use any other installed skill that fits the step, such as testing or code review.
+
+Subagents in `.claude/agents/`:
+
+| Agent | Owns | Must not touch |
+|---|---|---|
+| `strategist` | `docs/design.md`, design tokens, wireframes, copy, visual review | application code |
+| `frontend-developer` | `apps/web` | `apps/api` |
+| `backend-developer` | `apps/api`, database, seed data | `apps/web` |
+| `tester` | tests, accessibility, performance, security; reports findings, does not fix | feature code |
+
+`strategist` and `frontend-developer` have the frontend-design skill. Run `frontend-developer` and `backend-developer` in parallel only after the API contract is written in `docs/api.md`.
+
+## 3. Stack
+
+- Monorepo: `apps/web`, `apps/api`, `docs`, `docker-compose.yml`
+- Web: Next.js (App Router), TypeScript strict, Tailwind CSS, Motion for UI transitions, GSAP ScrollTrigger only if a scroll sequence needs it
+- API: Python, FastAPI, Pydantic v2, SQLAlchemy 2 (async), Alembic, PostgreSQL, managed with `uv`
+- Use current stable versions and check official docs instead of relying on memory
+
+Architecture rules:
+- All editable content (profile, courses, modules, lessons, FAQs, site settings) lives in the database and reaches the web app only through the API. No course text hard-coded in components.
+- Layers: router, service, repository. Keep it plain; no abstractions without a second user.
+- Content tables have `slug`, `status` (draft or published), `sort_order` and timestamps, so a CMS can be added later.
+- Web pages are statically generated with revalidation. Generate TypeScript types from the OpenAPI schema.
+
+API for this phase:
+- `GET /api/v1/profile`
+- `GET /api/v1/courses` (filters: market, level)
+- `GET /api/v1/courses/{slug}`
+- `GET /api/v1/faqs`
+- `POST /api/v1/enquiries` with validation, rate limit and a honeypot field
+- `GET /health`
+
+## 4. Design direction
+
+Idea: **a trader's annotated chart**. Rajesh's skill is reading a chart and explaining what he sees, so the site should feel like sitting beside him while he marks one up: graph paper, pencil notes, precise lines. Calm and exact, never a "get rich" trading floor.
+
+Palette (light theme only for now):
+
+| Token | Hex | Use |
+|---|---|---|
+| paper | `#F3F6F9` | page background, with a faint graph grid in the hero |
+| ink | `#10263F` | text, dark sections |
+| cobalt | `#2352D9` | links, buttons, chart annotations |
+| marigold | `#F0A30A` | highlighter strokes and the one focal mark per screen |
+| gain | `#0F8065` | chart data only |
+| loss | `#C2413B` | chart data only |
+
+Type: **Bricolage Grotesque** for headings, **Instrument Sans** for body and UI, with tabular figures for prices and durations. Self-host through `next/font`. Sentence case. Body line length under 75 characters.
+
+Signature element (spend the boldness here): a **chart replay** in the hero.
+- A custom SVG candlestick chart that draws in once on load.
+- The visitor can scrub through it. Rajesh's notes appear at the entry, stop-loss and exit.
+- A toggle switches between an India example and a US example. One of the two is a losing trade, with a note on what limited the loss.
+- Use invented symbols and synthetic data, labelled "Illustrative example, not a recommendation".
+- Works with touch and keyboard, and has a text equivalent.
+
+Second moment, on the About page: **Rajesh's trading day**, a 24-hour timeline in IST showing the Indian and US sessions, preparation and class hours. Calculate US hours from the `America/New_York` time zone so daylight saving is correct. Mark it as regular session hours, excluding holidays.
+
+Motion rules:
+- Soft easing, 200 to 500 ms for UI, no bouncing.
+- One orchestrated page-load sequence; after that, motion mostly answers the visitor (filtering, expanding the syllabus, form confirmation).
+- Animate only transform and opacity, or SVG stroke.
+- Respect `prefers-reduced-motion` with a complete static version.
+
+This must not look like a generic AI-generated site. Do not use:
+- purple or blue gradient washes, glassmorphism, glowing blobs
+- black background with neon green
+- a hero of big headline plus three stat counters
+- rows of identical rounded cards with icon, title, sentence
+- fade-up on every section
+- tracked all-caps eyebrow labels, one coloured word in a headline, arrows on every button
+- stock photos of bulls, bears or people pointing at screens, emoji as icons
+
+Vary layout by content: courses read as a learning path, the story as an editorial page, the syllabus as an expandable outline. Use a clearly marked image placeholder for Rajesh's photo.
+
+## 5. Pages
+
+1. **Home**: chart replay hero, who Rajesh is, learning path of courses, how a class works, FAQ, enquiry call to action.
+2. **About Rajesh**: story, trading approach, markets covered, trading day, vision, mission.
+3. **Courses**: filter by market and level, compare duration, format, prerequisites and price.
+4. **Course detail** (`/courses/[slug]`): who it is for, who it is not for, outcomes, weekly syllabus, format, price, FAQ, enquiry form with the course preselected.
+5. **Contact**: enquiry form with consent checkbox.
+6. **Disclaimer, Privacy, Terms, Refunds** (draft text marked "needs legal review").
+7. Custom 404.
+
+## 6. Demo content (all placeholder, editable later)
+
+Rajesh: trades Indian and US equities; has traded for 12 years; teaches in small live batches; puts risk control before entries.
+
+Vision: every new trader in India understands the risk before placing the order.
+
+Mission: teach market reading and risk discipline through patient, practical lessons on historical charts, with no tips and no promises.
+
+| Course | Level | Length | Price |
+|---|---|---|---|
+| Market foundations | Beginner | 4 weeks | ₹4,999 |
+| Reading price action | Intermediate | 6 weeks | ₹9,999 |
+| Risk and position sizing | All levels | 3 weeks | ₹5,999 |
+| US stocks from India | Intermediate | 5 weeks | ₹11,999 |
+
+For each, write a realistic syllabus with 3 to 6 lessons per week. For the US course, cover remittance rules, tax and currency risk at a high level and flag facts that need verification.
+
+## 7. Trust and compliance rules
+
+- No profit claims, win rates, guaranteed returns, buy or sell calls, or "live trading" promises.
+- No invented testimonials, student numbers, press logos, certificates or registration numbers. Build the testimonial component but keep it hidden until real ones exist.
+- No live or recent market data. Synthetic chart data only.
+- Show a short risk disclaimer in the footer and on every course page.
+
+## 8. How to work
+
+Work in phases. Commit after each one.
+
+0. **Plan.** `strategist` writes `docs/design.md` (tokens, type scale, wireframes for mobile and desktop, motion list). Write `docs/api.md` and the data model. **Stop and show the owner before building.**
+1. **Foundation.** Scaffold, Docker Compose, migrations, seed script, design tokens, `CLAUDE.md` with commands and conventions.
+2. **Build.** API and static pages in parallel.
+3. **Interaction.** Chart replay, trading day, transitions.
+4. **Review.** Screenshot every page at 375, 768 and 1440 px (use Playwright), have `strategist` critique them against section 4, fix, then have `tester` run its checks.
+
+## 9. Done means
+
+- `docker compose up` starts everything with seeded content, from a clean clone
+- Editing a course in the database changes the site after revalidation
+- Lighthouse mobile: performance 90+, accessibility 95+, SEO 95+
+- No horizontal scroll at 360 px; full keyboard use; visible focus; WCAG AA contrast
+- API tests with pytest; Playwright tests for course filtering and enquiry submission
+- README covering setup, content editing and next steps for the CMS
+
+When something is unclear, choose the simpler option, record it in `docs/decisions.md`, and carry on.

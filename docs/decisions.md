@@ -1,0 +1,31 @@
+# Decisions
+
+Choices made where the brief was silent. Newest at the bottom of each section.
+
+## Process
+
+- **Agent names.** The owner asked for strategist, front-end developer, backend developer and tester. They take over the roles of `designer`, `web-builder`, `api-builder` and `reviewer`.
+- **frontend-design skill is stored in the repository** (`.claude/skills/frontend-design`), copied from the official Anthropic marketplace, so a clean clone has it.
+
+## Design
+
+- **The losing trade is the India example, and it shows first.** Most visitors are in India, and it supports the risk-first message.
+- **The winning example shows no money made.** It gives the planned risk and the planned exit only, so it cannot read as a profit claim. Notes avoid "I bought", since the trades are invented.
+- **"One focal mark per screen" limits all marigold.** The brief allows both highlighter strokes and one focal mark; the stricter reading is simpler.
+- **Form errors use ink, an icon and bold text,** with one highlighted summary. Loss red is for charts only.
+- **Expanding sections open at once and the content fades.** Animating height would break the "transform and opacity only" rule.
+- **The trading day runs from 6 am to 6 am IST,** so the US session is not split at midnight.
+- **No menu button on phones.** Three short links fit beside the name at 360 px.
+- **No GSAP.** Nothing in the plan is tied to scrolling.
+- **Amounts are set in Bricolage Grotesque.** Instrument Sans has no rupee sign.
+
+## API and data
+
+- **Site settings come with `/profile`.** The brief lists no settings endpoint, and every page needs both.
+- **Filters include the wider group.** "India" also shows courses for both markets, and "Beginner" also shows "All levels" courses. Otherwise the risk course would vanish for the people it suits.
+- **Filtering happens in the browser** on the full list, so the Courses page stays static. The API supports the same filters.
+- **Chart replay examples live in the web code,** not the database. They are a drawing with tightly linked numbers, and the brief does not list them as editable content.
+- **Rate limit is kept in memory.** This needs no extra service and stores no IP addresses, but counts reset on restart and it needs a single API process. Move it to Redis before running several.
+- **The web app builds when its container starts,** after the API is healthy. Static pages need the seeded API, which does not exist while Docker images are being built. The first start is slower as a result.
+- **Pages refresh every 60 seconds.** A direct database edit cannot notify the web app. A CMS can trigger it at once later.
+- **Enquiries are only stored.** The brief asks for no email or WhatsApp alert, so new ones are read from the database for now.
