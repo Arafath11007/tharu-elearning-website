@@ -1,0 +1,74 @@
+# Works from a clean clone with no .env file. Every value containing "dev-only"
+# is a development default, and the API refuses to start with one of them when
+# ENVIRONMENT=production. Copy .env.example to .env to change anything.
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: edufex
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev-only-database}
+      POSTGRES_DB: edufex
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edufex -d edufex -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: ./apps/api
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+asyncpg://edufex:${POSTGRES_PASSWORD:-dev-only-database}@db:5432/edufex
+      SECRET_KEY: ${SECRET_KEY:-dev-only-secret-key}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-dev-only-admin}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      WEB_URL: ${WEB_URL:-http://web:3000}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-dev-only-revalidate}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      ENQUIRY_RATE_LIMIT: ${ENQUIRY_RATE_LIMIT:-10}
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - media:/data/media
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
+    restart: unless-stopped
+
+  # Builds the site each time it starts, so it is ready a little after the API.
+  web:
+    build: ./apps/web
+    environment:
+      API_URL: http://api:8000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      SITE_URL: ${SITE_URL:-http://localhost:3000}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-dev-only-revalidate}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/robots.txt"]
+      interval: 5s
+      timeout: 5s
+      start_period: 180s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  media:

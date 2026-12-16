@@ -1,0 +1,27 @@
+@layer components {
+  .form { max-width: 40rem; }
+  .form-row { margin-bottom: 24px; }
+  .input {
+    display: block; width: 100%; min-height: 48px; padding: 12px; border: 1px solid var(--color-control); border-radius: var(--radius-press);
+    background: var(--color-sheet); color: var(--color-ink); font-size: 1rem; line-height: 1.375rem;
+    &:hover { border-color: var(--color-ink); }
+    &:read-only:not(select) { background: var(--color-paper); }
+    &[aria-invalid] { border: 2px solid var(--color-ink); padding: 11px; }
+  }
+  textarea.input { resize: vertical; }
+  .select { position: relative; &[inert] .input { background: var(--color-paper); } > svg { position: absolute; right: 16px; top: 50%; margin-top: -4px; pointer-events: none; } }
+  .select .input { appearance: none; padding-right: 40px; text-overflow: ellipsis; }
+  .consent {
+    display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding-block: 8px;
+    input { appearance: none; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 1px 0 0; border: 1px solid var(--color-control); border-radius: 4px; background: var(--color-sheet); }
+    input:hover { border-color: var(--color-ink); }
+    input[aria-invalid] { border: 2px solid var(--color-ink); }
+    input:checked { background: var(--color-ink); border-color: var(--color-ink); }
+    input:checked::after { content: ""; width: 12px; height: 7px; margin-top: -4px; border: solid var(--color-sheet); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg); }
+    @media (forced-colors: active) { input { appearance: auto; } input:checked::after { display: none; } }
+  }
+  .form-notice { display: flex; gap: 12px; margin-bottom: 32px; padding: 16px; border: 2px solid var(--color-ink); background: var(--color-marigold-wash); }
+  .form-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .sent { animation: fade-in 200ms var(--ease-soft); }
+  .sent-stroke { margin-top: 8px; path { stroke: var(--color-marigold); stroke-width: 8; stroke-dasharray: 1; animation: draw-line 350ms var(--ease-soft) 200ms backwards; } }
+}

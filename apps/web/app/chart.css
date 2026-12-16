@@ -1,0 +1,126 @@
+/* Candlestick chart and its replay. Geometry is in lib/chart.ts. */
+@layer components {
+  .chart-box { container-type: inline-size; }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart-wide { display: none; }
+  @container (width >= 560px) {
+    .chart-wide { display: block; }
+    .chart-narrow { display: none; }
+  }
+  .chart-label { position: absolute; font-size: 0.875rem; line-height: 1.25rem; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--color-ink-muted); }
+  .chart-price { transform: translateY(-50%); padding-left: 8px; }
+
+  .chart line, .chart rect, .chart path { vector-effect: non-scaling-stroke; }
+  .chart .reveal { vector-effect: none; }
+  .chart .grid-line { stroke: var(--color-grid); stroke-width: 1; }
+  .chart .axis-line { stroke: var(--color-control); stroke-width: 1; }
+  .chart .wick { stroke-width: 1.5; }
+  .chart .rising .wick { stroke: var(--color-gain); }
+  .chart .falling .wick { stroke: var(--color-loss); }
+  .chart .rising .body { fill: var(--color-paper); stroke: var(--color-gain); stroke-width: 1.5; }
+  .chart .falling .body { fill: var(--color-loss); }
+  .chart .risk { fill: var(--color-marigold-wash); }
+  .chart .note-line { stroke: var(--color-cobalt); stroke-width: 1.5; fill: none; }
+  .chart .marker circle { fill: var(--color-cobalt); }
+  .chart .marker text { fill: var(--color-sheet); font: 600 14px var(--font-body); text-anchor: middle; dominant-baseline: central; }
+  .chart-narrow .marker text { font-size: 12px; }
+
+  /* Replay layout */
+  .replay-body {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 8px;
+    background: var(--color-paper);
+  }
+  .replay-plot { grid-column: 1 / -1; min-width: 0; }
+  .replay-button {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; margin-top: 16px; padding: 4px;
+    border: 1px solid var(--color-control); border-radius: var(--radius-press);
+    background: var(--color-sheet); font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; white-space: nowrap;
+    &:hover { background: var(--color-cobalt-wash); }
+    &[aria-current] { box-shadow: inset 0 0 0 1px var(--color-cobalt); border-color: var(--color-cobalt); }
+  }
+  .step-number {
+    display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--color-cobalt); color: var(--color-sheet); font: 600 0.875rem/1 var(--font-body); font-variant-numeric: tabular-nums;
+    @media (forced-colors: active) { border: 1px solid CanvasText; }
+  }
+  .replay-button .step-number { width: 18px; height: 18px; font-size: 0.75rem; }
+  .replay-note {
+    grid-row: 3; grid-column: 1 / -1; min-height: 152px; padding-top: 12px;
+    color: var(--color-cobalt); font-size: 1rem; line-height: 1.5rem; font-weight: 500;
+    opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease-soft);
+    &[data-active] { opacity: 1; visibility: visible; }
+    &:not([data-active]) { transition: none; }
+  }
+  .replay-note-title { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-weight: 600; }
+  .replay-leader { display: none; }
+
+  @media (width < 48rem) and (scripting: none) {
+    .replay-note { grid-row: auto; min-height: 0; &[data-reached] { opacity: 1; visibility: visible; } }
+  }
+
+  @media (width >= 48rem) {
+    .replay-body { column-gap: 24px; }
+    .replay-button { justify-self: start; padding: 8px 14px 8px 10px; font-size: 1rem; line-height: 1.5rem; gap: 8px; }
+    .replay-button .step-number { width: 22px; height: 22px; font-size: 0.875rem; }
+    .replay-note {
+      grid-column: var(--slot); min-height: 8rem; padding-top: 8px;
+      &[data-reached] { opacity: 1; visibility: visible; transition: opacity 200ms var(--ease-soft); }
+    }
+    .replay-note-title { display: none; }
+  }
+
+  @media (width >= 90rem) {
+    .replay-body {
+      position: relative; padding-top: 8px; column-gap: 24px;
+      grid-template-columns: 930px 294px;
+      grid-template-rows: repeat(3, 44px 124px) auto;
+    }
+    .replay-plot { grid-column: 1; grid-row: 1 / -1; }
+    .replay-button { grid-column: 2; grid-row: calc(var(--slot) * 2 - 1); margin-top: 0; }
+    .replay-note { grid-column: 2; grid-row: calc(var(--slot) * 2); min-height: 0; }
+    .replay-leader {
+      display: block; position: absolute; left: 0; top: 8px; width: 1248px; height: 424px; overflow: visible; pointer-events: none;
+      path { fill: none; stroke: var(--color-cobalt); stroke-width: 1.5; stroke-dasharray: 1; }
+      &[data-draw] path { animation: draw-line 250ms var(--ease-soft); }
+      circle { fill: var(--color-cobalt); }
+    }
+  }
+
+  /* The thumb's centre sits under the candle of its day. */
+  .replay-hit { position: absolute; inset: 0 auto 0 0; width: calc(100% * 276 / 328); touch-action: pan-y; cursor: crosshair; }
+  .replay-slider { position: relative; height: 44px; width: calc(100% * 276 / 328); }
+  @container (width >= 560px) { .replay-slider, .replay-hit { width: calc(100% * 864 / 930); } }
+  .replay-slider input {
+    position: absolute; left: calc(100% / 48 - 14px); width: calc(100% - 100% / 24 + 28px); height: 44px; margin: 0;
+    appearance: none; background: none; touch-action: pan-y; cursor: grab;
+    &:active { cursor: grabbing; }
+    &:focus-visible { outline: none; }
+    /* The line runs from the first candle to the last. */
+    &::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(var(--color-control) 0 0) center / calc(100% - 28px) 2px no-repeat; }
+    &::-moz-range-track { height: 2px; background: linear-gradient(var(--color-control) 0 0) center / calc(100% - 28px) 2px no-repeat; }
+    &::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -13px; border-radius: 50%; background: var(--color-cobalt); }
+    &::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--color-cobalt); }
+    &:hover::-webkit-slider-thumb { background: var(--color-cobalt-deep); }
+    &:hover::-moz-range-thumb { background: var(--color-cobalt-deep); }
+    &:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--color-cobalt); outline-offset: 3px; }
+    &:focus-visible::-moz-range-thumb { outline: 3px solid var(--color-cobalt); outline-offset: 3px; }
+    @media (forced-colors: active) { appearance: auto; }
+  }
+
+  .replay-swap { transition: opacity 200ms var(--ease-soft); }
+  .replay-swap[data-leaving] { opacity: 0; transition-duration: 120ms; }
+
+  /* One load sequence, 1.48 s in all. It is CSS, so it does not wait for JavaScript. */
+  @media (prefers-reduced-motion: no-preference) {
+    .intro .candle { animation: candle-in 240ms var(--ease-soft) both; animation-delay: calc(var(--i) * 30ms); }
+    .intro .reveal { stroke-dasharray: var(--length); animation: reveal-line 300ms var(--ease-soft) 930ms both; }
+    .intro .late { animation: fade-in 250ms var(--ease-soft) 1230ms both; }
+  }
+}
+@keyframes candle-in { from { opacity: 0; transform: scaleY(0); } }
+@keyframes reveal-line { from { stroke-dashoffset: var(--length); } to { stroke-dashoffset: 0; } }
+@keyframes draw-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

@@ -1,0 +1,36 @@
+/* The only place with palette values. docs/design.md section 2 says where each one may be used. */
+@theme {
+  --color-*: initial;
+  --color-paper: #f3f6f9;
+  --color-ink: #10263f;
+  --color-cobalt: #2352d9;
+  --color-marigold: #f0a30a;
+  --color-gain: #0f8065;
+  --color-loss: #c2413b;
+  --color-sheet: #ffffff;
+  --color-ink-muted: #4a5e75;
+  --color-rule: #cbd6e2;
+  --color-grid: #e2e9f0;
+  --color-control: #6b7f95;
+  --color-cobalt-deep: #1a3fad;
+  --color-cobalt-wash: #e3eafb;
+  --color-marigold-wash: #fbe3b0;
+  --color-ink-muted-inv: #b3c2d2;
+  --color-link-inv: #a9beff;
+  --color-rule-inv: #34506e;
+
+  --font-*: initial;
+  --font-display: var(--font-bricolage-display);
+  --font-heading: var(--font-bricolage-heading);
+  --font-body: var(--font-instrument);
+
+  --breakpoint-*: initial;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 90rem;
+
+  --radius-*: initial;
+  --radius-press: 8px;
+
+  --ease-soft: cubic-bezier(0.2, 0, 0, 1);
+}

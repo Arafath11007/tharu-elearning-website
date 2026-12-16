@@ -1,0 +1,203 @@
+@import "tailwindcss";
+@import "./tokens.css";
+@import "./chart.css";
+@import "./drawings.css";
+@import "./forms.css";
+
+/* Instrument Sans has no rupee sign. This is the one from the heading cut. */
+@font-face {
+  font-family: "InstrumentSans";
+  src: url("../fonts/rupee.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+20B9;
+}
+
+@utility type-display {
+  font: 700 2.875rem/2.75rem var(--font-display);
+  letter-spacing: -0.01em;
+  text-wrap-style: balance;
+  @media (width >= 48rem) { font-size: 4.5rem; line-height: 4.25rem; }
+  @media (width >= 64rem) { font-size: 5.5rem; line-height: 5.25rem; }
+}
+@utility type-title {
+  font: 700 2.5rem/2.5rem var(--font-display);
+  letter-spacing: -0.01em;
+  text-wrap-style: balance;
+  @media (width >= 48rem) { font-size: 4rem; line-height: 3.875rem; }
+  @media (width >= 64rem) { font-size: 4.5rem; line-height: 4.375rem; }
+}
+@utility type-section {
+  font: 700 2.125rem/2.25rem var(--font-display);
+  letter-spacing: -0.005em;
+  text-wrap-style: balance;
+  @media (width >= 48rem) { font-size: 3rem; line-height: 3rem; }
+}
+@utility type-item {
+  font: 600 1.25rem/1.625rem var(--font-heading);
+  text-wrap-style: balance;
+  @media (width >= 48rem) { font-size: 1.375rem; line-height: 1.75rem; }
+}
+@utility type-opening {
+  font-size: 1.25rem;
+  line-height: 1.875rem;
+  @media (width >= 48rem) { font-size: 1.5rem; line-height: 2.25rem; }
+}
+@utility type-lead {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  @media (width >= 48rem) { font-size: 1.25rem; line-height: 2rem; }
+}
+@utility type-body {
+  font-size: 1rem;
+  line-height: 1.625rem;
+  @media (width >= 48rem) { font-size: 1.0625rem; line-height: 1.75rem; }
+}
+@utility type-ui {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+@utility type-small {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply type-body;
+    font-family: var(--font-body);
+    font-synthesis: none;
+    --gutter: 1rem;
+    @media (width >= 48rem) { --gutter: 1.5rem; }
+    @media (width >= 64rem) { --gutter: 3rem; }
+  }
+  p, li, dd { text-wrap-style: pretty; }
+  a { color: var(--color-cobalt); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { color: var(--color-cobalt-deep); text-decoration-thickness: 2px; }
+  button, label, summary, input[type="radio"], input[type="checkbox"], select { cursor: pointer; }
+  button, a, summary, label { touch-action: manipulation; }
+  :focus-visible { outline: 3px solid var(--color-cobalt); outline-offset: 3px; }
+  .on-ink :focus-visible { outline-color: var(--color-link-inv); }
+  [tabindex="-1"]:focus-visible { outline-offset: 6px; }
+  /* Without JavaScript every week of the syllabus is open. Tailwind hides [hidden] in this layer. */
+  @media (scripting: none) { .week-panel[hidden] { display: block !important; } }
+  ::selection { background: var(--color-ink); color: var(--color-sheet); }
+}
+
+@layer components {
+  .page { width: 100%; max-width: calc(78rem + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+  .cols {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 1rem;
+    @media (width >= 48rem) { grid-template-columns: repeat(8, minmax(0, 1fr)); column-gap: 1.5rem; }
+    @media (width >= 64rem) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  }
+  :where(.cols) > :where(*) { grid-column: 1 / -1; min-width: 0; }
+  .section { margin-top: 4.5rem; @media (width >= 48rem) { margin-top: 6rem; } }
+  .before-drawing { @media (width >= 64rem) { margin-top: 9rem; } }
+  .read { max-width: 65ch; }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  .button {
+    @apply type-ui;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 12px 20px;
+    border-radius: var(--radius-press);
+    background: var(--color-cobalt);
+    color: var(--color-sheet);
+    text-decoration: none;
+    transition: transform 100ms var(--ease-soft);
+    &:hover, &:active { background: var(--color-cobalt-deep); color: var(--color-sheet); }
+    &:active { transform: scale(0.98); }
+    @media (forced-colors: active) { border: 1px solid ButtonText; }
+  }
+  .button-on-ink {
+    background: var(--color-link-inv);
+    color: var(--color-ink);
+    &:hover, &:active { background: var(--color-paper); color: var(--color-ink); }
+  }
+  .text-button {
+    color: var(--color-cobalt);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    &:hover { color: var(--color-cobalt-deep); text-decoration-thickness: 2px; }
+  }
+  /* A text link that stands alone gets the full touch height. */
+  .standalone { @apply type-ui; display: inline-flex; align-items: center; min-height: 48px; }
+
+  .highlight {
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    margin-inline: -0.1em;
+    padding-inline: 0.1em;
+    background: linear-gradient(transparent 40%, var(--color-marigold) 40%, var(--color-marigold) 94%, transparent 94%);
+  }
+
+  /* Joined segments made from native radio groups */
+  .segments {
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
+    max-width: 100%;
+  }
+  .segment {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--color-control);
+    margin-left: -1px;
+    background: var(--color-sheet);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    white-space: nowrap;
+    &:first-of-type { margin-left: 0; border-radius: var(--radius-press) 0 0 var(--radius-press); }
+    &:last-of-type { border-radius: 0 var(--radius-press) var(--radius-press) 0; }
+    &:hover { background: var(--color-cobalt-wash); }
+    &:has(:checked) { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-sheet); font-weight: 600; z-index: 1; }
+    &:has(:focus-visible) { outline: 3px solid var(--color-cobalt); outline-offset: 3px; z-index: 2; }
+    input { position: absolute; inset: 0; margin: 0; opacity: 0; }
+    @media (forced-colors: active) { &:has(:checked) { outline: 2px solid Highlight; outline-offset: -4px; } }
+  }
+
+  .disclosure-icon line:last-child { transform-origin: center; transform-box: view-box; transition: transform 200ms var(--ease-soft); }
+  [aria-expanded="true"] .disclosure-icon line:last-child,
+  details[open] > summary .disclosure-icon line:last-child { transform: rotate(90deg); }
+  details[open] > .fade-open, .fade-open[data-opened] { animation: fade-in 200ms var(--ease-soft); }
+  summary::-webkit-details-marker { display: none; }
+  summary { list-style: none; }
+
+  .graph-paper {
+    --line: var(--color-grid);
+    background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+    background-size: 24px 24px;
+    background-position: var(--gutter) 0;
+    /* 78rem is 52 cells, so from here the content's left edge is 26 cells left of the middle. */
+    @media (width >= 84rem) { background-position: calc(50% + 12px) 0; }
+  }
+}
+
+@keyframes fade-in { from { opacity: 0; } }
+
+@media (scripting: none) {
+  .needs-js { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .button:active { transform: none; }
+}
