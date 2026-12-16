@@ -18,14 +18,16 @@ Choices made where the brief was silent. Newest at the bottom of each section.
 - **The trading day runs from 6 am to 6 am IST,** so the US session is not split at midnight.
 - **The chosen weekday stands for its next date,** which settles New York's clock. This replaces the winter and summer toggle.
 - **The teacher area stays on About,** with anchors. His story and the proof for it answer one question, and a separate page would hold only empty slots for now.
-- **Credentials are shown as claim, line and proof.** An entry without a document is labelled as his own statement. `years_trading` is treated that way too.
+- **Rajesh's years of experience are stated as a fact, in the first person.** "I have traded Indian and US stocks for 12 years" shows whose words they are without casting doubt. The owner must confirm the number before launch.
+- **A line connects a credential to its proof when there is a document.** Without one, the page offers "Ask Rajesh for a copy". All empty slots share one marked box.
 - **Empty slots ignore what is typed in the admin.** The web app writes their text from the entry's kind, so a half-filled entry cannot look real.
 - **Example hours never produce a next live session.** They appear dashed and labelled.
 - **The stand-in photo has fixed alt text** ("Placeholder portrait, not Rajesh") and its caption sits inside the picture.
-- **Courses has a "time you have each week" control.** Self-paced courses have no fixed length, so this answers the question a fixed number cannot.
+- **Courses asks "How many hours a week do you have?"** Self-paced courses have no fixed length, so this answers the question a fixed number cannot.
 - **Home requests each course's details at build time,** to draw study time per week. This needs no new API field.
 - **Two fixed cuts of Bricolage Grotesque replace the variable file,** loaded with `next/font/local`. They add a condensed headline style and cut the font download from 139 KB to 64 KB.
 - **No menu button on phones.** Three short links fit beside the name at 360 px.
+- **The risk disclaimer on course pages sits in the price panel,** beside the price and button, and not again after the form. The Courses list relies on the footer.
 - **No GSAP.** Nothing in the plan is tied to scrolling.
 - **Amounts are set in Bricolage Grotesque.** Instrument Sans has no rupee sign.
 

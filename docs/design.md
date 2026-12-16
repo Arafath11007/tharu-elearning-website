@@ -8,18 +8,18 @@ For developers to build from. `docs/brief.md` wins wherever this file disagrees,
 
 How that becomes layout:
 
-- **Every page draws its own content.** Home replays a trade. About links each claim to its proof. Courses shows how many weeks a course takes in the time you have. A course page charts its own lessons. Take the content away and the drawing has nothing to show.
+- **Every page draws its own content.** Home replays a trade. About opens with his experience in his own words and draws a line from each paper to its proof. Courses shows how many weeks a course takes in the time you have. A course page charts its own lessons. Take the content away and the drawing has nothing to show.
 - **Plot and margin.** Wide pages use 9 columns for the subject and 3 on the right for notes or facts about it, where a chart keeps its price axis. On a phone, a note comes directly after the thing it explains. A margin with nothing useful to say stays empty.
 - **Lengths are real.** A course is as wide as its weeks, a lesson bar as tall as its minutes, a session as long as its hours. No line, tick or number is there for decoration.
 - **The first example loses.** The hero opens on a losing trade and explains what kept the loss small.
-- **The teacher is checked first.** What has no proof says so, in the same plain way.
+- **The teacher speaks first.** Facts about Rajesh are said plainly, in his own voice. Papers can be opened. What is missing is marked once, clearly, and never six times.
 - **Read square, press round.** Plotted things, tables and panels have square corners. Things you can press or type in have an 8 px radius.
 
 | Page | What you remember | Comes from | Marigold mark |
 |---|---|---|---|
 | Home | A losing trade you can replay | The teaching method | Risk band in the chart |
-| About | Claims with lines drawn to their proof, then the next live time set very large | `credentials`, `milestones`, `schedule` | Highlighter on the next live time, when one exists |
-| Courses | Choose your weekly hours and every course length changes | `total_minutes` | None |
+| About | "I have traded Indian and US stocks for 12 years" set very large, his papers with lines to their proof, then the next live time | `years_trading`, `credentials`, `milestones`, `schedule` | Highlighter on the next live time, when one exists |
+| Courses | "How many hours a week do you have?" Every course is drawn at your answer, with the weeks in large type | `total_minutes` | None |
 | Course | The course drawn as a chart, one bar per lesson | `modules[].lessons[]` | Highlighter on "Who it is not for" |
 | Contact | What happens after you press send | The process | Error summary or sent message only |
 | 404 | A chart with a candle missing | The error itself | Outline of the gap |
@@ -168,6 +168,7 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
 | A losing trade: Tilvara Textiles    |  h2
 | Illustrative example, not a         |
 | recommendation                      |
+| Drag across the chart to replay it  |
 | Day 15            Closed at ₹401.00 |
 | |  |¦|               (3)      | 420 |
 | |¦ ¦|  |¦|¦   (2)¦|¦          | 410 |  plot 240 high
@@ -184,6 +185,10 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
 | Who is teaching             (h2)    |
 | [photo 4:5, 240 wide]               |
 | first paragraph of story            |
+| Experience   12 years of trading    |  facts, see below
+| Markets      Indian stocks, US...   |
+| First rule   Start with the loss    |
+| Teaches      four course links      |
 | Read Rajesh's story                 |
 | See his experience and certificates |
 |                                     |
@@ -227,6 +232,7 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
                                                  [See the courses] Ask a question
  A losing trade: Tilvara Textiles      [ India example | US example ]
  Illustrative example, not a recommendation      Day 24  Closed at ₹388.00
+ Drag across the chart to replay it, day by day   (weight 600, ink)
  +------------------------ 930 ---------------+---- 294 --------+
  |  |¦|       (2)¦|                       420 | (1) Stop-loss   |
  | |¦ ¦|  |¦|¦    ¦|¦  (3)                410 |     note        |
@@ -241,7 +247,15 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
  v Read this trade as text
 
  [photo 4:5]   Who is teaching                                        photo cols 1-4
- (330 x 412)   First paragraph of his story, 65ch                     text cols 6-11
+ (408 x 510)   First paragraph of his story, 65ch                     text cols 6-12
+               -----------------------------------------------
+               Experience    12 years of trading                      label 144 wide,
+               -----------------------------------------------        value in `heading`
+               Markets       Indian stocks, US stocks                 22/28, 12 above and
+               -----------------------------------------------        below, 1 px rules
+               First rule    Start with the loss
+               -----------------------------------------------
+               Teaches       four course titles, links, 17/28
                Read Rajesh's story    See his experience and certificates
 
  Four courses, in the order to take them
@@ -270,7 +284,9 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
  footer
 ```
 
-768: the headline takes the full width, the lead goes below it, notes sit under the chart in three columns. From 768 to 1023 the path uses the phone layout; from 1024 it uses the wide one.
+**Who is teaching** is a `<dl>` filled from the API: `years_trading`, `markets[].title`, `approach[0].title` and the course titles. A row with no data does not render. Values are 20/26 on phones, with the label above the value.
+
+768: the headline takes the full width, the lead goes below it, notes sit under the chart in three columns. From 768 to 1023 the path uses the phone layout with bars up to 300 long and the text starting at 332; from 1024 it uses the wide one.
 
 **The learning path.** Column width is the course's length, so no two need match and nobody has to be told which course is longest. At 1248 one week is 69.3 wide.
 
@@ -290,37 +306,43 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
 | [photo, full width 4:5]             |
 | |Placeholder photo|                 |  caption inside the image
 | Opening paragraph, 20/30            |
+| rest of the story                   |
 | On this page: Experience and        |
 | certificates, How he trades,        |
 | Weekly timetable                    |
-| rest of the story                   |
 |                                     |
-| Check the teacher first     (h2)    |  id="record"
-| how many entries can be checked     |
-| Experience                  (h3)    |
-| Trading Indian and US stocks        |
-| He says he has traded for 12 years. |
-|  :                                  |  dashed leader, 24 high
-| Rajesh's own statement              |
-| ----------------------------------- |
-| Career history to be added          |  muted
-|  '                                  |  12 px stub, stops short
+| I have traded               (h2)    |  46/44, id="record"
+| Indian and US                       |
+| stocks for 12 years.                |
+| Indian stocks               (h3)    |
+|   body                              |
+| US stocks                   (h3)    |
+|   body                              |
+|                                     |
+| {group}                     (h3)    |  only groups with a real entry
+| {title}                             |
+| Certificate, issued {date}          |
+|  |                                  |  solid leader, 24 high
+| +-o-------------------------------+ |
+| | You can check this              | |
+| | Open the document (PDF)         | |
+| +---------------------------------+ |
+|                                     |
 | +- - - - - - - - - - - - - - - - -+ |
-| | Nothing to check yet            | |
+| | Not published yet       (h3)    | |  one box for all empty slots
+| | Rajesh's history and papers...  | |
+| | Career history to be added      | |  41 high each
+| | Teaching history to be added    | |
+| | Registration to be added ...    | |
 | +- - - - - - - - - - - - - - - - -+ |
-| Registrations / Certificates and    |
-| education / Track record ...        |
+| Trading results are not shown...    |  small
 |                                     |
 | How he trades               (h2)    |
-| Markets he covers           (h2)    |
-|                                     |
 | When you can reach Rajesh live      |  id="timetable"
 | Next live session                   |
 | ##Thursday, 7:30 pm##               |  44/44, highlighter
-| Live class, until 8:30 pm IST       |
-| Live sessions are for students...   |
 | Rajesh's week               (h3)    |
-| [Mon][Tue][Wed][Thu][Fri][Sat][Sun] |  46 wide each
+| [Mon][Tue][Wed][Thu][Fri][Sat][Sun] |
 | vertical 24 hour timeline (sec. 7)  |
 | v Read the week as text             |
 | Vision / Mission                    |
@@ -335,19 +357,12 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
  408 x 510        On this page: Experience and certificates, How he trades, Weekly timetable
  |Placeholder photo|
 
- Check the teacher first                                                  id="record"
- {count line}, body, 60ch
+ I have traded Indian and                                                 id="record"
+ US stocks for 12 years.                     h2 in `display` 88/84, max 1036 wide
 
- Experience          <- h3, cols 1-12, 48 above, 8 below
- -----------------------------------------------------------------------------------
- Trading Indian and US stocks    - - - - - - - - -    Rajesh's own statement
- He says he has traded for                            No document is published for this.
- 12 years.
- -----------------------------------------------------------------------------------
- Career history to be added      ----                 +- - - - - - - - - - - - - -+
- (muted)                         (48 px, stops)       | Nothing to check yet      |
-                                                      +- - - - - - - - - - - - - -+
- Certificates and education
+ Indian stocks, cols 1-6                     US stocks, cols 7-12         48 above
+
+ {group}             <- h3, only when it has a real entry. 48 above, 8 below
  -----------------------------------------------------------------------------------
  {title}                         ------------------o  +---------------------------+
  Certificate, issued {date}                           | You can check this        |
@@ -357,11 +372,17 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
                                                       +---------------------------+
  claim: cols 1-5                 leader: cols 6-7     proof: cols 8-12
 
- How he trades
+ +- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -+
+ | Not published yet        Career history     Teaching history   Registration     |
+ | Rajesh's history...      to be added        to be added        to be added      |
+ |                          Certificate        Education          Documents        |
+ |                          to be added        to be added        to be added      |
+ +- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -+
+ Trading results are not shown. Past results say little about what you would make or lose.
+
+ How he trades (h2 at item size)
  {title} at 48/48, cols 1-6                  {body}, cols 8-12, level with the title's
  {title}                                     first line. 48 between points, no rules.
-
- Markets he covers      Indian stocks (cols 1-6)     US stocks (cols 7-12)
 
  When you can reach Rajesh live                                           id="timetable"
  Next live session
@@ -370,63 +391,73 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
  Rajesh's week      [Mon][Tue][Wed][Thu][Fri][Sat][Sun]
  horizontal 24 hour timeline, full 1248 (section 7)
 
- Vision   sentence at 48/52 `display`, cols 1-10
- Mission  lead size, cols 5-11
+ Vision   (h2 at item size) sentence at 48/52 `display`, cols 1-10
+ Mission  (h2 at item size) lead size, cols 5-11
 ```
 
-768: photo cols 1–3 beside the opening; record rows use cols 1–4 for the claim and 5–8 for the proof with a 24 px leader between; the timeline is vertical.
+768: photo cols 1-3 beside the opening; proof rows use cols 1-4 for the claim and 5-8 for the proof with a 24 px leader between; the empty box lists its slots in two columns; the timeline is vertical.
 
-**Why About and not a separate page.** The story is what Rajesh says about himself, and the record is whether you can check it. They answer one question, so a visitor should not have to change page between them. A separate page would also hold only empty slots until documents arrive. The anchors `/about#record` and `/about#timetable` can be linked from anywhere, and the record can move to its own page later without a redesign.
+**Why About and not a separate page.** His story, his experience and his papers answer one question: should I learn from him? The anchors `/about#record` and `/about#timetable` can be linked from anywhere, and the record can move to its own page later without a redesign.
 
-"Vision" and "Mission" are real h2 headings. If `approach` or `markets` is empty, its section does not render.
+`markets` has no heading of its own: the two markets explain the sentence above them. "How he trades", "Vision" and "Mission" are real h2 headings. If `approach` is empty, its section does not render.
 
 ### Courses, 375
 
 ```
 | Courses                     (h1)    |
 | Compare what each course covers...  |
-| Time you have each week             |
-| [Suggested pace]                    |
-| [1 h] [2 h] [3 h] [5 h]             |
 | Market  [All] [India] [US]          |
 | Level   [All][Beginner][Intermediate]
 | 4 courses                           |
-| ----------------------------------- |
-| Market foundations                  |
+|                                     |
+| How many hours a week do            |  h2, 34/36
+| you have?                           |
+| [Suggested][ 1 ][ 2 ][ 3 ][ 5 ]     |  48 high, directly above the list
+| =================================== |  1.5 ink
+| Market foundations          (h3)    |
 | summary                             |
-| ####                       4 weeks  |  one cell = one week
-| Lessons     9 h in 18 lessons       |
-| How         Recorded, at your pace  |
-| Level       Beginner                |
-| Market      India                   |
-| Before you start   ...              |
-| Price       ₹4,999                  |
-| ----------------------------------- |
+| #### #### #### ####                 |  one cell = one week, 28 high
+| 4 weeks                             |  `display` 34/36
+| 4 h 51 min in 19 lessons            |
+| ₹4,999                              |
+| How you study                       |
+| Recorded, at your own pace          |
+| Level, market                       |
+| Beginner, India                     |
+| Before you start                    |
+| None. You need a phone...           |
+| =================================== |
 ```
 
 ### Courses, 1440
 
 ```
- Courses (72/70)                 Time you have each week
- Compare what each...            [Suggested pace][1 hour][2 hours][3 hours][5 hours]
- cols 1-5                        cols 6-12
-                                 Market [All][India][US]   Level [All][Beginner][Intermediate]
+ Courses (72/70)                                    Market [All][India][US]
+ Compare what each course covers...                 Level  [All][Beginner][Intermediate]
+ cols 1-5                                           cols 7-12
+
  4 courses
- Course                Time to finish          How you      Level,    Before     Price
-                       2   4   6   8  10  12   study        market    you start
- ------------------------------------------------------------------------------------
- Market foundations    ████  4 weeks           Recorded,    Beginner  Nothing    ₹4,999
- summary               9 h in 18 lessons       at your pace India     needed
- ------------------------------------------------------------------------------------
- Reading price action  ██████  6 weeks         ...
- ------------------------------------------------------------------------------------
+ How many hours a           [Suggested][ 1 ][ 2 ][ 3 ][ 5 ]
+ week do you have? (48/48)  56 high, `heading` 22/28, 24 side padding
+ ==================================================================================== 1.5 ink
+ Market foundations         [##][##][##][##]  4 weeks                          ₹4,999
+ summary                    40 high           48/48 `display`
+                            4 h 51 min in 19 lessons
+                            How you study    Level, market    Before you start
+                            Recorded, at     Beginner,        None. You need a phone or
+                            your own pace    India            computer and a notebook.
+ ====================================================================================
+ Reading price action       [##][##][##][##][##][##]  6 weeks                  ₹9,999
+ ...
+ ====================================================================================
  Weeks count lesson time only. Practice on your own charts takes longer.
- Risk disclaimer
 ```
 
-- A real `<table>` from 1024 up, with a hidden caption and `scope` on headers. Below 1024, entries with `<dl>` pairs, two per row from 768. One React data source; CSS shows one and hides the other with `display: none`.
-- Columns at 1248: 320, 372, 156, 128, 152, 120. Price is right-aligned. The course name is the link and covers the row with `::after`. Row hover is `cobalt-wash`.
-- The week cells work as described in section 5, "Time to finish".
+- One `<ul>` of courses at every width, laid out with grid; the separate table and phone list go. Each course is an `<li>` with an h3 link and a `<dl>`.
+- **1024 and up:** columns 396, 1fr, 120, gap 24. The name and summary span both rows of the right side, so a long summary adds no gap. Facts sit under the weeks in three columns, 168, 144 and the rest, 16 above. They line up from course to course, so they can still be compared. 24 above and 32 below each course. Price at the right, top, in `heading`.
+- **768 to 1023:** name, summary and price on top (price right), then weeks and facts at full width, facts in three columns.
+- The name is the link and covers the course with `::after`. Hover is `cobalt-wash`.
+- The risk disclaimer is in the footer only. The brief asks for a second one on course pages, not here.
 
 ### Course detail, 375
 
@@ -438,33 +469,29 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
 | [Ask about this course]             |  jumps to the form
 | You pay nothing on this site.       |
 |                                     |
-| 27 lessons, 13 h 40 min     (h2)    |
-| Each bar is one lesson.             |
-| |  |     |    |    |  |      | 90   |
-| |  | ▯   | ▯  |  ▤ | ▮| ▮▮   | 60   |  200 high
-| |▮▮▯▮▤|▮▯▮▤|▯▮▤▮▮|...        | 30   |
-| [1 ][2 ][3 ][4 ][5 ][6 ]            |  week buttons, 44 high
+| 27 lessons, 10 h 33 min     (h2)    |
+| Each bar is one lesson...           |
+| lesson chart, 200 high              |
+| [1 ][2 ][3 ][4 ][5 ][6 ]            |
 | ▮ Video ▯ Exercise ▤ Reading ▮ Live |
-| Facts: Suggested pace, How you      |
-| study, Level, Market                |
+| Open all weeks                      |
+| + Week 1  title                     |  the syllabus joins the chart,
+|   4 lessons, 1 h 13 min             |  no heading between them
+| + Week 2 ...                        |
+|                                     |
+| Facts, then the risk disclaimer     |  small
+|                                     |
+| What you will be able to do         |
+| outcomes in `heading` 20/26, rules  |
 |                                     |
 | Who it is for                       |
 | ##Who it is not for##               |
-| What you will be able to do         |
-| Syllabus          Open all weeks    |
-| - Week 1  title                     |
-|   5 lessons, 1 h 44 min             |
-|     Lesson title                    |
-|     Video, 24 min                   |
-|     summary                         |
-|     (i) Check first: note           |
-| + Week 2 ...                        |
+|                                     |
 | How you study                       |
 | Before you start                    |
 | Questions about this course         |
 | Ask about this course               |
 | what happens next, then [form]      |
-| Risk disclaimer                     |
 ```
 
 ### Course detail, 1440
@@ -474,29 +501,32 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
  Reading price action (72/70, cols 1-9)               | ₹9,999
  description, 24/36, cols 1-8                         | for the full course
                                                       | [Ask about this course]
- 27 lessons, 13 h 40 min (h2)                         | You pay nothing on this site.
- +---------------- 864 ------------------------+      |
- |      |      |      |  ▤    |      |    ▮    | 90   | Suggested pace  6 weeks,
- |   ▯  |  ▯   |▯     |▮ ▤ ▮  |   ▮  | ▮  ▮    | 60   |                 about 2 h a week
- | ▮▮▯▮▤|▮▯▮▤  |▯▮▤▮▮ |▮▮▤▮▮  |▮▤▮▮▯ |▮▮▮▮▮    | 30   | How you study   Recorded...
- +---------------------------------------------+      | Level           Intermediate
- [Week 1][Week 2 ][Week 3 ][Week 4 ][Week 5 ][Week 6] | Market          India and US
- ▮ Video  ▯ Exercise  ▤ Reading  ▮ Live (cobalt)      | (cols 10-12, sticky, top 24,
- Busiest week: week 4, 2 h 23 min.                    |  until the form starts)
+ 27 lessons, 10 h 33 min (h2)                         | You pay nothing on this site.
+ lesson chart, 864 x 240                              | Suggested pace, How you study,
+ [Week 1][Week 2 ][Week 3 ][Week 4 ][Week 5 ][Week 6] | Level, Market
+ key, busiest week               Open all weeks       | -----------------------------
+ -----------------------------------------------      | Risk disclaimer, small,
+ + Week 1  title          4 lessons, 1 h 13 min       | `ink-muted`
+ + Week 2  title          5 lessons, 2 h 8 min        | (cols 10-12, sticky, top 24,
+ ...                                                  |  until the form starts)
+
+ What you will be able to do     cols 1-9, two columns of `heading` 22/28,
+ ---------------------   ---------------------   1 px rule above each, 16 and 24 padding
+ outcome                 outcome
 
  Who it is for, cols 1-4     ##Who it is not for##, cols 5-8
- What you will be able to do     cols 1-8
- Syllabus                        cols 1-9
- How you study                   cols 1-8
- Before you start                cols 1-8
- Questions about this course     cols 1-8
+ How you study, cols 1-5     Before you start, cols 6-9      (h2 each, side by side)
+ Questions about this course     cols 1-9
  --------------------------------------------------------------------------------
  Ask about this course  cols 1-4                      [form]  cols 6-11
  what happens next
- Risk disclaimer
 ```
 
-Numbers in this wireframe are examples. 768: facts run as a 4-column row under the chart, and the button is not sticky.
+Each part looks like what it is: a chart with its outline, a set of statements, two lists side by side, then questions. Only "Who it is for" and "How you study" use dash lists.
+
+768: facts run as a 4-column row under the syllabus with the disclaimer below, and the button is not sticky. "How you study" and "Before you start" sit side by side from 768.
+
+**Risk disclaimer:** `short_disclaimer` once on the page, in the price panel, so it stays beside the price and the button while the visitor reads. The footer has its own. It is not repeated after the form.
 
 ### Contact
 
@@ -518,6 +548,7 @@ The steps are an `<ol>` with the chart's marker circles (22 px, `cobalt`, `sheet
 - **Header:** wordmark "EduFex" in `display`, 24 px, ink, linking Home. Three links. Current page: `aria-current="page"` and a 2 px cobalt underline. Not sticky. First focusable item is "Skip to content".
 - **Mobile navigation:** no menu button. Three short links fit beside the wordmark at 360 (wordmark 58, links 166 plus 48 of padding, in 328). If text is enlarged, the links wrap to a second row.
 - **Footer:** ink. Wordmark and `tagline`, risk disclaimer at body size, max 65ch. Then links: Courses, About, Contact, Disclaimer, Privacy, Terms, Refunds (two columns on phones, one row on desktop), then "© {year} EduFex". No social icons without real accounts. On Home the closing question and the footer form one ink area.
+- **Link preview:** one static 1200 × 630 PNG for every page (`opengraph-image`), since most links will be shared on WhatsApp. Graph paper, the Home headline in `display` 88/84 at 64 from the left and top, the India chart's 24 candles with its risk band across the lower half, "EduFex" at the bottom left. No photo, no price labels, no result. Keep it under 300 KB. Alt: the headline.
 - **No fake controls.** Nothing on the site looks like a play button, a buy or enrol button, a login or a chat. A lesson is text, never a link. "Pause", "watch" and similar words appear only in sentences about studying, never as controls.
 
 ## 5. Components
@@ -535,43 +566,41 @@ All use the shared focus ring. There is one filled main button per screen, and n
 
 **Toggles, filters, pace and weekday** are native radio groups in a `<fieldset>` with a visible legend, styled as joined segments (8 px radius on the outer corners only). Arrow keys work because they are radios.
 
-### The record: claim, line, proof
+### The record
 
-One component draws every entry in "Check the teacher first". The claim is on the left, its proof on the right, and the line between them is the state.
+**The statement.** The h2 is built from `years_trading`: "I have traded Indian and US stocks for {years_trading} years." ("1 year" for 1.) It is in the first person, like his story, so it is clear whose words they are and needs no label. `display` style, full ink, no highlighter, no counter and no plus sign. If `years_trading` is 0, the h2 is "Experience and certificates" at section size.
 
-| State | When | Claim | Line | Proof |
-|---|---|---|---|---|
-| **You can check this** | `is_placeholder` false and there is a `document_url`, `verify_url` or `evidence_url` | `title`, ink. Kind, then years or dates. `body` | Solid `cobalt`, ends in a dot touching the box | `sheet` box, 1.5 `cobalt` border: "You can check this" in bold, issuer and number, links |
-| **His own statement** | `is_placeholder` false, no link | Same | Dashed `cobalt`, no dot | No box: "Rajesh's own statement" in bold, "No document is published for this." |
-| **Empty slot** | `is_placeholder` true | Fixed text for its kind, `ink-muted`. "This is an empty slot, not a qualification." | Solid `control`, 48 long, then nothing | 1.5 dashed `control` border, no fill: "Nothing to check yet" |
+**Markets** follow in two columns from `markets`.
 
-**Groups and sources**
+**Real entries** come next. Each is a claim on the left; if there is proof, a line connects it to a box on the right.
 
-| Heading (h3) | Entries, in API order | Empty-slot text |
-|---|---|---|
-| Experience | First a fixed row from `years_trading`: "Trading Indian and US stocks" / "He says he has traded for {years_trading} years." It is a statement unless a `career` entry has proof. Then `career`, `teaching` | "Career history to be added", "Teaching history to be added" |
-| Registrations | `registration` | "Registration to be added" |
-| Certificates and education | `certificate`, `education`, `membership` | "Certificate to be added", "Education to be added", "Membership to be added" |
-| Track record | `record` | "Documents to be added" |
+| State | When | Claim | Line and proof |
+|---|---|---|---|
+| Can be checked | `is_placeholder` false and there is a `document_url`, `verify_url` or `evidence_url` | `title`, ink. Kind, then years or dates. `body` | Solid `cobalt` leader ending in a dot on a `sheet` box with a 1.5 `cobalt` border: "You can check this" in bold, issuer and number, links |
+| Credential without a file | Not a placeholder, no link, from `credentials` | Same | No line or box. Issuer and number, then the link "Ask Rajesh for a copy" to Contact |
+| History without a file | Not a placeholder, no link, from `milestones` | Same, across cols 1-8 | Nothing |
 
-Under "Track record": "His history and papers you can read. Trading results are not shown here, because past results say little about what you would make or lose."
+Groups, in this order, each with an h3 and only when it has a real entry: Experience (`career`, `teaching`), Registrations (`registration`), Certificates and education (`certificate`, `education`, `membership`), Track record (`record`). When at least one entry can be checked, a line above the groups says "Where there is a paper behind an entry, you can open it here."
+
+**Empty slots** share one box at the end, so they are stated once:
+
+- 1.5 dashed `control` border, no fill, 24 padding (16 on phones), 48 above. h3 "Not published yet", then "Rajesh's history and papers will go here. Nothing in this box is a qualification."
+- Beside it (below it on phones) a list with one item per placeholder kind: "Career history to be added", "Teaching history to be added", "Registration to be added", "Certificate to be added", "Education to be added", "Membership to be added", "Documents to be added". `ink-muted`, weight 600, 16/24, 1 px `rule` above, 8 padding. Three columns from 1024, two at 768, one below.
+- Below the box, or below the last group when there is no box, small text: "Trading results are not shown. Past results say little about what you would make or lose."
+- The box disappears when no placeholder is left. Replacing one placeholder moves it up to its group as a real entry, so the page gets richer from the first document.
 
 **An empty slot can never pass for a credential:**
 
-- The web app writes the slot's text from its `kind` and **ignores** `title`, `body`, `issuer`, `identifier`, dates and links when `is_placeholder` is true. A half-filled admin entry cannot leak a name.
-- Three words in three places say it is empty, so a cropped screenshot of any part still does: "to be added", "empty slot", "Nothing to check yet".
-- No seal, tick, medal, shield, star, logo or issuer name appears in any state. A real entry is recognised by its link.
-- The order is the same for real and empty rows, and there are no totals such as "5 certificates".
-
-**Count line** under the h2, calculated: none checkable: "Nothing here can be checked yet. Rajesh's documents are still to be added." Some: "You can open or check the proof for {n} of {total} entries below." `{total}` leaves out empty slots.
+- The web app writes the slot's text from its `kind` and **ignores** every other field when `is_placeholder` is true. A half-filled admin entry cannot leak a name.
+- Every item says "to be added" in its own words, so a crop of one line still shows it is empty.
+- No seal, tick, medal, shield, star, logo or issuer name appears in any state, and no totals such as "5 certificates".
 
 **Details**
 
 - Links: `document_url` and `evidence_url`: "Open the document", with "(PDF)" when the path ends in `.pdf`. `verify_url`: "Check with the issuer". Each has the entry title added as hidden text, and external links use `rel="noopener"`.
 - `issued_on` as "Issued 4 March 2021". `expires_on` as "Valid until ..."; once past, "Expired on ..." in bold ink. An expired entry stays visible.
 - Years: "2014 to 2019", "Since 2019" when there is no end year, nothing when both are `null`.
-- Rows are `<li>` in a `<ul>` per group, 1 px `rule` above each, 24 padding. Lines are `aria-hidden`. Reading order is claim, state, links.
-- The group does not render when it has no entries at all. If every list is empty, the section keeps the `years_trading` row and the count line.
+- Rows are `<li>` in a `<ul>` per group, 1 px `rule` above each, 24 padding. Lines are `aria-hidden`.
 - Test fixtures need a real entry with and without links, an expired one, and a placeholder with `issuer` filled in to prove it stays hidden. Never put fixtures in the seed.
 
 ### The photo
@@ -586,15 +615,16 @@ Under "Track record": "His history and papers you can read. Trading results are 
 
 ### Time to finish
 
-The Courses page answers "how long would this take me?"
+The Courses page answers "how long would this take me?" This is the page's one idea, so it has the h2, the largest control and the largest figures.
 
-- Choices: "Suggested pace" (default), 1, 2, 3 and 5 hours a week. Stored in the URL as `pace=2`.
-- Weeks = `duration_weeks` at the suggested pace, otherwise `ceil(total_minutes ÷ 60 ÷ hours)`, at least 1. Nine hours of lessons at 2 hours a week is 5 weeks.
-- One solid `ink` cell per week, 22 wide and 20 high with a 2 px gap (24 in all, one graph cell). The scale is fixed for the page: the longest course at 1 hour a week. If that is over 12 weeks, cell pitch is `floor(288 ÷ weeks)`. Below 1024 the same rule uses 240.
-- The result sits after the last cell in `heading`: "5 weeks". Below it in small text: "9 h in 18 lessons".
+- Legend, which is also the h2: "How many hours a week do you have?" Choices "Suggested" (default), "1", "2", "3", "5"; accessible names "Suggested pace", "1 hour" and so on. Stored in the URL as `pace=2`. 56 high with `heading` 22/28 from 768, 48 high and 18/24 on phones, where "Suggested" is 1.9 times as wide as each number.
+- It sits directly above the list, below the filters, so the answer changes next to the finger.
+- Weeks = `duration_weeks` at the suggested pace, otherwise `ceil(total_minutes ÷ 60 ÷ hours)`, at least 1.
+- One solid `ink` cell per week with a 2 px gap. The scale is the same for every course and every choice: `W` is the longest course at 1 hour a week. Cell pitch is `min(48, floor(440 ÷ W))` from 1024, `min(48, floor(540 ÷ W))` at 768 and `min(48, floor(content width ÷ W))` on phones. With the seeded courses `W` is 11: pitch 40, 48 and 29 to 31.
+- Cells are 40 high (28 on phones). The answer follows the last cell, 12 away, in `display` 48/48: "5 weeks". On phones it goes below the cells at 34/36. Below it in small text: "4 h 51 min in 19 lessons".
 - `delivery: live` ignores the choice and shows `duration_weeks` with "Set dates". `recorded_with_live` follows the choice and adds "Live sessions keep their own times".
-- Changes are announced politely: "At 2 hours a week: Market foundations 5 weeks, ..." for the courses shown.
-- Note under the table: "Weeks count lesson time only. Practice on your own charts takes longer."
+- Changes are announced politely: "At 2 hours a week: Market foundations 3 weeks, ..." for the courses shown.
+- Note under the list: "Weeks count lesson time only. Practice on your own charts takes longer."
 
 ### Course filter
 
@@ -617,7 +647,7 @@ A course seen the way a trader sees volume: one bar per lesson, as tall as it is
 | Bar | 60% of its slot, at most 28 wide | 60%, at least 3 |
 
 - Slot = (plot width − spaces) ÷ lessons. 18 to 36 lessons give slots of 46 to 23 wide, and 14 to 7 on a phone.
-- Axis: from 0 to the next 30 minutes above the longest lesson, a `rule` line and label every 30. The longest bar always stays inside.
+- Axis: steps of 10 minutes when the longest lesson is 40 or less, 15 when it is 75 or less, otherwise 30. The top is the longest lesson rounded up to a step, so the tallest bar always fills most of the plot. A `rule` line and label at each step. The four seeded courses top out at 40, 75, 60 and 40.
 
 | `kind` | Bar | Word |
 |---|---|---|
@@ -635,7 +665,8 @@ A course seen the way a trader sees volume: one bar per lesson, as tall as it is
 ### Syllabus
 
 - Each week is a button inside an h3, with `aria-expanded` and `aria-controls`. "Week 1" and the title at left, "5 lessons, 1 h 44 min" at right (below the title on phones), plus/minus drawn as SVG.
-- Week 1 starts open. Several weeks can be open. "Open all weeks" becomes "Close all weeks" when all are open.
+- The list follows the lesson chart directly and has no visible h2; the chart's heading covers both. `aria-label="Syllabus"` on the list.
+- All weeks start closed, so the chart and the whole outline fit on one desktop screen. Several weeks can be open. "Open all weeks" becomes "Close all weeks" when all are open.
 - Lessons are indented 24 with a 1 px `rule` at left. Title in weight 600, then the kind's small bar (8 × 16) with "Video, 24 min" in small text, then summary. Titles are not links and nothing looks like a player.
 - Live lessons read "Live, 60 min" and add "Rajesh confirms the date by email".
 - A lesson `note` shows below in `ink-muted` with an information icon and the words "Check first:".
@@ -854,9 +885,10 @@ A 24-hour line that **starts at 6 am and ends at 6 am the next day**, IST. The U
 
 - **1024 and up:** horizontal, 52 px per hour at 1248. Hour labels every 3 hours ("6 am", "9 am"). Markets lane 56 high, Rajesh lane 56 high, 24 apart. Market names and times sit inside their blocks. Rajesh's labels sit under his lane, starting level with the block: name in weight 600, time below. Each label takes the first of three rows where it does not touch an earlier one, with a 1 px `control` leader up to its block.
 - **Below 1024:** vertical, 36 px per hour (864 total), 6 am at the top. Hour labels 44 wide, then three 32 px lanes (India, US, Rajesh), then labels in the remaining space as two 14/18 lines (name, time). At 360, about 140 px remain. A label that would overlap the one above moves down to 4 px below it, with a leader back to its block.
+- **Nothing to draw** (markets closed and no blocks): below 1024 the timeline is replaced by its two sentences, not 864 px of empty lanes.
 - Lane names are text. There is no colour-only legend.
 
-**Text version:** the drawing is `aria-hidden`. A visible `<ol>` titled "{Wednesday} in order" follows it, with each block and its times, for example "Example: Live class, 7:30 to 8:30 pm". It changes with the day and is announced politely as "Showing Wednesday". Below it, `<details>` "Read the whole week as text" lists all seven days and works without JavaScript.
+**Text version:** the drawing is `aria-hidden`. An `<ol>` titled "{Wednesday} in order" lists each block with its times for screen readers only, since the drawing's labels already say the same to everyone else. The choice is announced politely as "Showing Wednesday". Below it, `<details>` "Read the whole week as text" lists all seven days for everyone and works without JavaScript.
 
 **Caption:** "Regular session hours, Monday to Friday, excluding exchange holidays and special sessions. All times are IST."
 
@@ -894,15 +926,15 @@ Headings and controls live in the web app. Text that comes through the API is in
 
 **Home**
 - Buttons: "See the courses", "Ask a question"
-- "Who is teaching" / "Read Rajesh's story" / "See his experience and certificates"
+- "Who is teaching" / facts "Experience", "Markets", "First rule", "Teaches" / "{12} years of trading" / "Read Rajesh's story" / "See his experience and certificates"
 - "{Four} courses, in the order to take them" / "Each bar is one week at the suggested pace. Its height is the study time that week." (phones: "Its length is...") / "All {four}, one after another, take {18} weeks at the suggested pace." / "Compare the courses"
 - "How a course works" / on the stopped chart: "What would you do next?" / caption: "Lessons use historical charts with the later days hidden. You plan the trade first, then see what happened."
 - "Common questions"
 - "Not sure where to start?" / "Tell Rajesh what you already know and what confuses you. He replies by email." / "Ask Rajesh a question"
 
-**About:** "About Rajesh", "On this page", "Check the teacher first", "Experience", "Registrations", "Certificates and education", "Track record", "How he trades", "Markets he covers", "When you can reach Rajesh live", "Next live session", "Rajesh's week", "Vision", "Mission".
+**About:** "About Rajesh", "On this page", "I have traded Indian and US stocks for {12} years.", "Experience", "Registrations", "Certificates and education", "Track record", "Not published yet", "How he trades", "When you can reach Rajesh live", "Next live session", "Rajesh's week", "Vision", "Mission".
 
-**Courses:** "Courses" / "Compare what each course covers, how long it takes and what it costs." / "Time you have each week"
+**Courses:** "Courses" / "Compare what each course covers, how long it takes and what it costs." / "How many hours a week do you have?"
 
 **Course page:** "Each bar is one lesson. Its height is how long it takes." / "Who it is for", "Who it is not for", "What you will be able to do", "Syllabus", "How you study", "Before you start", "Questions about this course", "Ask about this course". Under the price: "for the full course". Under the button: "You pay nothing on this site."
 
@@ -1214,9 +1246,9 @@ The test for each page: remove the name EduFex. Could another teacher, or anothe
 | 56 px bold headline at normal width | Correct and forgettable; the type carried no character | A condensed, heavy display cut at 88. The headline fills eight columns in two lines |
 | 139 KB variable fonts | Paid for axes nobody used | Two fixed cuts and one variable file, 64 KB in all, checked by building them. More character for less weight |
 | Course path as bars stepping down a week axis | Any project plan looks like this | Each course is as wide as its weeks, with a bar for each week's study time |
-| About as story, rule lines, two columns, quote | Text columns below a portrait | The record: each claim has a line drawn to its proof, and the line stops where the proof does |
-| Track record as a timeline or a badge wall (considered) | The two stock answers, and both make empty slots look like credentials | Same record component, with three honest states |
-| "12 years" as a large figure (considered) | The stat-counter hero in a new place | One sentence, marked as his own statement |
+| About as story, rule lines, two columns, quote | Text columns below a portrait | The record: each paper has a line drawn to its proof |
+| Track record as a timeline or a badge wall (considered) | The two stock answers, and both make empty slots look like credentials | Same record component; see the third pass |
+| "12 years" as a large figure (considered) | The stat-counter hero in a new place | A full sentence in his own voice, not a counter |
 | Courses as a plain comparison table | Useful, but it only repeated the database | The table answers "how long with my hours?" and every bar changes |
 | Course page as headings and lists with a sticky price | The default course template | The course is a chart of its own lessons, different for each course, and it opens the syllabus |
 | Winter and summer toggle | A control for a curiosity | The chosen day's date decides; one sentence explains the change |
@@ -1235,4 +1267,17 @@ The test for each page: remove the name EduFex. Could another teacher, or anothe
 - The sticky price panel is ordinary, but it is the fastest way to find the price.
 - Bars appear on Home, Courses and course pages. They are one idea at three scales: weeks in a path, weeks at your pace, lessons in a course. If the screenshots look repetitive, make the Courses cells plainer first.
 - Heavy condensed type is popular. It stays because it is limited to headings and one time of day, and the pages would lose their voice without it.
-- With the seeded placeholders, the record has one statement and several empty slots. It will look sparse, and it should.
+- With the seeded placeholders, the record is one sentence, two markets and one empty box. It gains a row with every document.
+
+### Third pass, after seeing it built
+
+Details and evidence are in `docs/design-review.md`.
+
+| As built from this plan | Problem on the page | Now |
+|---|---|---|
+| "Check the teacher first", a count of nothing, and six empty slots, one by one | It read as an accusation, and the longest part of About said nothing. The idea was clever for me, not useful to a visitor or fair to Rajesh | His experience in his own words, very large; one box for everything still missing |
+| "He says he has traded for 12 years" and "No document is published for this" | Suspicion on a page meant to introduce him | First person shows whose statement it is |
+| Pace control as one of three small filters | The page's idea looked like a setting | It is the heading, the largest control and the largest figures |
+| Table with a 152 px "Before you start" column | Nine-line cells beside empty space | Facts run under the weeks with room to breathe |
+| Lesson chart and syllabus five screens apart, with lists between | The middle of the page was one dash list after another | The outline joins the chart; outcomes are set as statements |
+| 30-minute axis for every course | Short lessons drew a low, half-empty chart | The step follows the longest lesson |
