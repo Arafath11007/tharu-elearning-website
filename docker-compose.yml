@@ -28,12 +28,12 @@ services:
       SECRET_KEY: ${SECRET_KEY:-dev-only-secret-key}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-dev-only-admin}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:${WEB_PORT:-3000}}
       WEB_URL: ${WEB_URL:-http://web:3000}
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-dev-only-revalidate}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       ENQUIRY_RATE_LIMIT: ${ENQUIRY_RATE_LIMIT:-10}
-      ADMIN_URL: ${ADMIN_URL:-http://localhost:8000/admin}
+      ADMIN_URL: ${ADMIN_URL:-http://localhost:${API_PORT:-8000}/admin}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
@@ -60,8 +60,8 @@ services:
     build: ./apps/web
     environment:
       API_URL: http://api:8000
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
-      SITE_URL: ${SITE_URL:-http://localhost:3000}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:${API_PORT:-8000}}
+      SITE_URL: ${SITE_URL:-http://localhost:${WEB_PORT:-3000}}
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-dev-only-revalidate}
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
