@@ -26,10 +26,10 @@ Retest of TST-1, TST-2 and TST-3, 16 December 2026. Tested: commit `0b9b58a`, we
 | T8 | Minor | With text at 200%, phone pages scroll sideways | frontend-developer | Closed |
 | T9 | Minor | Confusing words and signs in the admin | backend-developer | Closed |
 | T10 | Minor | No Content-Security-Policy on the site or the admin | both | Closed |
-| T11 | Major | On a phone, the enquiries list is squeezed into a 56 px strip | backend-developer | **Open** |
-| T12 | Minor | An alert that failed is easy to miss | backend-developer | **Open** |
-| T13 | Minor | The link in an alert does not lead to the enquiry after logging in | backend-developer | **Open** |
-| T14 | Minor | Two documents do not know about the email alerts | lead | **Open** |
+| T11 | Major | On a phone, the enquiries list is squeezed into a 56 px strip | backend-developer | Fixed in `8fb39e7`; browser test passes |
+| T12 | Minor | An alert that failed is easy to miss | backend-developer | Fixed in `8fb39e7`; lead checked the screenshots |
+| T13 | Minor | The link in an alert does not lead to the enquiry after logging in | backend-developer | Fixed in `8fb39e7`; covered by pytest |
+| T14 | Minor | Two documents do not know about the email alerts | lead | Fixed in `c0de229` |
 
 ### T11. On a phone, the enquiries list is squeezed into a 56 px strip
 
