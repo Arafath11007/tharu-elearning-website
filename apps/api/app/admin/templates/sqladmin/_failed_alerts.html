@@ -1,0 +1,13 @@
+{% set failed = failed_alerts() %}
+{% if failed %}
+<div class="col-12">
+  <div class="alert alert-danger" role="alert">
+    <div>
+      <strong>{{ "1 email alert was" if failed == 1 else failed ~ " email alerts were" }} not sent.</strong>
+      {{ "This enquiry is" if failed == 1 else "These enquiries are" }} saved here and still waiting for an answer:
+      <a href="{{ url_for('admin:list', identity='enquiry').include_query_params(status='new', alert_status='failed') }}">show {{ "it" if failed == 1 else "them" }}</a>.
+      To check your email alerts, send a test from <a href="{{ url_for('admin:list', identity='site-settings') }}">Site settings</a>.
+    </div>
+  </div>
+</div>
+{% endif %}

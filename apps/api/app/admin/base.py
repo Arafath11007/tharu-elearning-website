@@ -74,6 +74,8 @@ class ContentView(ModelView):
     """Tick box to the words in the list when it is ticked and when it is not."""
     links: ClassVar[Sequence[str]] = ()
     title_field: ClassVar[str] = "title"
+    wide_only: ClassVar[Sequence[str]] = ()
+    """List columns left out where rows are shown as cards."""
     also_removed: ClassVar[str] = ""
     """What goes with an entry that is removed."""
     parent: ClassVar[str | None] = None

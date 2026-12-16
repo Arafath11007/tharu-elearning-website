@@ -1,7 +1,10 @@
 {% extends "sqladmin/base.html" %}
+{% block head_tail %}
+<link rel="stylesheet" href="{{ url_for('admin:assets', path='admin.css') }}">
+{% endblock %}
 {% block main %}
 <div class="container container-tight py-5">
-  <form class="card card-md" action="{{ url_for('admin:login') }}" method="POST">
+  <form class="card card-md" action="{{ url_for('admin:login') }}{% if request.url.query %}?{{ request.url.query }}{% endif %}" method="POST">
     <div class="card-body">
       <h1 class="card-title mb-4">Log in to {{ admin.title }}</h1>
       {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}

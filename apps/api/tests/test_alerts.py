@@ -379,9 +379,9 @@ async def test_enquiry_deleted_while_its_alert_is_pending(
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
 
 
-def row(status: str, **change: Any) -> dict[str, Any]:
+def row(alert: str, **change: Any) -> dict[str, Any]:
     values = {"name": "Asha", "email": "asha@example.com", "consented_at": datetime.now(UTC)}
-    return values | {"alert_status": status} | change
+    return values | {"alert_status": alert} | change
 
 
 async def test_start_continues_recent_alerts_and_gives_up_old_ones(
@@ -565,7 +565,7 @@ async def test_enquiries_page_shows_alert_state(
     seeded.add_all([Enquiry(**row(status)) for status in ("pending", "sent", "failed", "off")])
     await seeded.commit()
     page = (await admin.get("/admin/enquiry/list")).text
-    for label in ("Email alert", "<td>Sending</td>", "<td>Sent</td>", "<td>Not sent</td>"):
+    for label in ("Email alert", ">Sending</td>", ">Sent</td>", 'failed">Not sent</span>'):
         assert label in page
     assert "Email alerts are off" not in page
     assert "Not sent" in (await admin.get("/admin/enquiry/details/3")).text
@@ -613,3 +613,30 @@ def test_production_refuses_unfinished_mail_settings(change: dict[str, str]) -> 
 def test_production_needs_an_admin_address() -> None:
     with pytest.raises(ValidationError, match="ADMIN_URL"):
         Settings(**{k: v for k, v in PRODUCTION.items() if k != "admin_url"})
+
+
+async def test_failed_alerts_are_announced_until_the_enquiry_is_answered(
+    admin: AsyncClient, seeded: AsyncSession
+) -> None:
+    pages = ("/admin/", "/admin/enquiry/list")
+    for state in ("off", "pending", "sent"):
+        seeded.add(Enquiry(**row(state)))
+    seeded.add(Enquiry(**row("failed", status="closed")))
+    await seeded.commit()
+    for page in pages:
+        assert "not sent.</strong>" not in (await admin.get(page)).text
+
+    seeded.add_all([Enquiry(**row("failed", name=name)) for name in ("First", "Second")])
+    await seeded.commit()
+    for page in pages:
+        text_ = (await admin.get(page)).text
+        assert "2 email alerts were not sent." in text_
+        assert "status=new&amp;alert_status=failed" in text_
+    shown = (await admin.get("/admin/enquiry/list?status=new&alert_status=failed")).text
+    assert shown.count("cell-title") == 2
+
+    await admin.post("/admin/enquiry/action/mark-contacted?pks=5")
+    assert "1 email alert was not sent." in (await admin.get("/admin/")).text
+    await admin.post("/admin/enquiry/action/mark-closed?pks=6")
+    for page in pages:
+        assert "not sent.</strong>" not in (await admin.get(page)).text

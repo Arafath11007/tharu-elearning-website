@@ -8,18 +8,75 @@
 .form-page .field-error { color: #a3201b; display: block; font-weight: 600; margin-top: .25rem; }
 .form-page input[type=date], .form-page input[type=time], .form-page input[type=number] { max-width: 12rem; }
 .weekday-list { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; list-style: none; margin: 0; padding: 0; }
-.weekday-list input { margin-right: .375rem; }
 .rows-item { border: 1px solid #c8d1dc; border-radius: 4px; margin-bottom: .75rem; padding: .75rem; }
 .rows-item .form-label { margin-bottom: .75rem; }
 .upload-current { align-items: center; display: flex; gap: 1rem; margin-bottom: .75rem; }
 .upload-preview { border: 1px solid #c8d1dc; max-height: 12rem; max-width: 10rem; }
 .form-page .form-check { align-items: center; display: flex; gap: .5rem; padding-left: 0; }
 .form-page .form-check-input { flex: none; margin: 0; }
-.weekday-list li { align-items: center; display: flex; }
-.card-table td { max-width: 24rem; white-space: normal; }
-.card-table td:nth-child(2) { white-space: nowrap; }
+.weekday-list li { align-items: center; display: flex; gap: .5rem; }
 .notice { margin-bottom: 1.5rem; }
 .facts { display: grid; gap: .75rem 2rem; grid-template-columns: max-content minmax(0, 40rem); }
 .facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 #modal-delete-text, #modal-delete-names { overflow-wrap: anywhere; }
 .form-page .form-check-input { border-color: #6b7686; }
+
+/* Lists */
+.failed { background: #fbe9e7; border-radius: 4px; color: #8f1d18; font-weight: 600; padding: .125rem .5rem; white-space: nowrap; }
+.list-page { container-type: inline-size; }
+.list-tools { display: flex; flex-wrap: wrap; gap: .75rem; padding: 1rem 1.25rem; }
+.list-tools:empty { display: none; }
+.list-tools .alert { margin: 0; width: 100%; }
+.list-search { flex: 1 1 18rem; max-width: 30rem; }
+.list-filters[open] { flex-basis: 100%; }
+#filter-sidebar { display: grid; gap: .5rem 2rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin-top: 1rem; }
+#filter-sidebar > div > div:last-child { max-height: 16rem; overflow-y: auto; }
+#filter-sidebar .text-truncate { white-space: normal; }
+.list-footer { align-items: center; display: flex; gap: .75rem; }
+.list-footer p { margin: 0 auto 0 0; }
+.card-table td { max-width: 24rem; overflow-wrap: break-word; }
+.card-table .cell-title, .card-table .cell-email { overflow-wrap: anywhere; }
+.card-table .cell-email { min-width: 12rem; }
+.col-12 > .alert { width: 100%; }
+.cell-tick .form-check-input, thead .form-check-input { border-color: #6b7686; margin: 0; }
+
+/* Too narrow for columns: each row is a card, and its name opens it wherever it is tapped. */
+@container (max-width: 46rem) {
+  .card-table, .card-table tbody { display: block; }
+  .card-table thead { clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; width: 1px; }
+  .card-table tr {
+    border-top: 1px solid #c8d1dc; column-gap: .75rem; display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr) 2.75rem; padding: .75rem 1.25rem; position: relative;
+  }
+  .card-table tr:hover { background: #f4f6f9; }
+  .card-table tbody tr > td[class] { border: 0; max-width: none; overflow-wrap: anywhere; padding: .125rem 0; }
+  .card-table td { grid-column: 2; }
+  .card-table tr:not(:has(.cell-tick)) > td { grid-column: 1 / 3; }
+  .card-table td:empty, .card-table .cell-wide { display: none; }
+  .card-table td[data-label]::before { color: #49566c; content: attr(data-label) ": "; }
+  .card-table .cell-title { font-size: 1rem; font-weight: 600; order: -1; }
+  .card-table td.cell-title[data-label]::before { content: none; }
+  .card-table .cell-title a::after { content: ""; inset: 0; position: absolute; }
+  .card-table .cell-tick, .card-table .cell-remove { grid-row: 1 / span 2; z-index: 1; }
+  .card-table .cell-tick { grid-column: 1; }
+  .card-table .cell-tick .form-check-input { height: 1.5rem; width: 1.5rem; }
+  .card-table .cell-remove { grid-column: 3; }
+  .card-table td:not(.cell-title) a { position: relative; z-index: 1; }
+}
+
+/* Phones */
+@media (max-width: 47.99rem) {
+  .btn, .dropdown-item, .form-control, .form-select, #filter-sidebar a { min-height: 2.75rem; }
+  .form-control, .form-select { font-size: 1rem; }
+  #filter-sidebar a { align-items: center; display: flex !important; }
+  .card-header { flex-wrap: wrap; gap: .5rem; }
+  .list-search { max-width: none; }
+  .facts { gap: 0; grid-template-columns: minmax(0, 1fr); }
+  .facts dd { margin-bottom: .75rem; }
+  .weekday-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+  .weekday-list li { min-height: 2.75rem; }
+  .weekday-list label { flex: 1; padding: .5rem 0; }
+  /* The open menu grows downwards and leaves the name and the button at the top. */
+  .navbar-vertical > .container-fluid { align-items: flex-start; }
+  .navbar-vertical .navbar-brand { padding-top: .875rem; }
+}

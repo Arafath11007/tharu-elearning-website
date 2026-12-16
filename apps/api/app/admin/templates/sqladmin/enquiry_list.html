@@ -1,5 +1,6 @@
 {% extends "sqladmin/list.html" %}
 {% block content %}
+{% include "sqladmin/_failed_alerts.html" %}
 {% if not has_mail_server or not alert_email %}
 <div class="col-12">
   <div class="alert alert-info" role="status">

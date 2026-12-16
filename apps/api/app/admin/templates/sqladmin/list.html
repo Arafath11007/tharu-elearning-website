@@ -1,0 +1,111 @@
+{#
+  SQLAdmin's list with two changes: the filters are above the table behind a button, and each
+  row becomes a card where space is short (admin.css). SQLAdmin's scripts need the ids, the
+  classes starting with "select-" and the hidden input right before each tick box.
+#}
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+{% set actions = model_view._visible_custom_actions(request) %}
+{% set filters = model_view.get_filters() %}
+{% set can_delete = model_view._can_delete_any(request) %}
+{% set can_tick = can_delete or actions %}
+<div class="col-12">
+  <div class="card list-page">
+    <div class="card-header">
+      <h1 class="card-title">{{ model_view.name_plural }}</h1>
+      {% if model_view.can_create and model_view.check_can_create(request) %}
+      <a href="{{ url_for('admin:create', identity=model_view.identity) }}" class="btn btn-primary ms-auto">Add {{ model_view.name }}</a>
+      {% endif %}
+    </div>
+    {% if error or filters or can_tick or model_view.column_searchable_list %}
+    <div class="list-tools">
+      {% if error %}<div class="alert alert-danger" role="alert"><div>{{ error }}</div></div>{% endif %}
+      {% if model_view.column_searchable_list %}
+      <div class="input-group list-search">
+        <input id="search-input" type="search" class="form-control" aria-label="Search by {{ model_view.search_placeholder() }}"
+          data-search-auto-submit="false" placeholder="{{ model_view.search_placeholder() }}" value="{{ request.query_params.get('search', '') }}">
+        <button id="search-button" class="btn" type="button">Search</button>
+        {% if request.query_params.get("search") %}<button id="search-reset" class="btn" type="button">Clear</button>{% endif %}
+      </div>
+      {% endif %}
+      {% if can_tick %}
+      <div class="dropdown">
+        <button class="btn dropdown-toggle" type="button" id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false">With ticked</button>
+        <div class="dropdown-menu" aria-labelledby="dropdownMenuButton">
+          {% for action, label in actions.items() %}
+          <a class="dropdown-item" id="action-custom-{{ action }}" href="#" data-url="{{ model_view._url_for_action(request, action) }}"
+            data-action-method="{{ model_view._custom_actions_methods[action] }}">{{ label }}</a>
+          {% endfor %}
+          {% if can_delete %}
+          <a class="dropdown-item" id="action-delete" href="#" data-name="{{ model_view.name }}"
+            data-url="{{ url_for('admin:delete', identity=model_view.identity) }}" data-bs-toggle="modal" data-bs-target="#modal-delete">Remove</a>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+      {% if filters %}
+      {% set in_use = [] %}
+      {% for filter in filters if request.query_params.get(filter.parameter_name, "__all") != "__all" %}{{ in_use.append(1) or "" }}{% endfor %}
+      <details class="list-filters">
+        <summary class="btn">Filters{% if in_use %} ({{ in_use | length }} in use){% endif %}</summary>
+        <div id="filter-sidebar">
+          {% for filter in filters %}{% include filter.template %}{% endfor %}
+        </div>
+      </details>
+      {% if in_use %}<a class="btn" href="{{ url_for('admin:list', identity=model_view.identity) }}">Show all</a>{% endif %}
+      {% endif %}
+    </div>
+    {% endif %}
+    <div class="table-responsive">
+      <table class="table card-table table-vcenter">
+        <thead>
+          <tr>
+            {% if can_tick %}<th class="w-1"><input class="form-check-input" type="checkbox" aria-label="Tick all" id="select-all"></th>{% endif %}
+            {% for name in model_view._list_prop_names %}
+            <th>
+              {% set label = model_view._column_labels.get(name, name) %}
+              {% if name in model_view._sort_fields %}
+              {% set up = request.query_params.get("sortBy") == name and request.query_params.get("sort") == "asc" %}
+              <a href="{{ request.url.include_query_params(sortBy=name, sort='desc' if up else 'asc') }}">{{ label }}</a>
+              {% else %}{{ label }}{% endif %}
+            </th>
+            {% endfor %}
+            <th class="w-1"><span class="visually-hidden">Remove</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in pagination.rows %}
+          <tr>
+            {% if can_tick %}<td class="cell-tick"><input type="hidden" value="{{ get_object_identifier(row) }}"><input
+              class="form-check-input select-box" type="checkbox" aria-label="Tick this entry"></td>{% endif %}
+            {% for name in model_view._list_prop_names %}
+            {% set value, formatted = model_view.get_list_value(row, name, request) %}
+            <td class="cell-{{ name }} {% if name == model_view.title_field %}cell-title{% elif name in model_view.wide_only %}cell-wide{% endif %}"
+              data-label="{{ model_view._column_labels.get(name, name) }}">
+              {%- if is_list(value) and name in model_view._relation_names %}{{ formatted | join(", ") }}{% else %}{{ formatted }}{% endif -%}
+            </td>
+            {% endfor %}
+            <td class="cell-remove">
+              {% if model_view.check_can_delete(request, row) %}
+              <a href="#" class="btn btn-icon" aria-label="Remove" title="Remove" data-name="{{ model_view.name }}" data-pk="{{ get_object_identifier(row) }}"
+                data-url="{{ model_view._url_for_delete(request, row) }}" data-bs-toggle="modal" data-bs-target="#modal-delete"><i class="fa-solid fa-trash" aria-hidden="true"></i></a>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td class="list-empty" colspan="{{ model_view._list_prop_names | length + 1 + (1 if can_tick else 0) }}">{% if request.url.query %}Nothing matches.{% else %}Nothing here yet.{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if pagination.rows %}
+    <div class="card-footer list-footer">
+      <p>{{ (pagination.page - 1) * pagination.page_size + 1 }} to {{ [pagination.page * pagination.page_size, pagination.count] | min }} of {{ pagination.count }}</p>
+      {% if pagination.has_previous %}<a class="btn" href="{{ pagination.previous_page.url }}">Previous</a>{% endif %}
+      {% if pagination.has_next %}<a class="btn" href="{{ pagination.next_page.url }}">Next</a>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% if can_delete %}{% include "sqladmin/modals/delete.html" %}{% endif %}
+{% endblock %}

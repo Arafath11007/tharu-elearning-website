@@ -1,12 +1,13 @@
 import hmac
 import logging
+import re
 import secrets
 import time
 from collections.abc import Awaitable, Callable
 
 from sqladmin.authentication import AuthenticationBackend
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import RedirectResponse, Response
 
 from app.config import Settings
 from app.rate_limit import RateLimiter, client_key
@@ -16,6 +17,11 @@ logger = logging.getLogger("edufex")
 SESSION_SECONDS = 8 * 60 * 60
 LOGIN_ATTEMPTS = 5
 LOGIN_WINDOW_SECONDS = 15 * 60
+
+
+# Pages of this admin only. Without dots, colons or backslashes in the path, nothing here can
+# lead to another site. The sign-in and sign-out pages would go round in circles.
+ADMIN_PAGE = re.compile(r"/admin/(?!login|logout|too-large)[A-Za-z0-9/_-]*(\?[!-\[\]-~]*)?")
 
 
 class AdminAuth(AuthenticationBackend):
@@ -67,6 +73,9 @@ class AdminAuth(AuthenticationBackend):
         self._last_used.pop(request.session.get("id", ""), None)
         request.session["id"] = session_id = secrets.token_urlsafe(32)
         self._last_used[session_id] = time.monotonic()
+        wanted = request.query_params.get("next", "")
+        if ADMIN_PAGE.fullmatch(wanted):
+            return RedirectResponse(wanted, 302)
         return True
 
     async def logout(self, request: Request) -> bool:
@@ -74,13 +83,23 @@ class AdminAuth(AuthenticationBackend):
         request.session.clear()
         return False  # SQLAdmin then shows the login page
 
-    async def authenticate(self, request: Request) -> bool:
+    async def authenticate(self, request: Request) -> Response | bool:
         self._forget_idle()
         session_id = request.session.get("id", "")
         if session_id not in self._last_used:
-            return False
+            return self._to_login(request)
         self._last_used[session_id] = time.monotonic()
         return True
+
+    def _to_login(self, request: Request) -> Response:
+        """Remembers the page that was asked for, such as the enquiry in an alert."""
+        login = request.url_for("admin:login")
+        wanted = request.url.path
+        if request.url.query:
+            wanted = f"{wanted}?{request.url.query}"
+        if request.method == "GET" and wanted != "/admin/" and ADMIN_PAGE.fullmatch(wanted):
+            login = login.include_query_params(next=wanted)
+        return RedirectResponse(login, 302)
 
     def _forget_idle(self) -> None:
         oldest = time.monotonic() - SESSION_SECONDS

@@ -48,6 +48,10 @@ class DayBox(CheckboxInput):
 
     validation_attrs = ["disabled"]
 
+    def __call__(self, field: Any, **kwargs: Any) -> Markup:
+        # The list's own class would reach every box otherwise.
+        return super().__call__(field, **kwargs | {"class": "form-check-input"})
+
 
 class WeekdaysField(SelectMultipleField):
     """Tick boxes, because a multiple-choice list needs the Ctrl key."""

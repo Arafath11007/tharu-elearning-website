@@ -89,7 +89,7 @@ async def test_every_page_needs_login(client: AsyncClient, seeded: AsyncSession)
     for path in paths:
         response = await client.get(path)
         assert response.status_code == 302, path
-        assert response.headers["location"].endswith("/admin/login")
+        assert "/admin/login" in response.headers["location"]
     for path in ("profile/edit/1", "enquiry/action/mark-closed?pks=1"):
         response = await client.post(f"/admin/{path}", headers={"Origin": ORIGIN})
         assert response.headers["location"].endswith("/admin/login")
@@ -200,6 +200,42 @@ async def test_week_and_lesson_need_their_parent(admin: AsyncClient, seeded: Asy
         assert "TypeError" not in response.text and "int()" not in response.text, path
 
 
+LOGIN = {"username": "teacher", "password": PASSWORD}
+
+
+@pytest.mark.parametrize(
+    "path", ["enquiry/details/7", "enquiry/list?status=new&alert_status=failed", "profile/edit/1"]
+)
+async def test_login_leads_to_the_page_that_was_asked_for(client: AsyncClient, path: str) -> None:
+    client.headers["Origin"] = ORIGIN
+    sent = (await client.get(f"/admin/{path}")).headers["location"]
+    # A typing mistake must not lose it.
+    wrong = await client.post(sent, data=LOGIN | {"password": "wrong"})
+    again = re.search(r'<form[^>]*action="([^"]*)"', wrong.text)
+    assert again
+    response = await client.post(html.unescape(again[1]), data=LOGIN)
+    assert (response.status_code, response.headers["location"]) == (302, f"/admin/{path}")
+
+
+@pytest.mark.parametrize(
+    "wanted",
+    [
+        "https://evil.example/admin/", "//evil.example/admin/", "/\\evil.example",
+        "\\\\evil.example", "/admin/../evil", "/admin/%2e%2e/evil",
+        "/admin/..//evil.example", "/admin/\\evil.example",
+        "/admin/enquiry/list\r\nSet-Cookie: a=b", "/admin/enquiry/list?a=\n", "/admin@evil.example",
+        "javascript:alert(1)", " /admin/x", "/adminevil", "/docs", "/admin/logout",
+        "/admin/login", "",
+    ],
+)  # fmt: skip
+async def test_login_never_leads_out_of_the_admin(client: AsyncClient, wanted: str) -> None:
+    response = await client.post(
+        "/admin/login", params={"next": wanted}, data=LOGIN, headers={"Origin": ORIGIN}
+    )
+    assert response.status_code == 302
+    assert response.headers["location"] == f"{ORIGIN}/admin/"
+
+
 async def test_login_is_throttled_and_cookie_is_strict(client: AsyncClient) -> None:
     client.headers["Origin"] = ORIGIN
     wrong = {"username": "teacher", "password": "wrong"}
@@ -222,7 +258,7 @@ async def test_session_cookie(app: FastAPI, client: AsyncClient) -> None:
         await client.get("/admin/logout")
         assert (await client.get("/admin/")).status_code == 302
         refused = await thief.get("/admin/enquiry/list", headers=copied)
-        assert refused.headers["location"].endswith("/admin/login")
+        assert "/admin/login" in refused.headers["location"]
 
 
 async def test_login_ends_after_eight_idle_hours(

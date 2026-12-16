@@ -598,6 +598,11 @@ def in_india(moment: datetime) -> str:
     return f"{moment.astimezone(INDIA):%d %b %Y, %H:%M} IST"
 
 
+def alert_state(status: str) -> str | Markup:
+    label = ALERT_LABELS[status]
+    return Markup('<span class="failed">{}</span>').format(label) if status == "failed" else label
+
+
 class EnquiryAdmin(ModelView, model=Enquiry):
     name = "enquiry"
     name_plural = "Enquiries"
@@ -607,7 +612,9 @@ class EnquiryAdmin(ModelView, model=Enquiry):
     page_size = 25
     list_template = "sqladmin/enquiry_list.html"
     details_template = "sqladmin/enquiry_details.html"
-    column_list = ["created_at", "name", "email", "phone", "course", "status", "alert_status"]
+    title_field = "name"
+    column_list = ["name", "course", "created_at", "status", "alert_status", "email", "phone"]
+    wide_only = ["email", "phone"]
     column_details_list = [
         "name",
         "email",
@@ -623,6 +630,7 @@ class EnquiryAdmin(ModelView, model=Enquiry):
     column_searchable_list = ["name", "email", "phone"]
     column_filters = [
         StaticValuesFilter("status", list(ENQUIRY_CHOICES.items()), title="Status"),
+        StaticValuesFilter("alert_status", list(ALERT_LABELS.items()), title="Email alert"),
         ForeignKeyFilter(Enquiry.course_id, Course.title, title="Course"),
     ]
     column_labels = {
@@ -638,15 +646,14 @@ class EnquiryAdmin(ModelView, model=Enquiry):
     }
     column_formatters = {
         "created_at": lambda row, _: in_india(row.created_at),
-        "name": lambda row, _: entry_title(row.name),
         "status": choice_label(ENQUIRY_CHOICES),
-        "alert_status": choice_label(ALERT_LABELS),
+        "alert_status": lambda row, _: alert_state(row.alert_status),
     }
     column_formatters_detail = {
         "created_at": lambda row, _: in_india(row.created_at),
         "consented_at": lambda row, _: in_india(row.consented_at),
         "status": choice_label(ENQUIRY_CHOICES),
-        "alert_status": choice_label(ALERT_LABELS),
+        "alert_status": lambda row, _: alert_state(row.alert_status),
         "email": lambda row, _: Markup('<a href="mailto:{0}">{0}</a>').format(row.email),
     }
     non_link_related_fields = ["course"]
@@ -658,6 +665,14 @@ class EnquiryAdmin(ModelView, model=Enquiry):
 
     async def list_context(self, request: Request) -> dict[str, Any]:
         return await alert_context(request, self.session_maker)
+
+    def __init__(self) -> None:
+        type(self).column_formatters = {**type(self).column_formatters, "name": self._open_link}
+        super().__init__()
+
+    def _open_link(self, row: Any, name: str, request: Request) -> Markup:
+        url = self._build_url_for("admin:details", request, row)
+        return Markup('<a href="{}">{}</a>').format(url, entry_title(row.name))
 
     @action("mark-contacted", "Mark as contacted", method="POST", include_in_schema=False)
     async def mark_contacted(self, request: Request) -> RedirectResponse:
