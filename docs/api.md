@@ -68,7 +68,7 @@ Rajesh's profile plus everything else that is one-of-a-kind on the site. One req
   "schedule": [
     {
       "slug": "string", "kind": "live_class", "label": "string",
-      "weekdays": [2, 4], "start": "19:30", "end": "20:30", "note": null
+      "weekdays": [2, 4], "start": "19:30", "end": "20:30", "note": null, "is_placeholder": true
     }
   ],
   "milestones": [
@@ -95,11 +95,12 @@ Rajesh's profile plus everything else that is one-of-a-kind on the site. One req
 }
 ```
 
-- `photo_url` is an absolute URL or `null`; `null` shows the drawn placeholder. `photo_is_placeholder: true` adds a visible "Placeholder photo" caption.
+- `photo_url`, `document_url` and `evidence_url` are either an absolute URL or a path starting `/media/`. The web app serves `/media/*` by forwarding to the API, so the same path works in the browser and inside Docker. `photo_url` can be `null`; `null` shows the drawn placeholder. `photo_is_placeholder: true` adds a visible "Placeholder photo" caption.
 - `schedule` is Rajesh's weekly timetable. `kind` is `preparation`, `trading`, `review`, `live_class` or `live_questions`; the last two are when students can reach him live. `weekdays` uses 1 for Monday to 7 for Sunday, the day the block starts. Times are 24-hour IST. An `end` earlier than `start` means it finishes the next day.
 - `milestones`: `kind` is `career`, `teaching` or `record`. They never hold returns or profit figures.
 - `credentials`: `kind` is `registration`, `certificate`, `education` or `membership`.
-- `is_placeholder: true` must render as a clearly marked empty slot, never as a real entry.
+- For milestones and credentials, `is_placeholder: true` must render as a clearly marked empty slot, never as a real entry. For schedule blocks it shows the block with a visible "Example hours" label, and no next live session is announced from it as fact.
+- `story` and other text must not repeat `years_trading`, so changing the number in one place is enough.
 - Exchange hours are not in the API. The web app calculates them: NSE and BSE 09:15 to 15:30 `Asia/Kolkata`, NYSE and Nasdaq 09:30 to 16:00 `America/New_York`.
 - `testimonials` items are `{ "quote", "author_name", "course_title" }`. It is empty until real ones exist, and the section does not render.
 
@@ -197,7 +198,7 @@ Success is `201`:
 ```
 
 - **Honeypot:** if `website` is not empty, the API returns the same 201 and stores nothing. This check runs before validation.
-- **Rate limit:** 10 requests per IP address in 10 minutes. The limit is loose because many Indian mobile users share one address.
+- **Rate limit:** 10 requests per IP address in 10 minutes. The limit is loose because many Indian mobile users share one address. The address is the direct connection unless `TRUSTED_PROXIES` is set; only then is `X-Forwarded-For` read.
 - **Privacy:** name, email, phone and message are never logged, and nothing the visitor typed is echoed back in errors.
 
 ## Files
@@ -209,7 +210,7 @@ Success is `201`:
 `/admin` on the API host is a server-rendered admin, not part of the JSON contract. It has one account, set through environment variables.
 
 - Edits: profile and photo, schedule, milestones, credentials, site settings, courses, modules, lessons, FAQs, testimonials.
-- Enquiries: read, filter, and set a status of `new`, `contacted` or `closed`. The visitor's own words cannot be edited.
+- Enquiries: read, filter, and set a status of `new`, `contacted` or `closed`. The visitor's own words cannot be edited. An enquiry can be deleted, after a confirmation, so a person's request for deletion can be met.
 - Login attempts are rate limited. The session cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` in production.
 
 ## `GET /health`
@@ -221,7 +222,7 @@ Success is `201`:
 | Page | Requests |
 |---|---|
 | All (header, footer) | `/profile` |
-| Home | `/profile`, `/courses`, `/faqs` |
+| Home | `/profile`, `/courses`, `/courses/{slug}` for each course, `/faqs` |
 | About | `/profile` |
 | Courses | `/courses` |
 | Course detail | `/courses`, `/courses/{slug}` |

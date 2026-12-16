@@ -12,9 +12,19 @@ Choices made where the brief was silent. Newest at the bottom of each section.
 - **The losing trade is the India example, and it shows first.** Most visitors are in India, and it supports the risk-first message.
 - **The winning example shows no money made.** It gives the planned risk and the planned exit only, so it cannot read as a profit claim. Notes avoid "I bought", since the trades are invented.
 - **"One focal mark per screen" limits all marigold.** The brief allows both highlighter strokes and one focal mark; the stricter reading is simpler.
+- **Solid cobalt marks live time with Rajesh** in the timetable and the lesson chart, so marigold keeps one job.
 - **Form errors use ink, an icon and bold text,** with one highlighted summary. Loss red is for charts only.
 - **Expanding sections open at once and the content fades.** Animating height would break the "transform and opacity only" rule.
 - **The trading day runs from 6 am to 6 am IST,** so the US session is not split at midnight.
+- **The chosen weekday stands for its next date,** which settles New York's clock. This replaces the winter and summer toggle.
+- **The teacher area stays on About,** with anchors. His story and the proof for it answer one question, and a separate page would hold only empty slots for now.
+- **Credentials are shown as claim, line and proof.** An entry without a document is labelled as his own statement. `years_trading` is treated that way too.
+- **Empty slots ignore what is typed in the admin.** The web app writes their text from the entry's kind, so a half-filled entry cannot look real.
+- **Example hours never produce a next live session.** They appear dashed and labelled.
+- **The stand-in photo has fixed alt text** ("Placeholder portrait, not Rajesh") and its caption sits inside the picture.
+- **Courses has a "time you have each week" control.** Self-paced courses have no fixed length, so this answers the question a fixed number cannot.
+- **Home requests each course's details at build time,** to draw study time per week. This needs no new API field.
+- **Two fixed cuts of Bricolage Grotesque replace the variable file,** loaded with `next/font/local`. They add a condensed headline style and cut the font download from 139 KB to 64 KB.
 - **No menu button on phones.** Three short links fit beside the name at 360 px.
 - **No GSAP.** Nothing in the plan is tied to scrolling.
 - **Amounts are set in Bricolage Grotesque.** Instrument Sans has no rupee sign.
@@ -27,7 +37,7 @@ Choices made where the brief was silent. Newest at the bottom of each section.
 - **Chart replay examples live in the web code,** not the database. They are a drawing with tightly linked numbers, and the brief does not list them as editable content.
 - **Rate limit is kept in memory.** This needs no extra service and stores no IP addresses, but counts reset on restart and it needs a single API process. Move it to Redis before running several.
 - **The web app builds when its container starts,** after the API is healthy. Static pages need the seeded API, which does not exist while Docker images are being built. The first start is slower as a result.
-- **Pages refresh every 60 seconds.** A direct database edit cannot notify the web app. A CMS can trigger it at once later.
+- **Pages refresh every 60 seconds.** Saving in the admin refreshes them at once; a direct database edit waits for the 60 seconds.
 - **Enquiries are read in the admin.** There is still no email or WhatsApp alert, so someone has to look.
 - **"Set from the backend" means a small admin** at `/admin` on the API host, built with a ready-made library. The owner's other scope notes still rule out student accounts and payments for now.
 - **The timetable is weekly.** The owner asked for the teacher's live times to be set from the backend. Weekly blocks with a type cover both his working day and when students can reach him live.

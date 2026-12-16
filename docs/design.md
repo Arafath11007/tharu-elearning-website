@@ -1,6 +1,6 @@
 # EduFex design plan
 
-For the owner to approve and developers to build from. `docs/brief.md` wins wherever this file disagrees. Sizes are CSS pixels. Copy in quotes is final unless marked as seed text.
+For developers to build from. `docs/brief.md` wins wherever this file disagrees, and its section 10 wins over the rest of the brief. Sizes are CSS pixels. Copy in quotes is final unless marked as seed text. Field names are those of `docs/api.md`.
 
 ## 1. Concept
 
@@ -8,12 +8,23 @@ For the owner to approve and developers to build from. `docs/brief.md` wins wher
 
 How that becomes layout:
 
+- **Every page draws its own content.** Home replays a trade. About links each claim to its proof. Courses shows how many weeks a course takes in the time you have. A course page charts its own lessons. Take the content away and the drawing has nothing to show.
 - **Plot and margin.** Wide pages use 9 columns for the subject and 3 on the right for notes or facts about it, where a chart keeps its price axis. On a phone, a note comes directly after the thing it explains. A margin with nothing useful to say stays empty.
-- **Lengths are real.** A course bar is as long as the course in weeks. A session bar is as long as the session in hours. No line, tick or number is there for decoration.
-- **The first example loses.** The hero opens on a losing trade and explains what kept the loss small. No course seller's template does that, and it is the quickest honest reason to trust a teacher.
+- **Lengths are real.** A course is as wide as its weeks, a lesson bar as tall as its minutes, a session as long as its hours. No line, tick or number is there for decoration.
+- **The first example loses.** The hero opens on a losing trade and explains what kept the loss small.
+- **The teacher is checked first.** What has no proof says so, in the same plain way.
 - **Read square, press round.** Plotted things, tables and panels have square corners. Things you can press or type in have an 8 px radius.
 
-Boldness goes into the chart replay. Everything else is quiet, left-aligned text on paper. Nothing is centred.
+| Page | What you remember | Comes from | Marigold mark |
+|---|---|---|---|
+| Home | A losing trade you can replay | The teaching method | Risk band in the chart |
+| About | Claims with lines drawn to their proof, then the next live time set very large | `credentials`, `milestones`, `schedule` | Highlighter on the next live time, when one exists |
+| Courses | Choose your weekly hours and every course length changes | `total_minutes` | None |
+| Course | The course drawn as a chart, one bar per lesson | `modules[].lessons[]` | Highlighter on "Who it is not for" |
+| Contact | What happens after you press send | The process | Error summary or sent message only |
+| 404 | A chart with a candle missing | The error itself | Outline of the gap |
+
+Everything else is quiet, left-aligned text on paper. Nothing is centred.
 
 ## 2. Tokens
 
@@ -22,28 +33,29 @@ Boldness goes into the chart replay. Everything else is quiet, left-aligned text
 | Token | Hex | Use |
 |---|---|---|
 | `paper` | `#F3F6F9` | Page background |
-| `ink` | `#10263F` | Text, footer and closing section |
-| `cobalt` | `#2352D9` | Links, main button, chart annotations, focus ring |
-| `marigold` | `#F0A30A` | Highlighter stroke, class block in the trading day |
+| `ink` | `#10263F` | Text, video bars, footer and closing section |
+| `cobalt` | `#2352D9` | Links, main button, annotations, live sessions, focus ring |
+| `marigold` | `#F0A30A` | Highlighter stroke |
 | `gain` | `#0F8065` | Rising candles only |
 | `loss` | `#C2413B` | Falling candles only |
-| `sheet` | `#FFFFFF` | Form fields, selected control text |
-| `ink-muted` | `#4A5E75` | Secondary text |
+| `sheet` | `#FFFFFF` | Form fields, proof boxes, text on cobalt |
+| `ink-muted` | `#4A5E75` | Secondary text, titles of empty slots |
 | `rule` | `#CBD6E2` | Dividers (decorative) |
 | `grid` | `#E2E9F0` | Graph paper and chart grid (decorative) |
-| `control` | `#6B7F95` | Field and control borders, hatching |
+| `control` | `#6B7F95` | Field and control borders, hatching, empty-slot borders |
 | `cobalt-deep` | `#1A3FAD` | Hover and pressed state of cobalt |
-| `cobalt-wash` | `#E3EAFB` | Hovered rows, preparation and review blocks |
-| `marigold-wash` | `#FBE3B0` | Risk band, highlighter behind text |
+| `cobalt-wash` | `#E3EAFB` | Hovered rows and weeks, Rajesh's working hours, photo tint |
+| `marigold-wash` | `#FBE3B0` | Risk band, error summary |
 | `ink-muted-inv` | `#B3C2D2` | Secondary text on ink |
 | `link-inv` | `#A9BEFF` | Links and focus ring on ink |
 | `rule-inv` | `#34506E` | Dividers on ink (decorative) |
 
 Rules:
 
-- Marigold is never text and never the only sign of something. One marigold mark per screen; section 4 names it for each page.
+- **Solid cobalt means Rajesh himself:** his notes on a chart, and the times he is there live. Links and buttons are the only other use.
+- Marigold is never text and never the only sign of something. One marigold mark per screen, named in section 1. If its content is missing, there is no mark.
 - Gain and loss never appear outside candles. Trade results are written in ink.
-- **Errors use no new colour:** a 2 px ink border, a warning icon and bold ink text that says what to fix. The error summary has a `marigold-wash` background, like a teacher marking work, and is the one highlight on screen at that moment.
+- **Errors use no new colour:** a 2 px ink border, a warning icon and bold ink text that says what to fix. The error summary has a `marigold-wash` background, like a teacher marking work.
 
 ### Contrast
 
@@ -62,6 +74,7 @@ Calculated by script with the WCAG 2 formula, rounded down. Text needs 4.5, UI p
 | `cobalt` | `paper` | 5.90 | 4.5 |
 | `cobalt` | `sheet` | 6.40 | 4.5 |
 | `cobalt` | `cobalt-wash` | 5.31 | 4.5 |
+| `control` | `cobalt-wash` | 3.42 | 3 |
 | `cobalt-deep` | `paper` | 8.20 | 4.5 |
 | `sheet` | `cobalt` | 6.40 | 4.5 |
 | `sheet` | `cobalt-deep` | 8.90 | 4.5 |
@@ -78,15 +91,16 @@ Calculated by script with the WCAG 2 formula, rounded down. Text needs 4.5, UI p
 | `loss` | `marigold-wash` | 4.06 | 3 |
 | `marigold` | `paper` | **1.94** | Fails, so always paired with ink text or an ink border |
 
-`rule`, `grid` and `rule-inv` are decorative (1.35, 1.12 and 1.83). Nothing depends on seeing them.
+`cobalt` on `marigold` is 3.03 and is not used: the highlighter only sits behind ink text. `rule`, `grid` and `rule-inv` are decorative (1.35, 1.12 and 1.83). Nothing depends on seeing them.
 
 ### Space, shape and line
 
-- **Spacing:** 4, 8, 12, 16, 24, 32, 48, 72, 96. One graph cell is 24.
-- **Gap between sections:** 72 on phones, 96 from 768 up. Sections are separated by space and not by a rule, unless a wireframe shows one.
+- **Spacing:** 4, 8, 12, 16, 24, 32, 48, 72, 96, 144. One graph cell is 24.
+- **Gap between sections:** 72 on phones, 96 from 768, 144 before a page's main drawing from 1024. Sections are separated by space, not by a rule, unless a wireframe shows one.
 - **Radius:** 8 for buttons, fields and toggles; 0 for everything else. No shadows anywhere.
-- **Lines:** 1 for rules and grid; 1.5 for annotations and wicks; 2 for error borders, the current nav item and selected states; 3 for the focus ring.
-- **Focus:** 3 px solid `cobalt`, offset 3 px, on `:focus-visible`. On ink use `link-inv`. Never removed.
+- **Lines:** 1 for rules and grid; 1.5 for annotations, wicks, bar outlines and leaders; 2 for error borders, the current nav item and selected states; 3 for the focus ring.
+- **Leader line:** the one connecting device. 1.5 `cobalt`, solid, ends in an 11 px dot that touches what it points to. It is used for chart notes, the photo caption and proof. A dashed or unfinished leader has a meaning; see the record in section 5.
+- **Focus:** 3 px solid `cobalt`, offset 3 px, on `:focus-visible`. On ink use `link-inv`. On a solid cobalt block the 3 px gap keeps it visible. Never removed.
 - **Touch targets:** at least 44 × 44.
 
 ### Grid
@@ -104,49 +118,55 @@ The graph paper appears only behind the Home hero and the 404 drawing: two 1 px 
 
 ## 3. Type
 
-**Bricolage Grotesque** (variable, weight and optical size) for headings, prices and wordmark. **Instrument Sans** (variable weight, roman only) for everything else. No italics, no third font for "handwriting".
+**Bricolage Grotesque** in two fixed cuts and **Instrument Sans**. The display cut is condensed and heavy, so a short sentence can fill eight columns like a headline on a wall, and a time of day can be as loud as a title. The text cut is open and normal width. No italics and no "handwriting" font.
 
-| Style | Below 768: size/line | 768 and up | Font, weight | Tracking |
-|---|---|---|---|---|
-| Display (Home h1) | 36/40 | 56/60 | Bricolage 700 | -0.02em |
-| Page title (other h1) | 32/36 | 44/48 | Bricolage 700 | -0.015em |
-| Section (h2) | 26/32 | 32/40 | Bricolage 600 | -0.01em |
-| Item (h3) | 20/26 | 22/28 | Bricolage 600 | 0 |
-| Price | 20/26 | 22/28 | Bricolage 600, tabular | 0 |
-| Lead | 18/28 | 20/32 | Instrument 400 | 0 |
-| Body | 16/26 | 17/28 | Instrument 400 | 0 |
-| Note (Rajesh's comments) | 16/24 | 16/24 | Instrument 500, `cobalt` | 0 |
-| UI (buttons, labels, nav) | 16/24 | 16/24 | Instrument 600 | 0 |
-| Small (captions, axis, legal line) | 14/20 | 14/20 | Instrument 400 | 0 |
+| Name | Source | Settings | Size |
+|---|---|---|---|
+| `display` | Bricolage Grotesque | opsz 96, width 82, weight 700, static | 18.0 KB |
+| `heading` | Bricolage Grotesque | opsz 24, width 100, weight 600, static | 18.4 KB |
+| `body` | Instrument Sans | width 100, weight 400 to 700, variable | 27.2 KB |
 
-- Nothing is smaller than 14. Sizes are set in `rem`. Everything is sentence case.
-- `font-optical-sizing: auto`; `text-wrap: balance` on headings.
-- **Tabular figures** (`font-variant-numeric: tabular-nums`): prices, durations, chart axis, day readout, position table, clock times, phone field. Not in running text. Both fonts contain the feature (checked in the files).
-- **The rupee sign needs care.** I checked the Google font files: Instrument Sans has no ₹, and Bricolage keeps it in its `latin-ext` file. So every formatted amount goes through one `Money` component set entirely in Bricolage, and Bricolage loads `latin` and `latin-ext`. Format with `Intl.NumberFormat('en-IN')`: ₹4,999 and ₹2,00,000.
-- Font download is about 139 KB. Preload only the two `latin` files.
+Build the files once from the Google Fonts sources with `fontTools` (`instancer`, then `subset`), and load them with `next/font/local`. Keep U+0020 to 007E, U+00A0 to 00FF, ‘ ’ “ ” – … − and ₹, and the features `kern liga tnum mark ccmp locl calt`. The total is 64 KB; the variable files from `next/font/google` are 139 KB, or about 216 KB with the width axis. Keep the script and the OFL licence text beside the files. Preload all three.
+
+| Style | Below 768: size/line | 768 to 1023 | 1024 and up | Font | Tracking |
+|---|---|---|---|---|---|
+| Display (Home h1, next live time) | 46/44 | 72/68 | 88/84 | `display` | -0.01em |
+| Page title (other h1) | 40/40 | 64/62 | 72/70 | `display` | -0.01em |
+| Section (h2) | 34/36 | 48/48 | 48/48 | `display` | -0.005em |
+| Item (h3), price | 20/26 | 22/28 | 22/28 | `heading` | 0 |
+| Opening (first paragraph of the story, course description) | 20/30 | 24/36 | 24/36 | `body` 400 | 0 |
+| Lead | 18/28 | 20/32 | 20/32 | `body` 400 | 0 |
+| Body | 16/26 | 17/28 | 17/28 | `body` 400 | 0 |
+| Note (on the chart) | 16/24 | 16/24 | 16/24 | `body` 500, `cobalt` | 0 |
+| UI (buttons, labels, nav) | 16/24 | 16/24 | 16/24 | `body` 600 | 0 |
+| Small (captions, axis, legal line) | 14/20 | 14/20 | 14/20 | `body` 400 | 0 |
+
+- Nothing is smaller than 14. Sizes are in `rem`. Everything is sentence case. `text-wrap: balance` on headings.
+- **Fit, measured with the real files:** the second half of the Home headline is 819 wide at 88 before tracking, so it fits the 8-column width (824) on one line. "Wednesday, 7:30 pm" is 327 at 46, so the next live time uses **44** below 768. Longer course titles wrap; never shrink them to fit.
+- **Tabular figures** (`tabular-nums`): prices, durations, axes, day readout, position table, clock times, phone field. Not in running text. All three cuts contain them (checked).
+- **The rupee sign:** Instrument Sans has none; both Bricolage cuts do. Every formatted amount goes through one `Money` component set in `heading`. Format with `Intl.NumberFormat('en-IN')`: ₹4,999 and ₹2,00,000. For ₹ typed into seed or admin text, add a fourth `@font-face` for the body family that points to the `heading` file with `unicode-range: U+20B9`.
+- **Durations** come from one formatter: 45 → "45 min", 60 → "1 h", 135 → "2 h 15 min".
 
 ## 4. Pages
 
-Text in `[ ]` is a control. `(1)` is a chart marker. Home focal mark: the risk band in the chart.
+Text in `[ ]` is a control. `(1)` is a chart marker.
 
 ### Home, 375
 
 ```
-+-------------------------------------+
 | EduFex      Courses  About  Contact |  56 high
 +-------------------------------------+
 | . . . . graph paper . . . . . . . . |
-| Know what you can                   |  display, 3 lines
-| lose before you                     |
-| place the order.                    |
-| I'm Rajesh. I trade Indian and US   |  lead
-| stocks and teach small live online  |
-| classes...                          |
+| Know what you can                   |  display 46/44, 3 lines
+| lose before you place               |
+| the order.                          |
+| I'm Rajesh. I trade Indian and US   |  lead (short_bio)
+| stocks, and I teach recorded...     |
 | [See the courses]  Ask a question   |
 |                                     |
-| [ India example | US example ]      |  toggle, full width
+| [ India example | US example ]      |
 | A losing trade: Tilvara Textiles    |  h2
-| Illustrative example, not a         |  small
+| Illustrative example, not a         |
 | recommendation                      |
 | Day 15            Closed at ₹401.00 |
 | |  |¦|               (3)      | 420 |
@@ -155,40 +175,43 @@ Text in `[ ]` is a control. `(1)` is a chart marker. Home focal mark: the risk b
 | |                  |¦|        | 390 |
 | |                       |¦|   | 380 |
 | Day 1                  Day 24       |
-| ------------O---------------------- |  slider
+| Day in the example                  |  slider label
+| ------------O---------------------- |
 | [1 Stop-loss] [2 Entry] [3 Exit]    |
 | (3) Exit, day 15                    |  one note at a time
-| The stop-loss sold at ₹402...       |
 | v Read this trade as text           |
-+-------------------------------------+
-| Who is teaching                     |
-| [photo placeholder 4:5, 240 wide]   |
-| First paragraph of his story        |
+|                                     |
+| Who is teaching             (h2)    |
+| [photo 4:5, 240 wide]               |
+| first paragraph of story            |
 | Read Rajesh's story                 |
+| See his experience and certificates |
 |                                     |
 | Four courses, in the order to       |
 | take them                           |
-| wk 1 +- Market foundations          |
-|      |  summary                     |  52 px per week
-|      |  Beginner, 4 weeks   ₹4,999  |
-| wk 5 +- Reading price action        |
-|      |  ...                         |
-| wk11 +: Risk and position sizing    |  dashed = fits anywhere
-| wk14 +- US stocks from India        |
+| Each bar is one week...             |
+| |=====   |  Market foundations      |  48 px per week; the bar's
+| |======= |  4 weeks, 9 h            |  length is the study time
+| |======  |  Beginner                |  that week, up to 76 px
+| |=====   |  ₹4,999                  |
+| |--------+--------------------------|
+| |====    |  Reading price action    |
+| |  ...6  |  ...                     |
+| :[    ]  |  Risk and position sizing|  outlined, dashed line:
+| :[    ]  |  Fits anywhere           |  fits anywhere
+| |  ...5  |  US stocks from India    |
 | Compare the courses                 |
 |                                     |
-| How a class works                   |
+| How a course works                  |
 | [chart stopped at day 10]           |
-| 1 ...  2 ...  3 ...                 |
+| class_steps, one under another      |
 |                                     |
 | Common questions                    |
-| + question                          |
 | + question                          |
 +=====================================+
 | Not sure where to start?            |  ink
 | [Ask Rajesh a question]             |
 | footer                              |
-+-------------------------------------+
 ```
 
 ### Home, 1440
@@ -199,9 +222,9 @@ Text in `[ ]` is a control. `(1)` is a chart marker. Home focal mark: the risk b
  . . . . . . . . . . . . graph paper . . . . . . . . . . . . . . .
  Know what you can lose                          I'm Rajesh. I trade
  before you place the order.                     Indian and US stocks...
- (cols 1-8)                                      (cols 9-12)
+ (88/84, cols 1-8, two lines)                    (cols 9-12, last line level
+                                                 with the headline's)
                                                  [See the courses] Ask a question
-
  A losing trade: Tilvara Textiles      [ India example | US example ]
  Illustrative example, not a recommendation      Day 24  Closed at ₹388.00
  +------------------------ 930 ---------------+---- 294 --------+
@@ -219,150 +242,228 @@ Text in `[ ]` is a control. `(1)` is a chart marker. Home focal mark: the risk b
 
  [photo 4:5]   Who is teaching                                        photo cols 1-4
  (330 x 412)   First paragraph of his story, 65ch                     text cols 6-11
-               Read Rajesh's story
+               Read Rajesh's story    See his experience and certificates
 
  Four courses, in the order to take them
- (cols 1-4)                    (cols 5-12, 18 week axis)
-                               1    4 5       10 11  13 14    18
- Market foundations            [=====]
- Beginner            ₹4,999
- Reading price action                 [=========]
- Intermediate        ₹9,999
- Risk and position sizing                        [- - -]   Fits anywhere in the path
- All levels          ₹5,999
- US stocks from India                                  [========]
- Intermediate       ₹11,999
- All four, one after another, take 18 weeks.   Compare the courses
+ Each bar is one week at the suggested pace. Its height is the study time that week.
 
- How a class works
- [chart stopped at day 10, cols 1-7]     1 step title, body           cols 9-12
-  the rest of the plot is blank          2 ...
-  "What would you do next?"              3 ...
+ |  ##       |     ## ##     |  [][]   |    ##       3 h
+ |##########  |  ############ | [][][]  | ##########  2 h         160 high
+ |########### |############### |[][][]  |############ 1 h
+ +-----------+----------------+- - - - -+-------------
+ |Market     |Reading price   |Risk and  |US stocks
+ |foundations|action          |position  |from India
+ |4 weeks,9 h|6 weeks, 12 h   |sizing    |5 weeks, 10 h
+ |Beginner   |Intermediate    |Fits      |Intermediate
+ |₹4,999     |₹9,999          |anywhere  |₹11,999
+   277 wide      416              208        347
+ All four, one after another, take 18 weeks at the suggested pace.   Compare the courses
+
+ How a course works
+ [chart stopped at day 10, cols 1-7]     step title, body             cols 9-12
+  the rest of the plot is blank          step title, body
+  "What would you do next?"              ...
 
  Common questions (cols 1-4)             + question                   cols 5-12
-                                         + question
  ============================ ink to the end of the page =============
  Not sure where to start?                              [Ask Rajesh a question]
  footer
 ```
 
-The learning path counts weeks and total from the API. `sort_order` sets the order. A course with `all_levels` gets the dashed bar and the line "Fits anywhere in the path". Rows link to the course. The bars have no gain, loss or marigold, and they step down the page, so they cannot be mistaken for a rising price.
+768: the headline takes the full width, the lead goes below it, notes sit under the chart in three columns. From 768 to 1023 the path uses the phone layout; from 1024 it uses the wide one.
+
+**The learning path.** Column width is the course's length, so no two need match and nobody has to be told which course is longest. At 1248 one week is 69.3 wide.
+
+- `grid-template-columns: {duration_weeks}fr ...`, in `sort_order`. One bar per week, 12 px apart, solid `ink`; height is the sum of that module's `duration_minutes`. The scale runs from 0 to the next full hour above the busiest week, 160 px tall, with a `rule` line and a small label ("2 h") at each hour on the right edge.
+- 1.5 ink baseline, 1.5 ink line at each course's left edge running down past its text. Text is 12 px in from that line.
+- A course with `all_levels` has outlined bars, a dashed baseline and "Fits anywhere".
+- The title is the link and covers its column with `::after`. Hover: column `cobalt-wash`.
+- Bars are `aria-hidden`; the text beside them carries the facts. The list is an `<ol>`.
+- If a course has more modules than `duration_weeks`, use the larger number. If a row would pass 20 weeks, start a new row at the same scale. If any column would be under 160 wide, use the phone layout at every width.
+- Bars are always the same colour and stand on one baseline, so they cannot be read as a price.
+- The page needs each course's modules, so the server requests `/courses/{slug}` for each course at build time.
 
 ### About, 375
 
 ```
 | About Rajesh                (h1)    |
-| headline (lead)                     |
-| [photo placeholder, full width 4:5] |
-| Story, paragraphs                   |
-| How he trades                       |
-|  approach title                     |  3 px cobalt line at left,
-|  | body                             |  no boxes
-| Markets he covers                   |
-|  Indian stocks: body                |
-|  US stocks: body                    |
-| Rajesh's trading day                |
-| [Winter hours | Summer hours]       |
+| [photo, full width 4:5]             |
+| |Placeholder photo|                 |  caption inside the image
+| Opening paragraph, 20/30            |
+| On this page: Experience and        |
+| certificates, How he trades,        |
+| Weekly timetable                    |
+| rest of the story                   |
+|                                     |
+| Check the teacher first     (h2)    |  id="record"
+| how many entries can be checked     |
+| Experience                  (h3)    |
+| Trading Indian and US stocks        |
+| He says he has traded for 12 years. |
+|  :                                  |  dashed leader, 24 high
+| Rajesh's own statement              |
+| ----------------------------------- |
+| Career history to be added          |  muted
+|  '                                  |  12 px stub, stops short
+| +- - - - - - - - - - - - - - - - -+ |
+| | Nothing to check yet            | |
+| +- - - - - - - - - - - - - - - - -+ |
+| Registrations / Certificates and    |
+| education / Track record ...        |
+|                                     |
+| How he trades               (h2)    |
+| Markets he covers           (h2)    |
+|                                     |
+| When you can reach Rajesh live      |  id="timetable"
+| Next live session                   |
+| ##Thursday, 7:30 pm##               |  44/44, highlighter
+| Live class, until 8:30 pm IST       |
+| Live sessions are for students...   |
+| Rajesh's week               (h3)    |
+| [Mon][Tue][Wed][Thu][Fri][Sat][Sun] |  46 wide each
 | vertical 24 hour timeline (sec. 7)  |
-| Vision                              |
-| one sentence at h2 size             |
-| Mission                             |
-| one sentence, lead size             |
+| v Read the week as text             |
+| Vision / Mission                    |
 ```
 
 ### About, 1440
 
 ```
- About Rajesh                                        [photo 4:5]
- headline (lead)                                     cols 9-12, starts
- Story in one 65ch column, cols 1-7                  level with the h1
- ...
+ About Rajesh (72/70)
+ [photo 4:5]      Opening paragraph, 24/36, cols 5-11
+ cols 1-4         rest of the story, 65ch, cols 5-10
+ 408 x 510        On this page: Experience and certificates, How he trades, Weekly timetable
+ |Placeholder photo|
+
+ Check the teacher first                                                  id="record"
+ {count line}, body, 60ch
+
+ Experience          <- h3, cols 1-12, 48 above, 8 below
+ -----------------------------------------------------------------------------------
+ Trading Indian and US stocks    - - - - - - - - -    Rajesh's own statement
+ He says he has traded for                            No document is published for this.
+ 12 years.
+ -----------------------------------------------------------------------------------
+ Career history to be added      ----                 +- - - - - - - - - - - - - -+
+ (muted)                         (48 px, stops)       | Nothing to check yet      |
+                                                      +- - - - - - - - - - - - - -+
+ Certificates and education
+ -----------------------------------------------------------------------------------
+ {title}                         ------------------o  +---------------------------+
+ Certificate, issued {date}                           | You can check this        |
+                                                      | {issuer}, no. {identifier}|
+                                                      | Open the document (PDF)   |
+                                                      | Check with the issuer     |
+                                                      +---------------------------+
+ claim: cols 1-5                 leader: cols 6-7     proof: cols 8-12
 
  How he trades
-      title, cols 1-4        body, cols 5-10         one row per point,
- ------------------------------------------------    1 px rule between
-      title                  body
+ {title} at 48/48, cols 1-6                  {body}, cols 8-12, level with the title's
+ {title}                                     first line. 48 between points, no rules.
 
- Markets he covers    Indian stocks (cols 1-6)  |  US stocks (cols 7-12)
+ Markets he covers      Indian stocks (cols 1-6)     US stocks (cols 7-12)
 
- Rajesh's trading day                          [Winter hours | Summer hours]
+ When you can reach Rajesh live                                           id="timetable"
+ Next live session
+ ##Thursday, 7:30 pm##  (88/84)                       Live sessions are for students...
+ Live class, until 8:30 pm IST                        Not a student yet? Ask a question
+ Rajesh's week      [Mon][Tue][Wed][Thu][Fri][Sat][Sun]
  horizontal 24 hour timeline, full 1248 (section 7)
 
- Vision sentence, h2 size, cols 1-9
- Mission, lead size, cols 4-10
+ Vision   sentence at 48/52 `display`, cols 1-10
+ Mission  lead size, cols 5-11
 ```
 
-Focal mark: the class block. "Vision" and "Mission" are real h2 headings.
+768: photo cols 1–3 beside the opening; record rows use cols 1–4 for the claim and 5–8 for the proof with a 24 px leader between; the timeline is vertical.
+
+**Why About and not a separate page.** The story is what Rajesh says about himself, and the record is whether you can check it. They answer one question, so a visitor should not have to change page between them. A separate page would also hold only empty slots until documents arrive. The anchors `/about#record` and `/about#timetable` can be linked from anywhere, and the record can move to its own page later without a redesign.
+
+"Vision" and "Mission" are real h2 headings. If `approach` or `markets` is empty, its section does not render.
 
 ### Courses, 375
 
 ```
-| Courses                             |
-| Market                              |
-| [All] [India] [US]                  |
-| Level                               |
-| [All] [Beginner] [Intermediate]     |
+| Courses                     (h1)    |
+| Compare what each course covers...  |
+| Time you have each week             |
+| [Suggested pace]                    |
+| [1 h] [2 h] [3 h] [5 h]             |
+| Market  [All] [India] [US]          |
+| Level   [All][Beginner][Intermediate]
 | 4 courses                           |
 | ----------------------------------- |
 | Market foundations                  |
 | summary                             |
-| Price         ₹4,999                |
-| Length        4 weeks, 18 lessons   |
-| Level         Beginner              |
-| Market        India                 |
-| Format        ...                   |
+| ####                       4 weeks  |  one cell = one week
+| Lessons     9 h in 18 lessons       |
+| How         Recorded, at your pace  |
+| Level       Beginner                |
+| Market      India                   |
 | Before you start   ...              |
-| View course                         |
+| Price       ₹4,999                  |
 | ----------------------------------- |
-| next course                         |
 ```
 
 ### Courses, 1440
 
 ```
- Courses
- Market [All][India][US]     Level [All][Beginner][Intermediate]     4 courses
-
- Course                Market   Level     Length     Format    Before     Price
-                                                               you start
- ------------------------------------------------------------------------------
- Market foundations    India    Beginner  4 weeks    ...       ...       ₹4,999
- summary                                  18 lessons
- ------------------------------------------------------------------------------
- ...
+ Courses (72/70)                 Time you have each week
+ Compare what each...            [Suggested pace][1 hour][2 hours][3 hours][5 hours]
+ cols 1-5                        cols 6-12
+                                 Market [All][India][US]   Level [All][Beginner][Intermediate]
+ 4 courses
+ Course                Time to finish          How you      Level,    Before     Price
+                       2   4   6   8  10  12   study        market    you start
+ ------------------------------------------------------------------------------------
+ Market foundations    ████  4 weeks           Recorded,    Beginner  Nothing    ₹4,999
+ summary               9 h in 18 lessons       at your pace India     needed
+ ------------------------------------------------------------------------------------
+ Reading price action  ██████  6 weeks         ...
+ ------------------------------------------------------------------------------------
+ Weeks count lesson time only. Practice on your own charts takes longer.
  Risk disclaimer
 ```
 
-- A real `<table>` from 1024 up, with a hidden caption and `scope` on headers. Below 1024, a list of entries with `<dl>` pairs, two entries per row from 768. One React data source; CSS shows one and `display: none` hides the other from everyone.
-- Columns at 1248: 330, 96, 130, 120, 210, 230, 132. Price is right-aligned. The course name is the link and covers the row with `::after`. Row hover is `cobalt-wash`.
-- Focal mark: none. This page is for comparing.
+- A real `<table>` from 1024 up, with a hidden caption and `scope` on headers. Below 1024, entries with `<dl>` pairs, two per row from 768. One React data source; CSS shows one and hides the other with `display: none`.
+- Columns at 1248: 320, 372, 156, 128, 152, 120. Price is right-aligned. The course name is the link and covers the row with `::after`. Row hover is `cobalt-wash`.
+- The week cells work as described in section 5, "Time to finish".
 
 ### Course detail, 375
 
 ```
 | All courses                         |
-| Market foundations          (h1)    |
-| description (lead)                  |
-| ₹4,999 for the full course          |
-| Length   4 weeks, 18 lessons        |
-| Level    Beginner                   |
-| Market   India                      |
-| Format   ...                        |
+| Reading price action        (h1)    |
+| description                         |
+| ₹9,999 for the full course          |
 | [Ask about this course]             |  jumps to the form
+| You pay nothing on this site.       |
+|                                     |
+| 27 lessons, 13 h 40 min     (h2)    |
+| Each bar is one lesson.             |
+| |  |     |    |    |  |      | 90   |
+| |  | ▯   | ▯  |  ▤ | ▮| ▮▮   | 60   |  200 high
+| |▮▮▯▮▤|▮▯▮▤|▯▮▤▮▮|...        | 30   |
+| [1 ][2 ][3 ][4 ][5 ][6 ]            |  week buttons, 44 high
+| ▮ Video ▯ Exercise ▤ Reading ▮ Live |
+| Facts: Suggested pace, How you      |
+| study, Level, Market                |
+|                                     |
 | Who it is for                       |
-| ##Who it is not for##               |  highlighter stroke
+| ##Who it is not for##               |
 | What you will be able to do         |
 | Syllabus          Open all weeks    |
-| - Week 1  title        5 lessons    |  first week open
-|     lesson title          45 min    |
+| - Week 1  title                     |
+|   5 lessons, 1 h 44 min             |
+|     Lesson title                    |
+|     Video, 24 min                   |
 |     summary                         |
-|     ! note to verify                |
-| + Week 2  title        4 lessons    |
-| How it runs (format details)        |
-| Before you start (prerequisites)    |
+|     (i) Check first: note           |
+| + Week 2 ...                        |
+| How you study                       |
+| Before you start                    |
 | Questions about this course         |
 | Ask about this course               |
-| [form]                              |
+| what happens next, then [form]      |
 | Risk disclaimer                     |
 ```
 
@@ -370,41 +471,54 @@ Focal mark: the class block. "Vision" and "Mission" are real h2 headings.
 
 ```
  All courses
- Market foundations                                   ₹4,999
- description, cols 1-8                                for the full course
-                                                      Length, Level, Market, Format
- Who it is for          ##Who it is not for##         [Ask about this course]
- cols 1-4               cols 5-8                      cols 10-12, sticky at top: 24
-                                                      until the form starts
+ Reading price action (72/70, cols 1-9)               | ₹9,999
+ description, 24/36, cols 1-8                         | for the full course
+                                                      | [Ask about this course]
+ 27 lessons, 13 h 40 min (h2)                         | You pay nothing on this site.
+ +---------------- 864 ------------------------+      |
+ |      |      |      |  ▤    |      |    ▮    | 90   | Suggested pace  6 weeks,
+ |   ▯  |  ▯   |▯     |▮ ▤ ▮  |   ▮  | ▮  ▮    | 60   |                 about 2 h a week
+ | ▮▮▯▮▤|▮▯▮▤  |▯▮▤▮▮ |▮▮▤▮▮  |▮▤▮▮▯ |▮▮▮▮▮    | 30   | How you study   Recorded...
+ +---------------------------------------------+      | Level           Intermediate
+ [Week 1][Week 2 ][Week 3 ][Week 4 ][Week 5 ][Week 6] | Market          India and US
+ ▮ Video  ▯ Exercise  ▤ Reading  ▮ Live (cobalt)      | (cols 10-12, sticky, top 24,
+ Busiest week: week 4, 2 h 23 min.                    |  until the form starts)
+
+ Who it is for, cols 1-4     ##Who it is not for##, cols 5-8
  What you will be able to do     cols 1-8
- Syllabus                        cols 1-8
- How it runs                     cols 1-8
+ Syllabus                        cols 1-9
+ How you study                   cols 1-8
+ Before you start                cols 1-8
  Questions about this course     cols 1-8
  --------------------------------------------------------------------------------
- Ask about this course  cols 1-4      [form]  cols 6-11
+ Ask about this course  cols 1-4                      [form]  cols 6-11
+ what happens next
  Risk disclaimer
 ```
 
-Focal mark: the highlighter on "Who it is not for". Telling people when not to buy is the point worth marking.
+Numbers in this wireframe are examples. 768: facts run as a 4-column row under the chart, and the button is not sticky.
 
 ### Contact
 
 ```
 375                                     1440
 | Ask Rajesh a question       |         Ask Rajesh a question        [form]
-| what happens next           |         what happens next            cols 6-11
-| [form]                      |         cols 1-4
+| (1) You send this form.     |         (1) ...                      cols 6-11
+| (2) Rajesh replies by email |         (2) ...
+| (3) You decide.             |         (3) ...   cols 1-4
+| [form]                      |
 ```
 
-Contact email and phone show under "what happens next" only when the API returns them. Focal mark: none until an error summary or the sent message appears.
+The steps are an `<ol>` with the chart's marker circles (22 px, `cobalt`, `sheet` number). This is a true sequence. The same list heads the form on course pages. `contact_email` and `contact_phone` show under it only when the API returns them.
 
 ### Other pages and shared parts
 
-- **Legal pages:** one 65ch column, h1, date, then h2 sections. At the top, a 2 px ink box: "Draft text. Needs legal review before this site goes live." It stays until a lawyer approves the text.
-- **404:** graph paper with eight candles, the fifth missing. The gap has a marigold outline (decorative, hidden from screen readers), which is this page's focal mark. h1, one sentence, two links.
-- **Header:** wordmark "EduFex" in Bricolage 700, 22 px, ink, linking Home. Three links. Current page: `aria-current="page"` and a 2 px cobalt underline. Not sticky. First focusable item is "Skip to content".
-- **Mobile navigation:** no menu button. Three short links fit beside the wordmark at 360 px (8 px side padding, 44 px high; measured from the fonts at 299 of 328 px). If text is enlarged, the links wrap to a second row. Nobody has to find a hidden menu.
-- **Footer:** ink. Risk disclaimer first, at body size, max 65ch. Then links: Courses, About, Contact, Disclaimer, Privacy, Terms, Refunds (two columns on phones, one row on desktop), then "© {year} EduFex". No social icons without real accounts. On Home the closing question and the footer form one ink area.
+- **Legal pages:** text from `docs/legal-copy.md`. One 65ch column, h1, then h2 sections. At the top, a 2 px ink box: "Draft text. Needs legal review before this site goes live." It stays until a lawyer approves the text.
+- **404:** graph paper with eight candles, the fifth missing. The gap has a marigold outline (decorative, hidden from screen readers). h1, one sentence, two links.
+- **Header:** wordmark "EduFex" in `display`, 24 px, ink, linking Home. Three links. Current page: `aria-current="page"` and a 2 px cobalt underline. Not sticky. First focusable item is "Skip to content".
+- **Mobile navigation:** no menu button. Three short links fit beside the wordmark at 360 (wordmark 58, links 166 plus 48 of padding, in 328). If text is enlarged, the links wrap to a second row.
+- **Footer:** ink. Wordmark and `tagline`, risk disclaimer at body size, max 65ch. Then links: Courses, About, Contact, Disclaimer, Privacy, Terms, Refunds (two columns on phones, one row on desktop), then "© {year} EduFex". No social icons without real accounts. On Home the closing question and the footer form one ink area.
+- **No fake controls.** Nothing on the site looks like a play button, a buy or enrol button, a login or a chat. A lesson is text, never a link. "Pause", "watch" and similar words appear only in sentences about studying, never as controls.
 
 ## 5. Components
 
@@ -413,34 +527,137 @@ Contact email and phone show under "what happens next" only when the API returns
 | Main button | `cobalt`, `sheet` text, 48 high, 20 side padding | `cobalt-deep` | `cobalt-deep`, scale 0.98 | Keeps its colour, label changes, `aria-disabled="true"` |
 | Main button on ink | `link-inv`, `ink` text | `paper` background | Scale 0.98 | Not used |
 | Text link | `cobalt`, 1 px underline, offset 3 | `cobalt-deep`, 2 px underline | Same | Not used |
-| Toggle and filter option | `sheet`, 1 px `control` border, ink text, 44 high | `cobalt-wash` | Same | Not used |
+| Toggle, filter, weekday, week button | `sheet`, 1 px `control` border, ink text, 44 high | `cobalt-wash` | Same | Not used |
 | Selected option | `ink` fill, `sheet` text, weight 600 | Same | Same | Not used |
 | Text field | `sheet`, 1 px `control` border, 48 high, 12 padding | Border `ink` | Same | `paper` fill while sending, `readonly` |
 
 All use the shared focus ring. There is one filled main button per screen, and no arrows on labels.
 
-**Toggle and filters** are native radio groups in a `<fieldset>` with a visible legend, styled as joined segments (8 px radius on the outer corners only). Arrow keys work because they are radios.
+**Toggles, filters, pace and weekday** are native radio groups in a `<fieldset>` with a visible legend, styled as joined segments (8 px radius on the outer corners only). Arrow keys work because they are radios.
+
+### The record: claim, line, proof
+
+One component draws every entry in "Check the teacher first". The claim is on the left, its proof on the right, and the line between them is the state.
+
+| State | When | Claim | Line | Proof |
+|---|---|---|---|---|
+| **You can check this** | `is_placeholder` false and there is a `document_url`, `verify_url` or `evidence_url` | `title`, ink. Kind, then years or dates. `body` | Solid `cobalt`, ends in a dot touching the box | `sheet` box, 1.5 `cobalt` border: "You can check this" in bold, issuer and number, links |
+| **His own statement** | `is_placeholder` false, no link | Same | Dashed `cobalt`, no dot | No box: "Rajesh's own statement" in bold, "No document is published for this." |
+| **Empty slot** | `is_placeholder` true | Fixed text for its kind, `ink-muted`. "This is an empty slot, not a qualification." | Solid `control`, 48 long, then nothing | 1.5 dashed `control` border, no fill: "Nothing to check yet" |
+
+**Groups and sources**
+
+| Heading (h3) | Entries, in API order | Empty-slot text |
+|---|---|---|
+| Experience | First a fixed row from `years_trading`: "Trading Indian and US stocks" / "He says he has traded for {years_trading} years." It is a statement unless a `career` entry has proof. Then `career`, `teaching` | "Career history to be added", "Teaching history to be added" |
+| Registrations | `registration` | "Registration to be added" |
+| Certificates and education | `certificate`, `education`, `membership` | "Certificate to be added", "Education to be added", "Membership to be added" |
+| Track record | `record` | "Documents to be added" |
+
+Under "Track record": "His history and papers you can read. Trading results are not shown here, because past results say little about what you would make or lose."
+
+**An empty slot can never pass for a credential:**
+
+- The web app writes the slot's text from its `kind` and **ignores** `title`, `body`, `issuer`, `identifier`, dates and links when `is_placeholder` is true. A half-filled admin entry cannot leak a name.
+- Three words in three places say it is empty, so a cropped screenshot of any part still does: "to be added", "empty slot", "Nothing to check yet".
+- No seal, tick, medal, shield, star, logo or issuer name appears in any state. A real entry is recognised by its link.
+- The order is the same for real and empty rows, and there are no totals such as "5 certificates".
+
+**Count line** under the h2, calculated: none checkable: "Nothing here can be checked yet. Rajesh's documents are still to be added." Some: "You can open or check the proof for {n} of {total} entries below." `{total}` leaves out empty slots.
+
+**Details**
+
+- Links: `document_url` and `evidence_url`: "Open the document", with "(PDF)" when the path ends in `.pdf`. `verify_url`: "Check with the issuer". Each has the entry title added as hidden text, and external links use `rel="noopener"`.
+- `issued_on` as "Issued 4 March 2021". `expires_on` as "Valid until ..."; once past, "Expired on ..." in bold ink. An expired entry stays visible.
+- Years: "2014 to 2019", "Since 2019" when there is no end year, nothing when both are `null`.
+- Rows are `<li>` in a `<ul>` per group, 1 px `rule` above each, 24 padding. Lines are `aria-hidden`. Reading order is claim, state, links.
+- The group does not render when it has no entries at all. If every list is empty, the section keeps the `years_trading` row and the count line.
+- Test fixtures need a real entry with and without links, an expired one, and a placeholder with `issuer` filled in to prove it stays hidden. Never put fixtures in the seed.
+
+### The photo
+
+- **Crop:** 4:5, `object-fit: cover`, `object-position: 50% 20%`. Source at least 1000 × 1250, head and shoulders, eyes about a third from the top, plain background, calm expression. Nobody pointing, no screens, charts, money or suit-and-skyline picture.
+- **Treatment:** one tone, so a stock picture and a later phone picture both belong. Container `cobalt-wash`; image `filter: grayscale(1) contrast(1.08)` and `mix-blend-mode: multiply`. Square corners, no border, no frame, no cut-out, no tilt. The container uses `isolation: isolate`. Forced colours mode shows the plain image.
+- **Caption while `photo_is_placeholder` is true:** "Placeholder photo", small ink text on a solid `paper` strip (4 × 8 padding) at the bottom left **inside** the picture, so a crop or a screenshot keeps it. It appears everywhere the photo does.
+- **Alt text while it is a placeholder** is fixed: "Placeholder portrait, not Rajesh". `photo_alt` is ignored until the flag is false, and is required in the admin then.
+- **Never** use a placeholder in the social sharing image, the structured data for `Person`, or beside a quote. Do not write "Rajesh" in its file name or beside it as a name label.
+- **No URL:** 4:5 box, `cobalt-wash` fill, 1 px `control` border, the two diagonals in `rule`, and "Photo of Rajesh goes here" in small ink text. No silhouette.
+- **Loading:** `next/image`, `sizes="(min-width: 1024px) 408px, 100vw"`, lazy on Home, eager on About. Credit and licence are in `docs/credits.md`.
+
+### Time to finish
+
+The Courses page answers "how long would this take me?"
+
+- Choices: "Suggested pace" (default), 1, 2, 3 and 5 hours a week. Stored in the URL as `pace=2`.
+- Weeks = `duration_weeks` at the suggested pace, otherwise `ceil(total_minutes ÷ 60 ÷ hours)`, at least 1. Nine hours of lessons at 2 hours a week is 5 weeks.
+- One solid `ink` cell per week, 22 wide and 20 high with a 2 px gap (24 in all, one graph cell). The scale is fixed for the page: the longest course at 1 hour a week. If that is over 12 weeks, cell pitch is `floor(288 ÷ weeks)`. Below 1024 the same rule uses 240.
+- The result sits after the last cell in `heading`: "5 weeks". Below it in small text: "9 h in 18 lessons".
+- `delivery: live` ignores the choice and shows `duration_weeks` with "Set dates". `recorded_with_live` follows the choice and adds "Live sessions keep their own times".
+- Changes are announced politely: "At 2 hours a week: Market foundations 5 weeks, ..." for the courses shown.
+- Note under the table: "Weeks count lesson time only. Practice on your own charts takes longer."
 
 ### Course filter
 
 - Matching rules come from `docs/api.md`: India and US include courses for both, Beginner and Intermediate include "All levels".
-- Changes apply at once, update the URL with `replaceState`, and are announced by a polite live region: "2 courses".
-- When a filter is on, "Clear filters" appears next to the count.
+- Changes apply at once, update the URL with `replaceState`, and are announced by a polite live region: "2 courses". On load, unknown URL values are ignored.
+- When a filter is on, "Clear filters" appears next to the count. It leaves the pace alone.
 - **Empty result** replaces the list: "No course matches both choices." then "Try a different level, or ask Rajesh what he would suggest." with [Clear filters] and "Ask a question". Focus stays on the filter.
 - With the four seeded courses, every combination returns at least one course. Test the empty state with a fixture.
 - **No published courses** (an API failure stops the build instead, see `docs/api.md`)**:** "No courses are open right now." with "Ask a question".
 
+### The lesson chart
+
+A course seen the way a trader sees volume: one bar per lesson, as tall as it is long. Four courses give four different shapes.
+
+| | 1024 and up | Below 768 (768 to 1023 fills its width) |
+|---|---|---|
+| Plot | 864 × 240 | 276 × 200 |
+| Minutes axis, right | 66 | 52 |
+| Space between weeks | 8, with a 1 px `control` line at each week's start | 4, same line |
+| Bar | 60% of its slot, at most 28 wide | 60%, at least 3 |
+
+- Slot = (plot width − spaces) ÷ lessons. 18 to 36 lessons give slots of 46 to 23 wide, and 14 to 7 on a phone.
+- Axis: from 0 to the next 30 minutes above the longest lesson, a `rule` line and label every 30. The longest bar always stays inside.
+
+| `kind` | Bar | Word |
+|---|---|---|
+| `video` | Solid `ink` | Video |
+| `exercise` | 1.5 `ink` outline, `paper` inside | Exercise |
+| `reading` | 1.5 `ink` outline, 1.5 `ink` lines every 5.5, like lines of text | Reading |
+| `live` | Solid `cobalt` | Live |
+
+- The key lists only the kinds present. Video and live differ in colour, so a live bar also has a small dot above it, and the syllabus names every kind in words.
+- **Week buttons** stand under their bars, same width, labelled "Week 3" (wide) or "3" (phone). Name: "Week 3, 5 lessons, 2 h 3 min". Hover or focus gives that week a `cobalt-wash` band and replaces the line under the key with "Week 3: {title}, 5 lessons, 2 h 3 min". Otherwise that line reads "Busiest week: week 4, 2 h 23 min."
+- Pressing one opens that week in the syllabus, scrolls to it and moves focus to its heading button. Scrolling is smooth, or instant with reduced motion.
+- If a week button would be narrower than 44, show week numbers as plain labels instead. Without JavaScript the buttons are links to `#week-3`.
+- The drawing is `aria-hidden`; the syllabus is its text equivalent. Single bars are not targets. A course with no lessons shows no chart, and the syllabus says "The syllabus is being prepared. Ask for the outline."
+
 ### Syllabus
 
-- Each week is a button inside an h3, with `aria-expanded` and `aria-controls`. Title at left, lesson count at right, plus/minus drawn as SVG.
+- Each week is a button inside an h3, with `aria-expanded` and `aria-controls`. "Week 1" and the title at left, "5 lessons, 1 h 44 min" at right (below the title on phones), plus/minus drawn as SVG.
 - Week 1 starts open. Several weeks can be open. "Open all weeks" becomes "Close all weeks" when all are open.
-- Lessons are indented 24 with a 1 px `rule` at left. Title, then duration in tabular figures at the right, then summary.
+- Lessons are indented 24 with a 1 px `rule` at left. Title in weight 600, then the kind's small bar (8 × 16) with "Video, 24 min" in small text, then summary. Titles are not links and nothing looks like a player.
+- Live lessons read "Live, 60 min" and add "Rajesh confirms the date by email".
 - A lesson `note` shows below in `ink-muted` with an information icon and the words "Check first:".
 - Without JavaScript every week is open.
 
 FAQ uses native `<details>` with the same look, all closed.
 
+### Course facts
+
+| Label | Value |
+|---|---|
+| Suggested pace | "{duration_weeks} weeks, about {h} a week", from `total_minutes ÷ duration_weeks`, rounded to 15 minutes |
+| Lessons | "{lesson_count} lessons, {total} in all" |
+| How you study | `recorded`: "Recorded, at your own pace". `live`: "Live online, at set times". `recorded_with_live`: "Recorded, with live sessions" |
+| Level | Beginner, Intermediate, All levels |
+| Market | India, US, India and US |
+
+"Suggested pace" is a suggestion, so never write "course length", "ends" or "deadline". `format` and `format_details` appear under "How you study" in the page body.
+
 ### Enquiry form
+
+Asking is the only action on the site, so the page says what it leads to before the form: the three steps in section 9.
 
 | Field | Label | Help text | Error |
 |---|---|---|---|
@@ -451,7 +668,7 @@ FAQ uses native `<details>` with the same look, all closed.
 | `message` | Your question (optional) | "Up to 2,000 characters." Count shows after 1,800 | "Shorten this to 2,000 characters." |
 | `consent` | "I agree that EduFex may store these details to answer my enquiry." Link: "Read the privacy policy" (outside the label) | Unticked by default, 24 px box | "Tick the box so EduFex can keep your details and reply." |
 
-Labels sit above fields. 24 between fields. Use `autocomplete` (`name`, `email`, `tel`) and the right `type`. The course comes preselected on a course page and can be changed. The honeypot `website` sits off-screen with `aria-hidden="true"`, `tabindex="-1"` and `autocomplete="off"`.
+Labels sit above fields. 24 between fields. Use `autocomplete` (`name`, `email`, `tel`) and the right `type`. Pasting is always allowed. The course comes preselected on a course page and can be changed. The honeypot `website` sits off-screen with `aria-hidden="true"`, `tabindex="-1"` and `autocomplete="off"`.
 
 | State | What happens |
 |---|---|
@@ -462,12 +679,9 @@ Labels sit above fields. 24 between fields. Use `autocomplete` (`name`, `email`,
 | Offline, 500 or 10 s timeout | "Your enquiry was not sent. Check your connection and try again. Your answers are still here." If a contact email exists, add "Or write to {email}." The button returns to "Send enquiry". |
 | Course list failed to load | The select shows only "I'm not sure yet" and the form still works. |
 
-The API must send `Access-Control-Expose-Headers: Retry-After`, or the browser cannot read that header.
+### Testimonials
 
-### Photo placeholder and testimonials
-
-- **Photo:** 4:5 box, `cobalt-wash` fill, 1 px `control` border, the two diagonals in `rule`, and "Photo of Rajesh goes here" in small ink text. No silhouette.
-- **Testimonial:** quote at lead size, name and course in small text, one per row at 65ch. No stars, avatars or carousel. Renders nothing while the list is empty.
+Quote at lead size, name and course in small text, one per row at 65ch. No stars, avatars or carousel. Renders nothing while the list is empty.
 
 ## 6. Chart replay
 
@@ -555,53 +769,96 @@ The US example never shows the money made, a percentage or a multiple of risk. I
 ### Behaviour
 
 - **Start:** on load the chart finishes on day 24 with all notes showing. Candles after the chosen day are hidden, as they were on that day.
-- **Slider:** a native `<input type="range" min="1" max="24" step="1">` under the plot. Visible label: "Drag to replay the chart day by day". Track 2 px `control`, thumb 28 px `cobalt` circle in a 44 px hit area. With plot width W and slot S, place it at `left: S/2 − 14px` and `width: W − S + 28px`, so the thumb sits under its candle.
+- **Slider:** a native `<input type="range" min="1" max="24" step="1">` under the plot. Its visible `<label>` is "Day in the example" and is also its accessible name, so do not add an `aria-label`. Small help text after it, linked with `aria-describedby`: "Drag to replay the chart". Track 2 px `control`, thumb 28 px `cobalt` circle in a 44 px hit area. With plot width W and slot S, place it at `left: S/2 − 14px` and `width: W − S + 28px`, so the thumb sits under its candle.
 - **Mouse and touch on the plot:** press or drag sets the day. Hovering does nothing. Use pointer capture after 6 px of sideways movement and `touch-action: pan-y`, so vertical scrolling still works over the chart.
 - **Keyboard:** Left and Down go back a day; Right and Up go forward. Home and End go to day 1 and 24. Page Down and Page Up go to the previous and next note. Tab reaches the toggle, slider, three note buttons and the text version, in that order.
-- **Note buttons** ("Stop-loss", "Entry", "Exit") jump to days 9, 10, 15 or 10, 11, 20. The one for the latest note reached has `aria-current="step"`.
+- **Note buttons** ("Stop-loss", "Entry", "Exit", with their number) jump to days 9, 10, 15 or 10, 11, 20. The one for the latest note reached has `aria-current="step"`.
 - **Toggle:** switches the example and goes to day 24. The load animation does not run again.
 - **Touching anything during the load animation** finishes it at once.
 
 ### Accessibility and narrow screens
 
 - `<figure>` labelled by the title. Both SVGs are `aria-hidden="true"`.
-- Slider: `aria-label="Day in the example"`, `aria-valuetext="Day 10 of 24, closed at ₹414.50. Entry."` The event name appears only on its day.
+- Slider: named by its visible label. `aria-valuetext="Day 10 of 24, closed at ₹414.50. Entry."` The event name appears only on its day.
 - A polite live region reads a note after a note button is pressed. It stays silent while the slider moves, since `aria-valuetext` already speaks.
 - **Text version:** `<details>` titled "Read this trade as text", shown to everyone: all three notes, the closing line, the position sums, and a table of 24 days. It works without JavaScript. The table scrolls inside its own labelled, focusable box if needed.
 - **At 360:** figure 328 wide. Toggle options share the full width. Note buttons are three equal columns of 104 with 8 gaps, 44 high, 14 px text. The risk band label is hidden because the entry note says the same. Single candles are never tap targets, so their 11.5 px width does not matter.
 
-## 7. Trading day
+## 7. Rajesh's week and the trading day
+
+Two answers in one section: when a student can reach him, then what a chosen day looks like.
+
+### When you can reach Rajesh live
+
+Live blocks are `schedule` entries of kind `live_class` or `live_questions`.
+
+**Next live session**, worked out in `Asia/Kolkata` whatever the visitor's time zone:
+
+1. Take live blocks where `is_placeholder` is false.
+2. For each, list its sessions from yesterday to 7 days ahead. `weekdays` is the day it starts. If `end` is not later than `start`, it ends the next day.
+3. Drop sessions that have ended. The one that starts first is the next live session. If `start` ≤ now < `end`, it is on now.
+
+| State | Large line (`display`) | Line below |
+|---|---|---|
+| Later this week | "Thursday, 7:30 pm" | "17 December. {label}, until 8:30 pm IST" |
+| Tomorrow | "Tomorrow, 7:30 pm" | Same, with the date |
+| Today | "Today, 7:30 pm" | "{label}, until 8:30 pm IST" |
+| On now | "On now, until 8:30 pm" | "{label}. Times are IST" |
+| Only example blocks | No large line and no highlighter. h3: "Live hours are not set yet" | "The week below shows example hours only. Ask a question and Rajesh replies by email." |
+| No live blocks | No large line. "No live hours are listed." | "Ask a question and Rajesh replies by email." |
+
+- Beside it (below it on phones): "Live sessions are for students on a course that includes them." then "Not a student yet? Ask a question", linking to Contact. No join button and no countdown.
+- If real live blocks exist, one line lists them all: "Every week: Tuesday and Thursday 7:30 to 8:30 pm, Saturday 6 to 7 pm." Add a block's `note` after its time.
+- The page is static, so the browser works out the large line after it loads, and again every minute and when the tab becomes visible. The server renders the weekly list and keeps the space for the large line, so nothing jumps. Without JavaScript the weekly list is enough.
+- The result is not in a live region, since it changes by itself.
+
+Checked by script against the example times, as if they were real: Wednesday 16 December 2026 at 3 pm gives Thursday 7:30 pm; Thursday 7:45 pm gives on now; Thursday 8:30 pm gives Saturday 6 pm; Saturday 7 pm gives Tuesday 7:30 pm. Keep these as unit tests, plus one visitor in another time zone and one block that crosses midnight.
+
+### Choosing a day
+
+- Seven radios, Monday to Sunday, legend "Show hours for". Labels "Mon" to "Sun" with the full name as accessible text. 46 wide each at 360.
+- The default is today in IST, corrected in the browser. Each choice stands for the **next date** with that weekday, today included. That date decides New York's clock, so daylight saving is right without a second control. The date shows beside the title: "Wednesday 16 December".
+- A day with a real live block has a 6 px solid `cobalt` square under its name, plus hidden text "live session". An example block gets an outlined square and "example live session". On the selected day (ink fill) the square uses `link-inv`, since cobalt on ink is only 2.39.
+
+### The drawing
 
 A 24-hour line that **starts at 6 am and ends at 6 am the next day**, IST. The US session then stays in one piece, with a dashed "Midnight, next day" line crossing it.
 
-| Lane | Block | IST | Style |
+| Lane | Block | When | Style |
 |---|---|---|---|
-| Markets | NSE and BSE | 9:15 am to 3:30 pm | `ink` fill, `paper` text |
-| Markets | NYSE and Nasdaq, New York winter time | 8:00 pm to 2:30 am | 2 px `ink` border, `control` diagonal hatching |
-| Markets | NYSE and Nasdaq, New York summer time | 7:00 pm to 1:30 am | Same |
-| Rajesh | Preparation, Indian market | 8:15 to 9:15 am | `cobalt-wash`, 1.5 `cobalt` border |
-| Rajesh | Review and notes | 3:45 to 4:30 pm | Same |
-| Rajesh | Class | 5:00 to 6:15 pm | `marigold`, 1.5 `ink` border (focal mark) |
-| Rajesh | Preparation, US market | 6:30 to 7:00 pm | Same as other preparation |
+| Markets | NSE and BSE | Monday to Friday, 9:15 am to 3:30 pm | `ink` fill, `paper` text |
+| Markets | NYSE and Nasdaq | Monday to Friday, New York 9:30 to 16:00 converted to IST | 2 px `ink` border, `control` diagonal hatching |
+| Rajesh | `preparation`, `trading`, `review` | `schedule` | `cobalt-wash`, 1.5 `cobalt` border, ink text |
+| Rajesh | `live_class`, `live_questions` | `schedule` | Solid `cobalt`, `sheet` text |
+| Rajesh | Any kind with `is_placeholder` | `schedule` | `paper` fill, 1.5 **dashed** `control` border, `ink-muted` text, never solid |
 
-Rajesh's own hours are placeholder seed data in `profile.trading_day`, to be replaced with real ones. Exchange hours are calculated in the web code. The block shows when the US market is open, not that Rajesh trades until 2:30 am.
+- A block belongs to the day whose 6 am to 6 am window contains its start. A Tuesday block at 1 am is drawn at the end of Monday's line and labelled "1:00 am, Tuesday". A block that runs past 6 am is cut at the edge, and its label keeps the full time.
+- The `trading` lane block shows when he is busy at his own desk. Its label is never "live trading", and visitors cannot watch it.
+- **Example hours:** while a shown day has a placeholder block, "Example hours" stands in bold ink at the start of Rajesh's lane, and each of those labels begins "Example:". Both are text inside the drawing, so a screenshot keeps them. Real and example blocks may appear together; only the example ones are marked.
+
+**Days without something**
+
+| Case | Shown |
+|---|---|
+| Saturday, Sunday | Market lane is an empty outline with "Indian and US markets are closed on Saturday" |
+| Friday | The US block runs on past midnight: "ends 2:30 am, Saturday" |
+| No blocks on that day | Rajesh's lane keeps its height, with "No hours listed for Sunday" |
+| `schedule` is empty | The h2 becomes "Market hours in India time". The live part, Rajesh's lane and "Example hours" do not render. One line: "Rajesh's own hours are not published yet. Ask a question and he replies by email." The anchor stays. |
 
 **Daylight saving**
 
-- Convert 09:30 and 16:00 `America/New_York` to `Asia/Kolkata` for a given date. Never hard-code an offset. Checked by script: 16 Dec 2026 gives 8:00 pm to 2:30 am; 15 Jul 2026 gives 7:00 pm to 1:30 am; the next changes are 14 Mar and 7 Nov 2027.
-- A toggle offers "Winter hours in New York" and "Summer hours in New York". The current one is the default, worked out on the server and checked again in the browser.
-- Line below: "New York is on winter time now. From 14 March 2027 the US session starts and ends an hour earlier in India." The date is calculated. In summer: "...an hour later in India."
-- Sentence for both seasons: "US hours move because New York changes its clocks and India does not."
+- Convert 09:30 and 16:00 `America/New_York` to `Asia/Kolkata` for the chosen date. Never hard-code an offset. Checked by script: 16 Dec 2026 gives 8:00 pm to 2:30 am; 16 Jul 2027 gives 7:00 pm to 1:30 am; the next changes are 14 Mar and 7 Nov 2027.
+- Line below: "New York is on winter time. From 14 March 2027 the US session starts and ends an hour earlier in India, because New York changes its clocks and India does not." The date is calculated. In summer: "New York is on summer time. From {date} ... an hour later in India, ...".
 
 **Layout**
 
-- **1024 and up:** horizontal, 52 px per hour at 1248. Hour labels every 3 hours ("6 am", "9 am"). Markets lane 56 high, Rajesh lane 56 high, 24 apart. Names and times sit inside blocks when they fit, otherwise below with a 1 px leader line; the two evening blocks go to two different label rows.
-- **Below 1024:** vertical, 36 px per hour (864 total), 6 am at the top. Hour labels 44 wide, then three 32 px lanes (India, US, Rajesh), then labels in the remaining space as two 14/18 lines (name, time), level with the block's start. The gap between the review and class starts is 45 px, so labels do not collide. At 360, about 140 px remain for labels.
-- **Key:** lane names are text. No colour-only legend.
+- **1024 and up:** horizontal, 52 px per hour at 1248. Hour labels every 3 hours ("6 am", "9 am"). Markets lane 56 high, Rajesh lane 56 high, 24 apart. Market names and times sit inside their blocks. Rajesh's labels sit under his lane, starting level with the block: name in weight 600, time below. Each label takes the first of three rows where it does not touch an earlier one, with a 1 px `control` leader up to its block.
+- **Below 1024:** vertical, 36 px per hour (864 total), 6 am at the top. Hour labels 44 wide, then three 32 px lanes (India, US, Rajesh), then labels in the remaining space as two 14/18 lines (name, time). At 360, about 140 px remain. A label that would overlap the one above moves down to 4 px below it, with a leader back to its block.
+- Lane names are text. There is no colour-only legend.
 
-**Text version:** the drawing is `aria-hidden`. A visible `<ol>` titled "The day in order" follows it, listing each block with its times, e.g. "8:00 pm to 2:30 am the next day: NYSE and Nasdaq regular session (New York winter time)". It updates with the toggle.
+**Text version:** the drawing is `aria-hidden`. A visible `<ol>` titled "{Wednesday} in order" follows it, with each block and its times, for example "Example: Live class, 7:30 to 8:30 pm". It changes with the day and is announced politely as "Showing Wednesday". Below it, `<details>` "Read the whole week as text" lists all seven days and works without JavaScript.
 
-**Caption:** "Regular session hours, Monday to Friday, excluding exchange holidays and special sessions. All times are IST. The US session that starts on Friday ends on Saturday morning in India."
+**Caption:** "Regular session hours, Monday to Friday, excluding exchange holidays and special sessions. All times are IST."
 
 Both exchanges changed around their regular sessions this month: India's closing auction moved to after 3:30 pm on 7 December 2026 and US overnight trading began on 6 December 2026. Press and broker sources show the regular hours in the brief still hold. Confirm on the NSE, BSE, NYSE and Nasdaq sites before launch.
 
@@ -618,41 +875,43 @@ Default easing `cubic-bezier(0.2, 0, 0, 1)`. Only transform, opacity and SVG str
 | Note appears | Its day is reached | Opacity | 200 | Immediate |
 | Leader line | Active note changes | `stroke-dashoffset` | 250 | Immediate |
 | Example switch | Toggle | Opacity, out then in | 120 + 200 | Immediate |
+| Week cells on Courses | Pace choice | Opacity of cells added or removed, 20 apart from the last cell that stays | 200 each, 360 at most in all | Immediate |
 | Syllabus week, FAQ | Press | Space opens at once; content opacity; icon bar rotates 90° | 200 | Immediate |
+| Jump from a week button | Press | Browser smooth scroll | Browser | Instant |
 | Course filter | Choice | Remaining rows slide to place (`translateY`), new rows fade | 250 | Immediate |
-| US session moves | Season toggle | `translateX(±52px)`, or `translateY(±36px)` in the vertical layout | 400 | Immediate |
+| Day choice | Weekday | Blocks and labels: opacity in | 200 | Immediate |
 | Enquiry sent | API success | Message opacity; marigold stroke draws left to right | 200, then 350 | Complete at once |
 | Button press | Pointer down | `scale(0.98)` | 100 | None |
 | Hover colours | Hover | None, immediate | 0 | Same |
 
 - The load sequence ends at 1.48 s and is the only motion a visitor does not cause. It uses CSS, so it does not wait for JavaScript. The headline, text and buttons are visible from the first paint and never animate.
-- Button press is the one time under 200 ms besides the first half of the example switch: longer would feel slow.
-- Reduced motion shows the same finished chart, with every control working.
-- Use Motion for the filter, season and form changes, loaded only where used.
+- The learning path, record, next live time and lesson chart do not animate on arrival. Drawing them in would be the same trick four times.
+- Use Motion for the filter and form changes, loaded only where used. CSS is enough for the rest.
 
 ## 9. Copy
 
-Headings and controls live in the web app. Anything marked *seed* goes into the database through the API.
+Headings and controls live in the web app. Text that comes through the API is in section 10.
 
 **Home**
-- h1 (*seed*, `profile.headline`): "Know what you can lose before you place the order."
-- Lead (*seed*, `profile.short_bio`): "I'm Rajesh. I trade Indian and US stocks, and I teach small live online classes on reading charts and controlling risk."
 - Buttons: "See the courses", "Ask a question"
-- "Who is teaching" / link "Read Rajesh's story"
-- "{Four} courses, in the order to take them" / "All {four}, one after another, take {18} weeks." / "Compare the courses"
-- "How a class works" / on the stopped chart: "What would you do next?" / caption: "Classes use historical charts with the rest hidden. You plan the trade first, then see what happened."
-- Class steps (*seed*): "Mark up the chart": "Everyone gets the same historical chart with the later days hidden." "Say where you would be wrong": "You choose a stop-loss and work out the number of shares before anything else." "Uncover the rest": "The group goes through what happened, and Rajesh comments on the plan rather than the result."
+- "Who is teaching" / "Read Rajesh's story" / "See his experience and certificates"
+- "{Four} courses, in the order to take them" / "Each bar is one week at the suggested pace. Its height is the study time that week." (phones: "Its length is...") / "All {four}, one after another, take {18} weeks at the suggested pace." / "Compare the courses"
+- "How a course works" / on the stopped chart: "What would you do next?" / caption: "Lessons use historical charts with the later days hidden. You plan the trade first, then see what happened."
 - "Common questions"
-- "Not sure where to start?" / "Tell Rajesh what you already know and what confuses you." / "Ask Rajesh a question"
+- "Not sure where to start?" / "Tell Rajesh what you already know and what confuses you. He replies by email." / "Ask Rajesh a question"
 
-**About:** "About Rajesh", "How he trades", "Markets he covers", "Rajesh's trading day", "Vision", "Mission". Vision and mission are the brief's sentences (*seed*).
-- Story opening (*seed*, placeholder): "I have traded for 12 years. I now spend more time deciding what I can lose than what I might make, and that is where my teaching starts."
+**About:** "About Rajesh", "On this page", "Check the teacher first", "Experience", "Registrations", "Certificates and education", "Track record", "How he trades", "Markets he covers", "When you can reach Rajesh live", "Next live session", "Rajesh's week", "Vision", "Mission".
 
-**Courses:** "Courses" / "Compare what each course covers, how long it takes and what it costs."
+**Courses:** "Courses" / "Compare what each course covers, how long it takes and what it costs." / "Time you have each week"
 
-**Course page:** "Who it is for", "Who it is not for", "What you will be able to do", "Syllabus", "How it runs", "Before you start", "Questions about this course", "Ask about this course". Under the price: "for the full course".
+**Course page:** "Each bar is one lesson. Its height is how long it takes." / "Who it is for", "Who it is not for", "What you will be able to do", "Syllabus", "How you study", "Before you start", "Questions about this course", "Ask about this course". Under the price: "for the full course". Under the button: "You pay nothing on this site."
 
-**Contact:** "Ask Rajesh a question" / "Rajesh replies by email with batch dates and answers. You do not pay anything on this site." / button "Send enquiry"
+**What happens after you send an enquiry** (Contact and every course page):
+1. "You send this form. It is not an order and you pay nothing here."
+2. "Rajesh reads it and replies by email. He answers your question and explains how to join, how to pay and how you get the lessons."
+3. "You decide. If the course does not suit you, do nothing."
+
+**Contact:** "Ask Rajesh a question" / button "Send enquiry"
 
 **Sent:** "Enquiry sent" / "Rajesh will reply to the email address you gave. If you do not see it, check your spam folder." / "Back to courses"
 
@@ -660,27 +919,320 @@ Headings and controls live in the web app. Anything marked *seed* goes into the 
 
 **Unexpected page error:** "This page did not load" / "Your connection may have dropped. Try again in a moment." / button "Try again"
 
-**Risk disclaimer** (*seed*, `site.short_disclaimer`, draft, needs legal review): "Trading involves risk, and you can lose money. EduFex teaches how markets and risk work. It does not give investment advice, tips, or buy or sell recommendations, and it promises no returns. Examples are for learning only."
+**Words to avoid:** profit, returns (except in the disclaimer and legal pages), success rate, proven, master, secret, live trading, limited seats, batch, enrol now, buy now, lifetime access. Say "live class" or "live questions", never "live market". Do not promise a reply time until the owner sets one.
 
-**Words to avoid:** profit, returns (except in the disclaimer), success rate, proven, master, secret, live trading, limited seats. Say "live online class", never "live market".
+## 10. Seed copy
 
-## 10. Critique pass
+For backend-developer to load. Keys are the API field names. All of it is placeholder text until Rajesh approves it, since it speaks in his voice. Course text and syllabuses are written separately. Nothing here repeats `years_trading`.
 
-What in the first plan could have belonged to any trading course site, and what changed:
+### `profile`
+
+```json
+{
+  "slug": "rajesh",
+  "name": "Rajesh",
+  "headline": "Know what you can lose before you place the order.",
+  "short_bio": "I'm Rajesh. I trade Indian and US stocks, and I teach recorded courses on reading charts and controlling risk.",
+  "story": "Before I buy a share, I decide the price at which I will admit I was wrong. Everything else I do comes after that decision, and it is the first thing I teach.\n\nMost beginners start with the entry: which stock, and when. I ask them to start at the other end. How much can you lose on this idea without it hurting? Where on the chart would the idea stop making sense? Those two answers tell you how many shares to buy, and sometimes they tell you not to buy at all.\n\nI record my lessons on historical charts, so we can stop on any day, make a plan and then see what happened. You can go back over a lesson as often as you need. Some of the examples lose money. I keep them in, because a loss that stays small is the skill I want you to learn.",
+  "vision": "Every new trader in India understands the risk before placing the order.",
+  "mission": "To teach market reading and risk discipline through patient, practical lessons on historical charts, with no tips and no promises.",
+  "years_trading": 12,
+  "photo_url": null,
+  "photo_alt": null,
+  "photo_is_placeholder": true,
+  "approach": [
+    {
+      "title": "Start with the loss",
+      "body": "I choose the stop-loss first. If I cannot say where the idea is wrong, there is no trade."
+    },
+    {
+      "title": "Let the risk set the size",
+      "body": "The number of shares comes from the amount I am ready to lose, not from how sure I feel."
+    },
+    {
+      "title": "Wait for the close",
+      "body": "Prices jump around during the day. I make decisions from finished candles, when there is time to think."
+    },
+    {
+      "title": "Judge the plan, not the result",
+      "body": "A good plan can lose and a careless one can win. I write down the reason for each trade and check it later."
+    }
+  ],
+  "markets": [
+    {
+      "market": "india",
+      "title": "Indian stocks",
+      "body": "Shares listed on the NSE and BSE. The session runs in Indian daytime and prices are in rupees, so most beginners start here."
+    },
+    {
+      "market": "us",
+      "title": "US stocks",
+      "body": "Shares listed on the NYSE and Nasdaq. The session runs through the Indian evening and night. Currency, tax and rules for sending money abroad add risks of their own."
+    }
+  ],
+  "class_steps": [
+    {
+      "title": "Study the lesson",
+      "body": "Short recorded lessons explain one idea at a time on a historical chart. Study when it suits you and repeat what you need."
+    },
+    {
+      "title": "Mark up the chart yourself",
+      "body": "You get a chart with the later days hidden. Choose a stop-loss and work out the number of shares before anything else."
+    },
+    {
+      "title": "Uncover the rest",
+      "body": "See what happened next, then compare your plan with Rajesh's notes. He comments on the plan, not the result."
+    },
+    {
+      "title": "Bring your questions",
+      "body": "Some courses include live sessions with Rajesh. The course page tells you which ones do."
+    }
+  ],
+  "schedule": [
+    {
+      "slug": "prep-india",
+      "kind": "preparation",
+      "label": "Preparation, Indian market",
+      "weekdays": [1, 2, 3, 4, 5],
+      "start": "08:15",
+      "end": "09:15",
+      "note": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "trading-india",
+      "kind": "trading",
+      "label": "Own trading, Indian market",
+      "weekdays": [1, 2, 3, 4, 5],
+      "start": "09:15",
+      "end": "11:30",
+      "note": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "review-india",
+      "kind": "review",
+      "label": "Review and notes",
+      "weekdays": [1, 2, 3, 4, 5],
+      "start": "15:45",
+      "end": "16:30",
+      "note": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "prep-us",
+      "kind": "preparation",
+      "label": "Preparation, US market",
+      "weekdays": [1, 3, 5],
+      "start": "18:00",
+      "end": "18:45",
+      "note": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "live-class",
+      "kind": "live_class",
+      "label": "Live class",
+      "weekdays": [2, 4],
+      "start": "19:30",
+      "end": "20:30",
+      "note": "For students on a course that includes live sessions.",
+      "is_placeholder": true
+    },
+    {
+      "slug": "trading-us",
+      "kind": "trading",
+      "label": "Own trading, US market",
+      "weekdays": [1, 3, 5],
+      "start": "20:00",
+      "end": "21:30",
+      "note": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "live-questions",
+      "kind": "live_questions",
+      "label": "Live questions",
+      "weekdays": [6],
+      "start": "18:00",
+      "end": "19:00",
+      "note": "For students on a course that includes live sessions.",
+      "is_placeholder": true
+    }
+  ],
+  "milestones": [
+    {
+      "slug": "career-placeholder",
+      "kind": "career",
+      "title": "Career history to be added",
+      "body": "This is an empty slot, not a qualification.",
+      "start_year": null,
+      "end_year": null,
+      "evidence_url": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "teaching-placeholder",
+      "kind": "teaching",
+      "title": "Teaching history to be added",
+      "body": "This is an empty slot, not a qualification.",
+      "start_year": null,
+      "end_year": null,
+      "evidence_url": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "record-placeholder",
+      "kind": "record",
+      "title": "Documents to be added",
+      "body": "This is an empty slot, not a qualification.",
+      "start_year": null,
+      "end_year": null,
+      "evidence_url": null,
+      "is_placeholder": true
+    }
+  ],
+  "credentials": [
+    {
+      "slug": "registration-placeholder",
+      "kind": "registration",
+      "title": "Registration to be added",
+      "issuer": null,
+      "identifier": null,
+      "issued_on": null,
+      "expires_on": null,
+      "document_url": null,
+      "verify_url": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "certificate-placeholder",
+      "kind": "certificate",
+      "title": "Certificate to be added",
+      "issuer": null,
+      "identifier": null,
+      "issued_on": null,
+      "expires_on": null,
+      "document_url": null,
+      "verify_url": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "education-placeholder",
+      "kind": "education",
+      "title": "Education to be added",
+      "issuer": null,
+      "identifier": null,
+      "issued_on": null,
+      "expires_on": null,
+      "document_url": null,
+      "verify_url": null,
+      "is_placeholder": true
+    }
+  ],
+  "testimonials": [],
+  "site": {
+    "site_name": "EduFex",
+    "tagline": "Learn to read the chart and plan the risk",
+    "contact_email": null,
+    "contact_phone": null,
+    "short_disclaimer": "Trading involves risk, and you can lose money. EduFex teaches how markets and risk work. It does not give investment advice, tips, or buy or sell recommendations, and it promises no returns. Examples are for learning only."
+  }
+}
+```
+
+### `faqs` (general, `course_id` null)
+
+```json
+[
+  {
+    "slug": "recorded-or-live",
+    "question": "Are the courses live or recorded?",
+    "answer": "Mostly recorded. You study the lessons in your own time, and the number of weeks shown is a suggested pace. Some courses include live sessions or are fully live. Each course page says which."
+  },
+  {
+    "slug": "need-experience",
+    "question": "Do I need any experience?",
+    "answer": "No. Market foundations starts from the beginning. The other courses list what you should know under \"Before you start\". If you are not sure, ask Rajesh before you choose."
+  },
+  {
+    "slug": "stock-tips",
+    "question": "Will I get stock tips or buy and sell calls?",
+    "answer": "No. The courses teach you to read a chart, plan a trade and limit a loss. The examples use historical or invented prices and are not recommendations."
+  },
+  {
+    "slug": "need-trading-account",
+    "question": "Do I need a trading account or money in the market to start?",
+    "answer": "No. You can do the exercises on paper or in a spreadsheet. Wait until you can explain your risk on a trade before you use real money."
+  },
+  {
+    "slug": "join-and-pay",
+    "question": "How do I join a course, and how do I pay?",
+    "answer": "Send an enquiry from the course page. Rajesh replies by email, answers your questions and explains how to join, how to pay and how you get the lessons. Nothing is charged on this site, and an enquiry does not commit you to a course."
+  },
+  {
+    "slug": "will-i-make-money",
+    "question": "Will I make money after a course?",
+    "answer": "Nobody can promise that. Many people who trade lose money. A course can help you understand the risk and plan for it, but every trade can still lose."
+  }
+]
+```
+
+### Notes on the seed
+
+- `photo_url` stays `null` until backend-developer adds the sourced picture. `photo_alt` stays `null` while the photo is a placeholder.
+- The schedule is an example for people with day jobs: live hours on weekday evenings and on Saturday evening. Checked by script: no two blocks overlap on any day.
+- Placeholder titles match the fixed wording in section 5. The web app shows its own text for them anyway.
+- `testimonials` is empty and stays empty until real ones exist.
+- The vision is the brief's sentence. The mission is the brief's, with the "to" form kept.
+
+## 11. Critique
+
+### First pass, before approval
 
 | First plan | Problem | Now |
 |---|---|---|
 | Headline left, chart right | The standard product hero; the chart became an illustration | Headline runs above, the chart takes the full width with its notes in the margin |
 | Winning trade first, losing one behind the toggle | Reads as a sales pitch and hides the honest part | The losing trade is the default |
-| Course path as a rising line | Implies a rising price | Bars on a week axis, stepping down, with true lengths |
+| Course path as a rising line | Implies a rising price | Bars on one baseline |
 | Four course cards | The card row the brief bans, and hard to compare | A path on Home, a real table on Courses |
 | Handwriting font, then italics, for notes | Costume, plus about 32 KB | Notes are known by cobalt, number and leader line |
-| How a class works as a timeline | Third ruler on the site, so the idea became a pattern | The chart from the hero, stopped at day 10: the lesson itself |
+| How a class works as a timeline | Third ruler on the site | The chart from the hero, stopped at day 10: the lesson itself |
 | Grid paper on every page | Wallpaper | Home hero and 404 only |
-| Play button, live "now" line on the trading day, sticky bar on phones | Extra parts that answered no need | Removed |
+| Play button, "now" line, sticky bar on phones | Extra parts that answered no need | Removed |
 | Menu button on phones | Hides three links | Links always visible |
-| Red field errors | Breaks the rule on loss red, and links mistakes with losing money | Ink border, icon, and one highlighted summary |
+| Red field errors | Links mistakes with losing money | Ink border, icon, and one highlighted summary |
 | "I bought 200 shares..." | Presents invented trades as his record | Neutral wording |
 | Timeline from midnight to midnight | Cut the US session into two pieces | Starts at 6 am |
 
-Two things still sit close to a common look, and I kept them on purpose. The sticky price panel on course pages is ordinary, but it is the fastest way to find the price. Thin rules and square corners can look like a newspaper; the wide chart, large left-aligned type and rounded controls keep it away from that. Check both in the Phase 4 screenshots.
+### Second pass, against "engineered, not typical"
+
+The test for each page: remove the name EduFex. Could another teacher, or another product, use this page unchanged? Home's hero passed. Almost everything below it failed.
+
+| Plan as approved | Problem | Now |
+|---|---|---|
+| 56 px bold headline at normal width | Correct and forgettable; the type carried no character | A condensed, heavy display cut at 88. The headline fills eight columns in two lines |
+| 139 KB variable fonts | Paid for axes nobody used | Two fixed cuts and one variable file, 64 KB in all, checked by building them. More character for less weight |
+| Course path as bars stepping down a week axis | Any project plan looks like this | Each course is as wide as its weeks, with a bar for each week's study time |
+| About as story, rule lines, two columns, quote | Text columns below a portrait | The record: each claim has a line drawn to its proof, and the line stops where the proof does |
+| Track record as a timeline or a badge wall (considered) | The two stock answers, and both make empty slots look like credentials | Same record component, with three honest states |
+| "12 years" as a large figure (considered) | The stat-counter hero in a new place | One sentence, marked as his own statement |
+| Courses as a plain comparison table | Useful, but it only repeated the database | The table answers "how long with my hours?" and every bar changes |
+| Course page as headings and lists with a sticky price | The default course template | The course is a chart of its own lessons, different for each course, and it opens the syllabus |
+| Winter and summer toggle | A control for a curiosity | The chosen day's date decides; one sentence explains the change |
+| Marigold class block on the trading day | Made the highlighter mean "class" in one place and "important" elsewhere | Live is solid cobalt everywhere; marigold only highlights the next live time |
+| Every section 96 apart, every h2 at 32 | Even rhythm, so nothing led | 144 before the main drawing, 48 px condensed h2, and one very large line per page |
+| Stock portrait in colour, caption below | Looks pasted in, and a screenshot loses the caption | One blue-grey tone, caption inside the picture |
+
+**Where the ideas came from.** Outside the course market: nautical charts print a source diagram that tells the sailor which areas were surveyed, when and how well, and say when they do not know ([NOAA](https://nauticalcharts.noaa.gov/updates/how-accurate-are-nautical-charts/)). Museums publish gaps in an object's ownership history rather than smoothing them over ([Yale](https://artgallery.yale.edu/research-and-learning/provenance-research)). Both show that stating a gap builds trust, and that is the record. Marey's 1885 train timetable, where the schedule is the drawing, supports plotting a week instead of listing it. The lesson chart borrows the volume bars that sit under a price chart.
+
+**What was tried.** The headline, path, lesson chart, record and next live time were built as a rough page with the real font files, and checked at 1440 and 360. Nothing scrolled sideways at 360. It showed that path columns needed less height on phones (56 became 48 per week) and that the record's line has to start level with the title. The timeline and the pace control were not prototyped, so look at those first in the Phase 4 screenshots.
+
+**Removed on the last look:** animation on the new drawings, chart ticks around the photo, and a live-session notice on Home.
+
+**Still close to a common look, kept on purpose**
+
+- The sticky price panel is ordinary, but it is the fastest way to find the price.
+- Bars appear on Home, Courses and course pages. They are one idea at three scales: weeks in a path, weeks at your pace, lessons in a course. If the screenshots look repetitive, make the Courses cells plainer first.
+- Heavy condensed type is popular. It stays because it is limited to headings and one time of day, and the pages would lose their voice without it.
+- With the seeded placeholders, the record has one statement and several empty slots. It will look sparse, and it should.

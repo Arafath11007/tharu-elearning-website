@@ -34,7 +34,7 @@ The `jsonb` lists are short, always read together with the profile and never que
 
 One teacher for now, so these have no profile key. Add one if a second teacher joins.
 
-- `schedule_blocks`: `kind`, `label` (`text`), `weekdays` (`smallint[]`, check: 1 to 7, not empty), `start_time`, `end_time` (`time`, IST), `note` (nullable)
+- `schedule_blocks`: `kind`, `label` (`text`), `weekdays` (`smallint[]`, check: 1 to 7, not empty), `start_time`, `end_time` (`time`, IST), `note` (nullable), `is_placeholder` (`boolean`)
 - `milestones`: `kind`, `title`, `body` (`text`), `start_year`, `end_year` (`smallint`, nullable), `evidence_url` (nullable), `is_placeholder` (`boolean`)
 - `credentials`: `kind`, `title` (`text`), `issuer`, `identifier` (nullable), `issued_on`, `expires_on` (`date`, nullable), `document_url`, `verify_url` (nullable), `is_placeholder` (`boolean`)
 
