@@ -1,95 +1,102 @@
 # Test review
 
-TST-1, TST-2 and TST-3, 16 December 2026. Tested: commit `452df10`, web build `inLTVFCZkwXkDxjg8Jqn0`.
+Retest of TST-1, TST-2 and TST-3, 16 December 2026. Tested: commit `0b9b58a`, web build `fVK3vicMsHYZJohkUpOmr`. The first round tested `452df10`.
 
-**Not ready for owner review yet.** Fix T1 and T2 first: one blocker and one major. Eight minor findings can follow.
+**Ready for the owner to review: yes.** All ten earlier findings are fixed, and no blocker is open. Tell him that the enquiries list does not work on a phone yet (T11).
 
-- The source in the running containers was identical to `452df10`, by checksum. Tests that change content ran in a separate clone of that commit.
-- **Not covered:** email alerts (`6b6f751`) were committed during this review and have not been tested here.
+**Ready for the public: no.** Before launch:
+
+1. Fix T11. T12 should go with it, because a failed email is easy to miss.
+2. Send alerts through the real mail provider, and check that they arrive, are not marked as spam and can be replied to. I could only test with a local mail catcher.
+3. Finish what only the owner and lawyer can do: the list in [status.md](project/status.md) under "Blocks launch". The legal pages still show six different gaps in brackets.
+4. Check the real server: HTTPS, HSTS, the proxy setting for visitor addresses, backups, speed, and the form from a phone on mobile data.
+5. Check once on a real Android phone, an iPhone and with a screen reader.
 
 ## Findings
 
 | ID | Severity | Finding | Owner | State |
 |---|---|---|---|---|
-| T1 | Blocker | A timetable entry cannot be saved unless all seven days are ticked | backend-developer | Open |
-| T2 | Major | The stand-in photo can be published as Rajesh's own | backend-developer | Open |
-| T3 | Minor | A failed save drops the chosen file without saying so | backend-developer | Open |
-| T4 | Minor | Unknown and draft course pages are blank without JavaScript | frontend-developer | Open |
-| T5 | Minor | Changing only the ports, as the README says, breaks the enquiry form | lead | Open |
-| T6 | Minor | PostgreSQL logs the whole enquiry when a write fails | backend-developer | Open |
-| T7 | Minor | A copied login cookie still works after logging out | backend-developer | Open |
-| T8 | Minor | With text at 200%, phone pages scroll sideways | frontend-developer | Open |
-| T9 | Minor | Confusing words and signs in the admin | backend-developer | Open |
-| T10 | Minor | No Content-Security-Policy on the site or the admin | both | Open |
+| T1 | Blocker | A timetable entry cannot be saved unless all seven days are ticked | backend-developer | Closed |
+| T2 | Major | The stand-in photo can be published as Rajesh's own | backend-developer | Closed |
+| T3 | Minor | A failed save drops the chosen file without saying so | backend-developer | Closed |
+| T4 | Minor | Unknown and draft course pages are blank without JavaScript | frontend-developer | Closed |
+| T5 | Minor | Changing only the ports breaks the enquiry form | lead | Closed |
+| T6 | Minor | PostgreSQL logs the whole enquiry when a write fails | backend-developer | Closed |
+| T7 | Minor | A copied login cookie still works after logging out | backend-developer | Closed |
+| T8 | Minor | With text at 200%, phone pages scroll sideways | frontend-developer | Closed |
+| T9 | Minor | Confusing words and signs in the admin | backend-developer | Closed |
+| T10 | Minor | No Content-Security-Policy on the site or the admin | both | Closed |
+| T11 | Major | On a phone, the enquiries list is squeezed into a 56 px strip | backend-developer | **Open** |
+| T12 | Minor | An alert that failed is easy to miss | backend-developer | **Open** |
+| T13 | Minor | The link in an alert does not lead to the enquiry after logging in | backend-developer | **Open** |
+| T14 | Minor | Two documents do not know about the email alerts | lead | **Open** |
 
-### T1. A timetable entry cannot be saved unless all seven days are ticked
+### T11. On a phone, the enquiries list is squeezed into a 56 px strip
 
-- **Steps:** Admin, Weekly timetable, open "Preparation, Indian market" (Monday to Friday), change its name, Save. Or add an entry for Friday only.
-- **Expected:** it saves.
-- **Actual:** nothing is saved. The browser points at an unticked day: "Please check this box if you want to proceed." It saves only with all seven days ticked.
-- **Evidence:** seen in Chromium and Firefox. All seven day boxes carry `required`; the e2e test finds the same in Chromium, Firefox, WebKit and phone size. With the browser's check switched off, the server accepts Friday only and About shows "Friday, 11:30 pm", so only the form is wrong.
-- **Why it blocks:** Rajesh cannot set his live hours, which brief 10.4 asks for. The Python tests post directly and cannot see this.
-- **Test:** `e2e/tests/admin.spec.ts`, failing until fixed.
+- **Steps:** log in to the admin at 390 px wide and select "Open enquiries".
+- **Expected:** names and emails can be read.
+- **Actual:** "Filters" takes most of the width. The list beside it is 56 px wide, so only the tick boxes show, and the search box lies over the filters. Weeks, Lessons and Common questions do the same. At 768 px the enquiries list is 194 px wide.
+- **Why it matters:** alerts will often be opened on a phone. One enquiry, opened from its link, reads well there.
+- **Evidence:** measured in Chromium and WebKit. Lists without filters get 356 px. The first round did not check the admin on a phone, so this is probably older than the last fixes.
+- **Test:** `e2e/tests/admin.spec.ts`, "the enquiries list leaves room...", failing until fixed.
 
-### T2. The stand-in photo can be published as Rajesh's own
+### T12. An alert that failed is easy to miss
 
-- **Steps:** Admin, Profile and photo. Upload nothing. Untick "This is a stand-in photo", type a description, Save.
-- **Expected:** refused, because the photo is still the bundled stand-in.
-- **Actual:** saved. About shows a stranger's portrait with no "Placeholder photo" caption and the description "Rajesh at his desk".
-- **Why it matters:** brief 10.6 and section 7. T3 makes it easy to do by accident.
+- **Steps:** stop the mail server, send an enquiry, wait five and a half minutes, open the admin.
+- **Expected:** a notice that an email could not be sent.
+- **Actual:** only the words "Not sent" in the last column. No banner appears, the admin's first page says nothing, and at 1280 px wide the column is partly or fully cut off. The enquiry itself is safe and counted as new.
 
-### T3. A failed save drops the chosen file without saying so
+### T13. The link in an alert does not lead to the enquiry after logging in
 
-- **Steps:** Profile and photo: choose a photo, untick the stand-in box, leave the description empty, Save.
-- **Expected:** the form says the file must be chosen again, and still shows the current photo.
-- **Actual:** "Please correct the errors below." The file box is empty and the current photo is gone from the form. Filling in the description and saving again keeps the old photo, now unmarked (T2). A request over about 6 MB shows a bare page, "That file is too large", outside the admin.
+- **Steps:** while logged out, open the link from an alert and log in.
+- **Expected:** that enquiry. **Actual:** the admin's first page. A second tap on the link works. With T11, this is the usual path on a phone.
 
-### T4. Unknown and draft course pages are blank without JavaScript
+### T14. Two documents do not know about the email alerts
 
-- **Steps:** open `/courses/nope` with JavaScript off, then `/nope`. A draft course answers through the same code; I checked its status and text with JavaScript on only.
-- **Expected:** both show "This page is missing" with header and footer.
-- **Actual:** `/courses/nope` has no text at all. `/nope` is fine. With JavaScript on, both are right. The status is 404 and `noindex` is set in every case.
-- **Evidence:** the HTML body has no visible text and starts `<html id="__next_error__">` without a language. On a slow connection the page is blank until the scripts arrive.
-- **Test:** `e2e/tests/pages.spec.ts`, failing until fixed.
+- `docs/project/status.md`, question 1, still says that an email alert "would be new work".
+- `docs/content-to-verify.md` does not list the "[email provider]" gap in the new privacy text.
 
-### T5. Changing only the ports breaks the enquiry form
+## Retest of T1 to T10
 
-- **Steps:** clean clone, set `DB_PORT`, `API_PORT` and `WEB_PORT`, start, send an enquiry.
-- **Expected:** it is stored, or the README says what else to set.
-- **Actual:** the form calls port 8000 and the browser blocks it: "Your enquiry was not sent. Check your connection". The sitemap also points to port 3000.
-- **Fix in:** README and `.env.example`. `NEXT_PUBLIC_API_URL`, `SITE_URL` and `CORS_ORIGINS` must change too. With those set, the same form worked.
+I repeated the original steps in a separate clone, except T8, which changes nothing.
 
-### T6. PostgreSQL logs the whole enquiry when a write fails
+| ID | Result now | Guarded by |
+|---|---|---|
+| T1 | The Monday to Friday entry can be renamed and a Friday entry saved, in Chromium, Firefox and WebKit. Once published, it showed on About at the first load. With no day ticked: "Tick at least one day." | pytest, e2e |
+| T2 | Refused: "The photo is still the stand-in, not you. Upload your own photo first." A real upload works and loses the caption | pytest |
+| T3 | The form says "The file you chose was not kept. Choose it again." and keeps the current photo. A file over 5 MB is refused before sending. If that check is skipped, a page inside the admin explains it | pytest, e2e (new) |
+| T4 | Unknown, draft and odd addresses show the full page with header, footer, language, `noindex` and 404, with JavaScript on and off in three browsers. Publishing a course shows it at once, and making it a draft hides it at once | e2e |
+| T5 | With only the three ports changed, the form stored an enquiry and the sitemap had the right address | e2e (new) |
+| T6 | A refused write logs the error code and the statement without values. No personal data in any log | e2e (new) |
+| T7 | The copied cookie is sent to the login after logging out | pytest |
+| T8 | No sideways scroll on 13 addresses at 8 widths from 320 to 1440, in Firefox and Chrome with the text size doubled (208 checks), and in Chrome at 150% (104). All header links are visible | e2e (new) |
+| T9 | Every point on the list is fixed | pytest, e2e (new) |
+| T10 | Both have a policy. Scripts, pictures and requests to other sites are blocked, and nothing on the site or admin breaks | pytest, vitest, e2e (new) |
 
-- **Evidence:** 12 lines in the `site-db-1` log read `DETAIL: Failing row contains (2, Zubeida Private, zubeida@example.com, 9812345670, my confidential question, ...`. The person is invented; the lines come from the API's own log test.
-- **Expected:** no name, email, phone or message in any container log (`docs/api.md`, Privacy).
-- **Likelihood:** low, because it needs a write that PostgreSQL rejects. API and web logs are clean. `log_error_verbosity=terse` would leave out the detail.
+- **T9, one leftover:** lists can show "Not published yet" beside "Published", the first for the entry and the second for its status. Better words would help, but it does no harm.
+- **T10, inline scripts on the site are acceptable for this version.** The site has no accounts, keeps no secrets in the browser and never shows text from visitors. React escapes all content, and stored scripts did not run. Even an injected script could not load code from another site or send data to one. The admin, which does show text from strangers, allows no inline scripts. Look again if the site gets logins or payments.
+- **T8, one limit:** a tool that enlarges only the text, without the browser knowing, still makes pages scroll sideways (151 px on About at 375). Browser zoom and the browser's own text setting are fine.
 
-### T7. A copied login cookie still works after logging out
+## Email alerts
 
-- **Steps:** log in, copy the cookie, log out, request the enquiry list with the copy.
-- **Expected:** refused. **Actual:** 200, until the cookie is 8 hours old. Changing the password ends every session, as intended.
+Tested in a clone with the `mail` profile, following `apps/api/README.md`.
 
-### T8. With text at 200%, phone pages scroll sideways
-
-- **Steps:** Firefox, default text size doubled, 375 px wide.
-- **Expected:** the header links wrap to another row (`docs/design.md`, Mobile navigation).
-- **Actual:** "Contact" is cut off and all six pages measured scroll sideways: 96 px at 375, 111 px at 360. On Courses, "Intermediate" is cut off as well. The one course page measured also scrolls 15 px at 768, 1280 and 1440.
-- Browser zoom at 200% is fine on every page.
-
-### T9. Confusing words and signs in the admin
-
-- Help says "Untick this" beside a sliding switch, on new entries where it is already off.
-- Lists show a green tick for "Placeholder" and a red cross for a real entry, which reads backwards.
-- Removing asks "This will permanently delete certificate or registration 4?" It should name the entry.
-- Nothing says "Saved" after saving. New entries start as Draft, so a new entry seems not to work.
-- "Remove" on a profile row acts at once. It is only kept if you save, but nothing says so.
-- Two different error headings: "Please correct the errors below." and "Nothing was saved yet...". The second is better.
-- An enquiry is headed "Id: 2", with columns "Column" and "Value".
-
-### T10. No Content-Security-Policy
-
-No hole was found that it would close. It would limit the damage if one appeared, mainly in the admin, which shows text typed by strangers. HTTPS headers (HSTS) depend on the proxy and belong in the launch steps.
+| Step | Result |
+|---|---|
+| Turn on | Until an address is saved, the Enquiries page and Site settings say what is missing. Six wrong addresses were refused |
+| Test email | Arrived at once. The page says where it went |
+| Real enquiry from a course page | The visitor had an answer in 67 ms. The email has the name, email, phone, course, question and a working link. Status: Sent |
+| Reply | Goes to the visitor (`Reply-To`). The sender is the site's own address |
+| Mail server down | The visitor still got "Enquiry sent" in 60 ms. Tried again after 30 and 300 seconds, then "Not sent". The test button says "The mail server did not answer." |
+| Mail server back before a retry | Sent |
+| API restarted while waiting | Sent after the start, once |
+| Wrong host, silent host, wrong encryption | A clear message each time, after 10 seconds at most |
+| Address removed | Alerts off, the Enquiries page says so, and new enquiries are still stored |
+| Hostile text | Line breaks in name, email or phone and two addresses in one field are refused. HTML, mail commands and encoded headers in the rest arrive as plain text. Always one recipient, no copies |
+| Honeypot | No row and no email |
+| Alert address | Not in any API answer, the schema or any of 10 site addresses |
+| Logs | No visitor details and no alert address in the API, web, database or mail logs |
+| Production | Refuses to start when any one of four mail settings is missing, without encryption, or with an admin address that is not https. The message names the setting and never prints the password. Starts with all or none |
 
 ## Measured
 
@@ -99,22 +106,22 @@ Lighthouse 13.8, Chrome, simulated 4x CPU slowdown. Three runs each: median, wit
 
 | Page | Performance | Blocking ms | LCP ms |
 |---|---|---|---|
-| Home | 100 (100) | 26 (28) | 905 (905) |
-| About | 100 (99) | 39 (41) | 1734 (2239) |
-| Courses | 100 (100) | 41 (68) | 757 (757) |
-| Market foundations | 99 (99) | 127 (127) | 758 (761) |
-| Reading price action | 100 (100) | 65 (79) | 906 (907) |
-| Risk and position sizing | 100 (100) | 68 (73) | 756 (756) |
-| US stocks from India | 99 (99) | 104 (137) | 907 (910) |
-| Contact | 100 (100) | 51 (88) | 755 (757) |
-| Disclaimer | 100 (100) | 65 (77) | 756 (757) |
-| Privacy | 100 (100) | 37 (52) | 756 (760) |
-| Terms | 100 (100) | 34 (71) | 756 (756) |
-| Refunds | 100 (99) | 57 (103) | 755 (757) |
+| Home | 100 (100) | 29 (30) | 907 (907) |
+| About | 100 (100) | 40 (56) | 1731 (1731) |
+| Courses | 100 (100) | 31 (54) | 755 (756) |
+| Market foundations | 100 (100) | 50 (53) | 906 (907) |
+| Reading price action | 100 (100) | 42 (48) | 905 (906) |
+| Risk and position sizing | 100 (100) | 42 (42) | 756 (756) |
+| US stocks from India | 100 (100) | 46 (54) | 906 (907) |
+| Contact | 100 (100) | 43 (44) | 755 (755) |
+| Disclaimer | 100 (100) | 21 (37) | 755 (755) |
+| Privacy | 100 (100) | 24 (39) | 755 (755) |
+| Terms | 100 (100) | 23 (26) | 755 (755) |
+| Refunds | 100 (100) | 31 (37) | 755 (755) |
 
-Accessibility, best practices and SEO were 100 in all 36 runs. Layout shift was 0.
+Accessibility, best practices and SEO were 100 in all 36 runs. Layout shift was 0. Home with the CPU really slowed (DevTools) scored 99 in all three runs.
 
-**The earlier Home score of 73 was most likely the computer, not the page.**
+**The earlier Home score of 73 was most likely the computer, not the page.** These runs are from the first round.
 
 | Test | Runs | Result |
 |---|---|---|
@@ -131,25 +138,29 @@ Accessibility, best practices and SEO were 100 in all 36 runs. Layout shift was 
 
 | Suite | Result |
 |---|---|
-| API, pytest on PostgreSQL 18 | 108 passed. Three are new: `/health` gives 503 when nothing listens, the password is wrong or the database is missing |
-| Web, vitest | 79 passed. Types and lint clean, also for the API |
-| Browser, Playwright | 154 passed, 8 failed, in Chromium 160, Firefox 162, WebKit 27.2 and a 360 px phone. The failures are T1 and T4, each in all four |
+| API, pytest on PostgreSQL 18 | 164 passed. Ruff and mypy clean |
+| Web, vitest | 80 passed. Types and lint clean |
+| Browser, Playwright | 185 passed, none failed, in Chromium 160, Firefox 162, WebKit 27.2 and a 360 px phone. The T11 test was added afterwards and fails in all four |
 
-`e2e/README.md` has the commands. Two full runs in a row gave the same result and left no test rows behind.
+New in `e2e`: doubled text, the security policy, ports and database log settings, the photo field and the question before removing. `e2e/README.md` has the commands and how to run WebKit without root.
 
 ### Layout and accessibility
+
+Measured again on this build, except the chart's text version and reduced motion by hand, which the browser tests repeat.
 
 - **Width:** no sideways scroll on 13 addresses at 320, 360, 375, 768 and 1440 px in three browsers: 195 checks.
 - **axe:** no violations on 13 addresses in any browser, or with sections open, form errors showing and filters on.
 - **Keyboard:** Home, About, Courses, a course page and Contact, at 375 and 1440. Every stop has a visible ring and is on screen, the order follows the page, and nothing traps focus. The honeypot is never reached.
 - **Chart:** works by keyboard alone. Its text version has all 24 days, the notes and the sums.
-- **Finger on the chart:** an upward swipe scrolled the page by 168 px and left the day at 24. A sideways drag moved day 24 to 6. Emulated touch in Chromium.
+- **Finger on the chart:** an upward swipe scrolled the page by 174 px and left the day at 24. A sideways drag moved day 24 to 6. Emulated touch in Chromium.
 - **Reduced motion:** nothing on Home moves, and the finished chart is there at once.
 
 ### Content updates
 
+From the first round. The browser tests repeated the database edit, and the retest repeated admin changes to the photo, timetable and a course.
+
 - A course edited in the database showed on the second visit after 61 seconds.
-- In the admin, a new photo, 13 years, an added rule, a certificate and a timetable entry each showed on About at the first load. The timetable entry was saved with the browser's check off, because of T1.
+- In the admin, a new photo, 13 years, an added rule, a certificate and a timetable entry each showed on About at the first load.
 - With the database stopped, About still answered 200 and `/health` answered 503. Both recovered.
 
 ### US session in Indian time
@@ -165,6 +176,8 @@ Compared with Python's time zone data and a hand calculation, on the Friday befo
 
 ### Security
 
+Repeated in the retest, except the stored script in every box: this time only the timetable and the enquiry form.
+
 | Check | Result |
 |---|---|
 | Admin without a login | Every list, add, edit, detail, export and delete address on 11 pages sends you to the login. The forged cookie was refused |
@@ -175,16 +188,16 @@ Compared with Python's time zone data and a hand calculation, on the Friday befo
 | Uploaded PDF | Content is not inspected beyond its start and end. Served as `application/pdf` with `nosniff` |
 | Links | `javascript:`, `data:`, `//` and empty addresses refused |
 | CORS | Only the site's address is allowed |
-| Headers | `nosniff`, frame and referrer rules on the site and admin. See T10 |
+| Headers | `nosniff`, frame and referrer rules on the site and admin. Both have a Content-Security-Policy |
 | File paths | Attempts to leave `/media` give 404. The image resizer refuses other sites |
 | Secrets in git | None in any commit. Only marked development defaults, which production refuses |
-| Personal data in logs | API and web clean. See T6 for the database |
+| Personal data in logs | Clean in the API, web and database |
 | Dependencies | `npm audit` and `pip-audit`: no known vulnerabilities |
-| Clean clone | Healthy with seeded content in 23 seconds, with Docker layers already cached. Uploads survived `down` and `up` |
+| Clean clone | Following only README.md, with other ports: images built in 63 seconds without Docker's layer cache, and the site answered 19 seconds after `up`. Base images were already on the computer. Uploads survived `down` and `up` in the first round |
 
 ### Compliance
 
-I read all course, question, profile and legal text.
+I read all course, question, profile and legal text in the first round. Since then only one privacy sentence changed, about the alerts.
 
 - No profit claims, win rates, calls, testimonials, invented credentials or "live trading" promises.
 - The chart label, the footer risk notice and one risk notice in each course page's price panel are present.
@@ -198,28 +211,29 @@ I read all course, question, profile and legal text.
 |---|---|---|
 | API-1 | Migration tests pass. `/health` gives 200 and 503, also with the real database stopped | Yes |
 | API-2 | Contract, filter, draft and schema tests pass | Yes |
-| API-3 | Field, honeypot, limit and log tests pass; the browser tests confirm stored rows. T6 is separate | Yes |
-| API-4 | Works except the timetable (T1) | **No** |
+| API-3 | Field, honeypot, limit and log tests pass; the browser tests confirm stored rows. No data in logs (T6) | Yes |
+| API-4 | Editing, photo, timetable and messages work (T1, T2, T3, T9). T11 is separate | Yes |
 | API-5 | Order, filter, status and read-only tests pass | Yes |
 | API-6 | Upload checks above; files survive `down` and `up` | Yes |
 | API-7 | Seed tests pass; all text read | Yes |
-| WEB-3 | Photo and timetable changes reach About; captions follow the flag | Yes. T1 is in the admin |
+| WEB-3 | Photo and timetable changes reach About; captions follow the flag | Yes |
 | WEB-6 | Real submission, errors, 429, offline and 500 pass in four browsers | Yes |
-| WEB-7 | Legal pages and 404 pass; draft course is blank without JavaScript (T4) | With T4 noted |
+| WEB-7 | Legal pages and 404 pass; missing and draft courses also work without JavaScript | Yes |
 | INT-1 | Keyboard, touch, toggle, text version and reduced motion pass | Yes |
 | INT-2 | Clock changes, midnight and text version pass | Yes |
 | INT-3 | Filter, link, count, syllabus and form tests pass | Yes |
 
 ## Not checked
 
-- **Email alerts,** added after the commit under test.
-- **Real phones, Safari and screen readers.** WebKit on Linux is close to Safari, not the same. WebKit here needed one missing system library, borrowed without installing it.
+- **Real email.** No real provider, inbox, spam filter or login to a mail server. The reply address was read in the message, not used from a mail program.
+- **Real phones, Safari and screen readers.** WebKit on Linux is close to Safari, not the same. It needed one borrowed system library, see `e2e/README.md`.
 - **Removing entries through the admin in a browser.** The Python tests cover it; I only read the dialog.
 - **HTTPS, a proxy and a public server.** Local speed says nothing about hosting or distance.
-- **A first start without cached Docker layers.**
+- **A computer with no Docker images at all.**
+- **Axe, keyboard and contrast in the admin.** Only the public site was measured.
 - **Legal and tax facts,** listed in `docs/content-to-verify.md`.
 - **Market hours at the source.** Broker and press pages agree with 9:15 am to 3:30 pm. They also describe a closing auction after 3:30 for some shares since 7 December; the caption's "excluding special sessions" covers it.
 
 ## To re-test
 
-After the fixes, repeat the steps above for each finding, then run `npm test` in `e2e`. All of it should pass.
+After T11 to T13 are fixed, repeat their steps, then run `npm test` in `e2e`. All of it should pass.
