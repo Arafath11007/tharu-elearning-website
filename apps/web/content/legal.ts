@@ -82,7 +82,7 @@ export const LEGAL = {
       {
         heading: "Who can see it",
         blocks: [
-          "Rajesh, and people who run the site for him. The data is stored with [hosting provider and country].",
+          "Rajesh, and people who run the site for him. Each enquiry is also sent to Rajesh by email, through [email provider], so he can reply to you. The data is stored with [hosting provider and country].",
         ],
       },
       {

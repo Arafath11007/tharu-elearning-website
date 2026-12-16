@@ -121,7 +121,7 @@ export function ChartReplay() {
       <div className="replay-head cols">
         <fieldset className="needs-js lg:col-start-9 xl:col-start-10 lg:row-start-1 lg:self-end">
           <legend className="sr-only">Example trade</legend>
-          <div className="segments w-full grid-cols-2">
+          <div className="segments w-full grid-cols-2 max-[20rem]:grid-cols-1">
             {(Object.keys(EXAMPLES) as ExampleKey[]).map((option) => (
               <label key={option} className="segment">
                 <input

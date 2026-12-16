@@ -13,7 +13,7 @@ export function SiteNav() {
   const path = usePathname();
   return (
     <nav aria-label="Main">
-      <ul className="flex gap-6 lg:gap-8">
+      <ul className="flex flex-wrap gap-x-6 lg:gap-x-8">
         {LINKS.map(([href, label]) => (
           <li key={href}>
             <Link

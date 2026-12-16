@@ -43,11 +43,11 @@
     &[aria-current] { box-shadow: inset 0 0 0 1px var(--color-cobalt); border-color: var(--color-cobalt); }
   }
   .step-number {
-    display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%;
+    display: inline-grid; place-items: center; flex: none; width: 1.375rem; height: 1.375rem; border-radius: 50%;
     background: var(--color-cobalt); color: var(--color-sheet); font: 600 0.875rem/1 var(--font-body); font-variant-numeric: tabular-nums;
     @media (forced-colors: active) { border: 1px solid CanvasText; }
   }
-  .replay-button .step-number { width: 18px; height: 18px; font-size: 0.75rem; }
+  .replay-button .step-number { width: 1.125rem; height: 1.125rem; font-size: 0.75rem; }
   .replay-note {
     grid-row: 3; grid-column: 1 / -1; min-height: 152px; padding-top: 12px;
     color: var(--color-cobalt); font-size: 1rem; line-height: 1.5rem; font-weight: 500;
@@ -58,6 +58,12 @@
   .replay-note-title { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-weight: 600; }
   .replay-leader { display: none; }
 
+  /* Enlarged text on a phone: one button to a row, and the note under all three */
+  @media (width < 20rem) {
+    .replay-button { grid-column: 1 / -1; }
+    .replay-note { grid-row: 5; }
+  }
+
   @media (width < 48rem) and (scripting: none) {
     .replay-note { grid-row: auto; min-height: 0; &[data-reached] { opacity: 1; visibility: visible; } }
   }
@@ -65,7 +71,7 @@
   @media (width >= 48rem) {
     .replay-body { column-gap: 24px; }
     .replay-button { justify-self: start; padding: 8px 14px 8px 10px; font-size: 1rem; line-height: 1.5rem; gap: 8px; }
-    .replay-button .step-number { width: 22px; height: 22px; font-size: 0.875rem; }
+    .replay-button .step-number { width: 1.375rem; height: 1.375rem; font-size: 0.875rem; }
     .replay-note {
       grid-column: var(--slot); min-height: 8rem; padding-top: 8px;
       &[data-reached] { opacity: 1; visibility: visible; transition: opacity 200ms var(--ease-soft); }

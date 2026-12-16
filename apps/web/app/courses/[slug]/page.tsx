@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
+import NotFoundPage, { metadata as missing } from "@/app/not-found";
 import { CourseFacts, Price } from "@/components/course-facts";
 import { EnquirySection } from "@/components/enquiry-section";
 import { FaqList } from "@/components/faq-list";
@@ -20,14 +21,15 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const course = await getCourse(slug);
-  if (!course) return {};
+  if (!course) return missing;
   return { title: course.title, description: course.summary, alternates: { canonical: `/courses/${slug}` } };
 }
 
 export default async function CoursePage({ params }: Props) {
   const { slug } = await params;
   const [course, courses, { site }] = await Promise.all([getCourse(slug), getCourses(), getProfile()]);
-  if (!course) notFound();
+  // An error inside Suspense keeps the HTML around it, so the 404 page also shows without JavaScript.
+  if (!course) return <Suspense fallback={<NotFoundPage />}><Missing /></Suspense>;
   const [description, ...more] = paragraphs(course.description);
   const taught = course.modules.filter((week) => week.lessons.length > 0);
 
@@ -120,6 +122,10 @@ export default async function CoursePage({ params }: Props) {
       </section>
     </div>
   );
+}
+
+function Missing(): never {
+  notFound();
 }
 
 function Bullets({ items }: { items: string[] }) {

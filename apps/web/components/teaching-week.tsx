@@ -15,6 +15,8 @@ const LINE = 18;
 const CHARACTER = 7.4;
 const LANE_X: Record<DayItem["lane"], number> = { india: 56, us: 100, rajesh: 144 };
 
+/** The drawing grows with the visitor's text size. */
+const rem = (px: number) => `${px / 16}rem`;
 const vars = (values: Record<`--${string}`, string | number>) => values as CSSProperties;
 const widthOf = (item: DayItem) => Math.ceil(Math.max(item.name.length, item.time.length) * CHARACTER);
 
@@ -63,7 +65,7 @@ export function TeachingWeek({ schedule, renderedAt }: Props) {
         </div>
         <fieldset className="needs-js w-full md:w-auto">
           <legend className="sr-only">Show hours for</legend>
-          <div className="segments w-full grid-cols-7 md:w-[28rem]">
+          <div className="segments w-full grid-cols-7 max-[20rem]:grid-cols-4 max-[11rem]:grid-cols-3 md:w-[28rem]">
             {WEEKDAYS.map((full, index) => {
               const live = week[index].items.filter((item) => item.live);
               const real = live.some((item) => !item.example);
@@ -82,7 +84,7 @@ export function TeachingWeek({ schedule, renderedAt }: Props) {
 
       {/* With nothing to draw, a small screen gets the two sentences instead of empty lanes. */}
       {items.length ? null : (
-        <div className="mt-6 space-y-1 lg:hidden" aria-hidden="true">
+        <div className="mt-6 space-y-1 max-[20rem]:hidden lg:hidden" aria-hidden="true">
           <p>Indian and US markets are closed on {name}</p>
           {published ? <p>No hours listed for {name}</p> : null}
         </div>
@@ -90,12 +92,12 @@ export function TeachingWeek({ schedule, renderedAt }: Props) {
       <DayDrawing key={weekday} items={items} name={name} published={published} changed={chosen !== null} week={week} weekend={weekday > 5} />
 
       <div className="cols mt-8 gap-y-4">
-        {/* The drawing's labels already say this to everyone else. */}
-        <div className="sr-only">
-          <h4>{name} in order</h4>
+        {/* The drawing's labels already say this, unless enlarged text has left no room for the drawing. */}
+        <div className="sr-only max-[20rem]:not-sr-only">
+          <h4 className="type-ui">{name} in order</h4>
           {items.length ? (
             <ol>
-              {items.map((item) => <li key={item.id}>{item.name}, {item.time}</li>)}
+              {items.map((item) => <li key={item.id} className="mt-2">{item.name}, {item.time}</li>)}
             </ol>
           ) : null}
           {weekday > 5 ? <p>Indian and US markets are closed on {name}.</p> : null}
@@ -136,8 +138,8 @@ function DayDrawing({ items, name, published, changed, weekend, week }: DrawingP
 
   return (
     <div
-      className={`day ${items.length ? "" : "max-lg:hidden"}`} aria-hidden="true" data-changed={changed ? "" : undefined}
-      style={vars({ "--rows-928": published ? deepest(928) : 0, "--rows-1248": published ? deepest(1248) : 0, "--labels-top": published ? "196px" : "116px" })}
+      className={`day max-[20rem]:hidden ${items.length ? "" : "max-lg:hidden"}`} aria-hidden="true" data-changed={changed ? "" : undefined}
+      style={vars({ "--rows-928": published ? deepest(928) : 0, "--rows-1248": published ? deepest(1248) : 0, "--labels-top": published ? rem(196) : rem(116) })}
     >
       <div className="day-lane wide-only" data-lane="markets" data-closed={weekend ? "" : undefined} />
       <div className="day-lane narrow-only" data-lane="india" />
@@ -152,7 +154,7 @@ function DayDrawing({ items, name, published, changed, weekend, week }: DrawingP
           {at === MIDNIGHT ? <><span className="wide-only">Midnight, next day</span><span className="narrow-only">12 am</span></> : clock(at + DAY_START)}
         </span>
       ))}
-      <span className="day-label narrow-only" style={vars({ "--top-narrow": `${MIDNIGHT * PER_MINUTE + 2}px`, "--top-wide": `${MIDNIGHT * PER_MINUTE + 2}px` })}>
+      <span className="day-label narrow-only" style={vars({ "--top-narrow": rem(MIDNIGHT * PER_MINUTE + 2), "--top-wide": rem(MIDNIGHT * PER_MINUTE + 2) })}>
         Midnight, next day
       </span>
 
@@ -167,8 +169,8 @@ function DayDrawing({ items, name, published, changed, weekend, week }: DrawingP
       ) : null}
       {own.some((item) => item.example) ? <strong className="day-example narrow-only">Example hours</strong> : null}
 
-      <svg className="day-leaders leaders-narrow narrow-only" focusable="false"><Leaders labels={labels} tops={narrow} /></svg>
-      <svg className="day-leaders leaders-wide narrow-only" focusable="false"><Leaders labels={labels} tops={wide} /></svg>
+      <svg className="day-leaders leaders-narrow narrow-only" viewBox="0 0 188 900" focusable="false"><Leaders labels={labels} tops={narrow} /></svg>
+      <svg className="day-leaders leaders-wide narrow-only" viewBox="0 0 188 900" focusable="false"><Leaders labels={labels} tops={wide} /></svg>
 
       {own.map((item, index) => (
         <span key={item.id} className="day-stem wide-only" style={vars({ "--start": item.start, "--row-928": rows[928][index], "--row-1248": rows[1248][index] })} />
@@ -190,7 +192,7 @@ function DayDrawing({ items, name, published, changed, weekend, week }: DrawingP
           <p
             key={item.id} className={`day-label ${mine < 0 ? "narrow-only" : ""}`} data-example={item.example ? "" : undefined}
             style={vars({
-              "--top-narrow": `${narrow[index]}px`, "--top-wide": `${wide[index]}px`,
+              "--top-narrow": rem(narrow[index]), "--top-wide": rem(wide[index]),
               ...(mine < 0 ? {} : { "--start": item.start, "--width": widthOf(own[mine]), "--row-928": rows[928][mine], "--row-1248": rows[1248][mine] }),
             })}
           >

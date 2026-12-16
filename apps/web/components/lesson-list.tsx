@@ -3,7 +3,7 @@ import { capitalise, duration } from "@/lib/format";
 
 export function LessonList({ summary, lessons }: { summary: string; lessons: Lesson[] }) {
   return (
-    <div className="pl-8">
+    <div className="pl-8 max-[20rem]:pl-0">
       <p className="read">{summary}</p>
       <ul className="mt-4 space-y-6 border-l border-rule pl-6">
         {lessons.map((lesson) => (
@@ -23,7 +23,7 @@ export function LessonList({ summary, lessons }: { summary: string; lessons: Les
                   <circle cx="9" cy="9" r="7.5" />
                   <path d="M9 8v5M9 4.75v1.5" />
                 </svg>
-                <span><strong className="font-semibold">Check first:</strong> {lesson.note}</span>
+                <span className="min-w-0"><strong className="font-semibold">Check first:</strong> {lesson.note}</span>
               </p>
             ) : null}
           </li>

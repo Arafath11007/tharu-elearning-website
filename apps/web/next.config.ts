@@ -1,5 +1,23 @@
 import type { NextConfig } from "next";
 
+const development = process.env.NODE_ENV === "development";
+const api = process.env.NEXT_PUBLIC_API_URL ? new URL(process.env.NEXT_PUBLIC_API_URL).origin : "";
+
+// Only what the site uses. Next writes page data into inline scripts that differ on every page, and a nonce
+// for them would mean rendering each visit. So inline scripts stay allowed, but inline event handlers do not.
+const contentSecurityPolicy = [
+  "default-src 'none'",
+  `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ""}`,
+  "script-src-attr 'none'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self'",
+  "font-src 'self'",
+  `connect-src 'self' ${api}`.trim(),
+  "form-action 'self'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: { localPatterns: [{ pathname: "/media/**", search: "" }] },
@@ -16,6 +34,9 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
+          { key: "Content-Security-Policy", value: contentSecurityPolicy },
+          { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(), payment=(), usb=()" },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },

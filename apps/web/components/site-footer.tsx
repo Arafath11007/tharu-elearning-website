@@ -14,7 +14,7 @@ export function SiteFooter({ site }: { site: Profile["site"] }) {
         <p className="mt-1 text-ink-muted-inv">{site.tagline}</p>
         <p className="read mt-8">{site.short_disclaimer}</p>
         <nav aria-label="Footer" className="mt-8 border-t border-rule-inv pt-4">
-          <ul className="grid grid-cols-2 lg:flex lg:gap-8">
+          <ul className="grid grid-cols-2 max-[20rem]:grid-cols-[auto_auto] max-[20rem]:justify-between lg:flex lg:gap-8">
             {LINKS.map(([href, label]) => (
               <li key={href}>
                 <Link href={href} className="type-ui inline-flex min-h-11 items-center text-link-inv hover:text-paper">

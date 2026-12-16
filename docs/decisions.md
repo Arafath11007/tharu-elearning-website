@@ -31,6 +31,8 @@ Choices made where the brief was silent. Newest at the bottom of each section.
 - **No GSAP.** Nothing in the plan is tied to scrolling.
 - **Amounts are set in Bricolage Grotesque.** Instrument Sans has no rupee sign.
 - **Courses keeps its tablet layout up to 1343 px.** From 1024 px the three planned columns leave too little room: "11 weeks" ran into the price.
+- **With doubled text on a phone, Rajesh's week is a written list.** The drawing has no room at that size, and the list says the same.
+- **The site's security policy allows inline scripts.** Next.js needs them for static pages; blocking them would mean rendering every visit. Scripts from other sites and requests to other sites are still blocked.
 
 ## API and data
 

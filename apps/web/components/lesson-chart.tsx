@@ -18,9 +18,9 @@ const TARGET = 44;
 
 const minutesIn = (week: ChartWeek) => week.lessons.reduce((sum, lesson) => sum + lesson.duration_minutes, 0);
 
-/** The chart width below which the narrowest week is less than 44 px wide. */
+/** The chart width, in rem, below which the narrowest week is less than 44 px wide. */
 const smallest = (weeks: ChartWeek[], lessons: number, gap: number, axis: number) =>
-  Math.ceil((TARGET * lessons) / Math.min(...weeks.map((week) => week.lessons.length)) + gap * (weeks.length - 1) + axis);
+  Math.ceil((TARGET * lessons) / Math.min(...weeks.map((week) => week.lessons.length)) + gap * (weeks.length - 1) + axis) / 16;
 
 export function LessonChart({ weeks: all }: { weeks: ChartWeek[] }) {
   const id = useId();
@@ -41,7 +41,7 @@ export function LessonChart({ weeks: all }: { weeks: ChartWeek[] }) {
   return (
     <div className="lessons-box" style={{ containerType: "inline-size" }}>
       {/* Week buttons turn into plain numbers when a finger could not hit them. */}
-      <style>{`@container (width < ${smallest(weeks, lessons, 4, 52)}px){${plain}}@media (width >= 48rem){@container (width < ${smallest(weeks, lessons, 8, 66)}px){${plain}}}`}</style>
+      <style>{`@container (width < ${smallest(weeks, lessons, 4, 52)}rem){${plain}}@media (width >= 48rem){@container (width < ${smallest(weeks, lessons, 8, 66)}rem){${plain}}}`}</style>
       <div className={`lessons ${box}`} style={{ "--max": top } as CSSProperties}>
         <div className="lesson-scale" aria-hidden="true">
           {Array.from({ length: steps }, (_, step) => (

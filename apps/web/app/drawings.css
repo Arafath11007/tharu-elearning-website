@@ -10,6 +10,7 @@
   .path-bar[style$=":0"], .path-bar[style$=": 0"] { border: 0; }
   .path-text { padding: 8px 0 16px 12px; }
   .path-scale { display: none; }
+  @media (width < 20rem) { .path-course { --bar: 56px; } .path-text { padding-left: 4px; } }
   @media (width >= 48rem) { .path-course { --bar: 300px; grid-template-columns: 320px minmax(0, 1fr); } }
 
   @media (width >= 64rem) {
@@ -26,7 +27,7 @@
       .path-scale {
         display: block; position: absolute; inset: 24px 0 auto; height: 160px; pointer-events: none;
         span { position: absolute; left: 0; right: 0; bottom: calc(var(--h) / var(--hours) * 160px); border-top: 1px solid var(--color-rule); }
-        i { position: absolute; left: calc(100% + 8px); top: -10px; font-style: normal; font-size: 0.875rem; line-height: 1.25rem; white-space: nowrap; color: var(--color-ink-muted); }
+        i { position: absolute; left: calc(100% + 8px); top: -0.625rem; font-style: normal; font-size: 0.875rem; line-height: 1.25rem; white-space: nowrap; color: var(--color-ink-muted); }
       }
     }
   }
@@ -70,8 +71,8 @@
   }
 
   /* Lesson chart: columns are as wide as their number of lessons */
-  .lessons { --height: 200px; --axis: 52px; --gap: 4px; position: relative; padding-right: var(--axis); }
-  @media (width >= 48rem) { .lessons { --height: 240px; --axis: 66px; --gap: 8px; } }
+  .lessons { --height: 200px; --axis: 3.25rem; --gap: 4px; position: relative; padding-right: var(--axis); }
+  @media (width >= 48rem) { .lessons { --height: 240px; --axis: 4.125rem; --gap: 8px; } }
   .lesson-weeks { position: relative; display: grid; column-gap: var(--gap); }
   .lesson-week { position: relative; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: var(--height); align-items: end; border-bottom: 1.5px solid var(--color-ink);
     &::before { content: ""; position: absolute; inset: 0 auto 0 calc(var(--gap) / -2); border-left: 1px solid var(--color-control); }
@@ -87,7 +88,7 @@
   .kind-key { display: inline-block; flex: none; width: 8px; height: 16px; position: relative; }
   .lesson-scale { position: absolute; inset: 0 0 auto; height: var(--height);
     span { position: absolute; left: 0; right: var(--axis); border-top: 1px solid var(--color-rule); }
-    i { position: absolute; left: calc(100% + 8px); top: -10px; font-style: normal; font-size: 0.875rem; line-height: 1.25rem; color: var(--color-ink-muted); white-space: nowrap; }
+    i { position: absolute; left: calc(100% + 8px); top: -0.625rem; font-style: normal; font-size: 0.875rem; line-height: 1.25rem; color: var(--color-ink-muted); white-space: nowrap; }
   }
   .week-buttons { display: grid; column-gap: var(--gap); margin-top: 8px; }
   .week-button {
@@ -98,7 +99,7 @@
   .week-label { display: none; text-align: center; font-size: 0.875rem; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
 
   /* Courses: one list at every width. One cell is one week, on the same scale for every course. */
-  .filter { display: flow-root; legend { float: left; width: 4rem; padding-block: 10px; } @media (width < 48rem) { .segment { padding-inline: 12px; } } }
+  .filter { display: flow-root; legend { float: left; width: 4rem; padding-block: 10px; } @media (width < 48rem) { .segment { padding-inline: 12px; } } @media (width < 20rem) { legend { float: none; } } }
   .pace {
     margin-top: 32px;
     .segments { width: 100%; margin-top: 16px; grid-template-columns: 1.9fr repeat(4, 1fr); }
@@ -113,6 +114,7 @@
       .segments { margin-top: 0; justify-self: start; }
     }
     legend { float: left; }
+    @media (width < 20rem) { legend { padding-bottom: 12px; } .segments { grid-template-columns: repeat(4, 1fr); } .segment:first-child { grid-column: 1 / -1; } }
   }
   .course-list { margin-top: 24px; border-bottom: 1.5px solid var(--color-ink); }
   .course-row {
@@ -146,7 +148,7 @@
   }
 
   /* Rajesh's week. Below 1024 the day runs down, from 1024 it runs across. */
-  .day { position: relative; margin-top: 24px; font-size: 0.875rem; line-height: 1.125rem; }
+  .day { position: relative; margin-top: 1.5rem; font-size: 0.875rem; line-height: 1.125rem; }
   .day > * { position: absolute; }
   .day-block { border: 1.5px solid; }
   .day-block[data-lane="india"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
@@ -161,7 +163,7 @@
   .day-name { font-weight: 600; }
   .day-label[data-example] { color: var(--color-ink-muted); }
   .day-label span { display: block; font-variant-numeric: tabular-nums; }
-  .day-closed { left: 0; right: 0; top: var(--y); height: 56px; display: flex; align-items: center; padding-left: 10px; span { padding-inline: 4px; margin-left: -4px; background: var(--color-paper); } }
+  .day-closed { left: 0; right: 0; top: var(--y); height: 3.5rem; display: flex; align-items: center; padding-left: 0.625rem; span { padding-inline: 0.25rem; margin-left: -0.25rem; background: var(--color-paper); } }
   .day-mark { width: 6px; height: 6px; margin-top: 1px; }
   .day-mark[data-mark="real"] { background: var(--color-cobalt); }
   .day-mark[data-mark="example"] { border: 1px solid var(--color-cobalt); }
@@ -170,39 +172,39 @@
   .day[data-changed] .day-block, .day[data-changed] .day-label { animation: fade-in 200ms var(--ease-soft); }
 
   @media (width < 64rem) {
-    .day { height: calc(24px + 864px + 12px); --per-minute: 0.6px; }
+    .day { height: calc(1.5rem + 54rem + 0.75rem); --per-minute: 0.0375rem; }
     .wide-only { display: none !important; }
-    .day-hour { left: 0; width: 44px; top: calc(24px + var(--at) * var(--per-minute) - 10px); }
-    .day-line { left: 48px; right: 0; top: calc(24px + var(--at) * var(--per-minute)); border-top-width: 1px; }
-    .day-lane { top: 24px; height: 864px; width: 32px; border: 1px solid var(--color-rule); }
-    [data-lane="india"] { --x: 56px; } [data-lane="us"] { --x: 100px; } [data-lane="rajesh"] { --x: 144px; }
+    .day-hour { left: 0; width: 2.75rem; top: calc(1.5rem + var(--at) * var(--per-minute) - 0.625rem); }
+    .day-line { left: 3rem; right: 0; top: calc(1.5rem + var(--at) * var(--per-minute)); border-top-width: 1px; }
+    .day-lane { top: 1.5rem; height: 54rem; width: 2rem; border: 1px solid var(--color-rule); }
+    [data-lane="india"] { --x: 3.5rem; } [data-lane="us"] { --x: 6.25rem; } [data-lane="rajesh"] { --x: 9rem; }
     .day-lane { left: var(--x); }
-    .day-lane-name { left: calc(var(--x) + 16px); top: 0; transform: translateX(-50%); }
-    .day-example { left: 188px; top: 0; line-height: 1.25rem; font-weight: 700; }
-    .day-block { left: var(--x); width: 32px; top: calc(24px + var(--start) * var(--per-minute)); height: calc((var(--end) - var(--start)) * var(--per-minute)); }
+    .day-lane-name { left: calc(var(--x) + 1rem); top: 0; transform: translateX(-50%); }
+    .day-example { left: 11.75rem; top: 0; line-height: 1.25rem; font-weight: 700; }
+    .day-block { left: var(--x); width: 2rem; top: calc(1.5rem + var(--start) * var(--per-minute)); height: calc((var(--end) - var(--start)) * var(--per-minute)); }
     .day-block > * { display: none; }
-    .day-label { left: 188px; right: 0; top: calc(24px + var(--top-narrow)); background: var(--color-paper); }
-    .day-leaders { left: 0; top: 24px; width: 188px; height: 900px; overflow: visible; path { fill: none; stroke: var(--color-control); stroke-width: 1; } }
+    .day-label { left: 11.75rem; right: 0; top: calc(1.5rem + var(--top-narrow)); background: var(--color-paper); }
+    .day-leaders { left: 0; top: 1.5rem; width: 11.75rem; height: 56.25rem; overflow: visible; path { fill: none; stroke: var(--color-control); stroke-width: 1; } }
     .leaders-wide { display: none; }
   }
   @media (48rem <= width < 64rem) {
-    .day-label { top: calc(24px + var(--top-wide)); }
+    .day-label { top: calc(1.5rem + var(--top-wide)); }
     .leaders-wide { display: block; }
     .leaders-narrow { display: none; }
   }
   @media (width >= 64rem) {
     .narrow-only { display: none !important; }
-    .day { --rows: var(--rows-928); --row: var(--row-928); height: calc(var(--labels-top) + var(--rows) * 48px); }
+    .day { --rows: var(--rows-928); --row: var(--row-928); height: calc(var(--labels-top) + var(--rows) * 3rem); }
     .day-hour { top: 0; left: calc(var(--at) / 1440 * 100%); transform: translateX(-50%); &[data-edge="start"] { transform: none; } &[data-edge="end"] { transform: translateX(-100%); } }
-    .day-line { top: 22px; height: calc(var(--labels-top) - 30px); left: calc(var(--at) / 1440 * 100%); border-left-width: 1px; }
-    .day-lane { left: 0; right: 0; height: 56px; border: 1px solid var(--color-rule); top: var(--y); }
-    [data-lane="india"], [data-lane="us"], [data-lane="markets"] { --y: 48px; } [data-lane="rajesh"] { --y: 128px; }
-    .day-lane-name { left: 0; top: calc(var(--y) - 22px); background: var(--color-paper); padding-right: 8px; }
+    .day-line { top: 1.375rem; height: calc(var(--labels-top) - 1.875rem); left: calc(var(--at) / 1440 * 100%); border-left-width: 1px; }
+    .day-lane { left: 0; right: 0; height: 3.5rem; border: 1px solid var(--color-rule); top: var(--y); }
+    [data-lane="india"], [data-lane="us"], [data-lane="markets"] { --y: 3rem; } [data-lane="rajesh"] { --y: 8rem; }
+    .day-lane-name { left: 0; top: calc(var(--y) - 1.375rem); background: var(--color-paper); padding-right: 0.5rem; }
     .day-lane[data-closed] { border-color: var(--color-control); }
-    .day-block { top: var(--y); height: 56px; left: calc(var(--start) / 1440 * 100%); width: calc((var(--end) - var(--start)) / 1440 * 100%); padding: 8px 10px; white-space: nowrap; overflow: hidden; }
-    .day-block[data-lane="us"] > * { width: fit-content; background: var(--color-paper); padding-inline: 4px; margin-left: -4px; }
-    .day-label { --row: var(--row-928); width: max-content; top: calc(var(--labels-top) + var(--row) * 48px); left: min(calc(var(--start) / 1440 * 100%), calc(100% - var(--width) * 1px)); background: var(--color-paper); padding-right: 4px; }
-    .day-stem { border-left: 1px solid var(--color-control); left: calc(var(--start) / 1440 * 100%); top: 184px; height: calc(var(--labels-top) - 184px + var(--row) * 48px); }
+    .day-block { top: var(--y); height: 3.5rem; left: calc(var(--start) / 1440 * 100%); width: calc((var(--end) - var(--start)) / 1440 * 100%); padding: 0.5rem 0.625rem; white-space: nowrap; overflow: hidden; }
+    .day-block[data-lane="us"] > * { width: fit-content; background: var(--color-paper); padding-inline: 0.25rem; margin-left: -0.25rem; }
+    .day-label { --row: var(--row-928); width: max-content; top: calc(var(--labels-top) + var(--row) * 3rem); left: min(calc(var(--start) / 1440 * 100%), calc(100% - var(--width) * 0.0625rem)); background: var(--color-paper); padding-right: 0.25rem; }
+    .day-stem { border-left: 1px solid var(--color-control); left: calc(var(--start) / 1440 * 100%); top: 11.5rem; height: calc(var(--labels-top) - 11.5rem + var(--row) * 3rem); }
     .day-stem { --row: var(--row-928); }
   }
   @media (width >= 84rem) {
@@ -224,7 +226,7 @@
   .vision { font: 700 2.125rem/2.375rem var(--font-display); letter-spacing: -0.005em; text-wrap-style: balance; @media (width >= 48rem) { font-size: 3rem; line-height: 3.25rem; } }
   .bullets { list-style: none; li { position: relative; padding-left: 24px; + li { margin-top: 10px; } &::before { content: ""; position: absolute; left: 0; top: 0.85em; width: 12px; border-top: 1.5px solid var(--color-control); } } }
   .stopped { container-type: inline-size; }
-  .stopped-question { position: absolute; right: 17.5%; top: 46%; white-space: nowrap; font-size: 0.875rem; line-height: 1.25rem; @container (width >= 560px) { right: auto; left: 47%; font-size: 1rem; line-height: 1.5rem; } padding-inline: 4px; background: var(--color-paper); color: var(--color-cobalt); font-weight: 500; }
+  .stopped-question { position: absolute; right: 17.5%; top: 46%; white-space: nowrap; font-size: 0.875rem; line-height: 1.25rem; @container (width >= 560px) { right: auto; left: 47%; font-size: 1rem; line-height: 1.5rem; } padding-inline: 4px; background: var(--color-paper); color: var(--color-cobalt); font-weight: 500; @media (width < 20rem) { width: min-content; min-width: 6rem; white-space: normal; text-align: right; } }
 
   /* Price first on phones, beside everything up to the form from 1024 */
   .course-side { margin-top: 32px; }

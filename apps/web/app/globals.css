@@ -73,6 +73,9 @@
     @apply type-body;
     font-family: var(--font-body);
     font-synthesis: none;
+    overflow-wrap: break-word;
+    @media (width < 20rem) { hyphens: auto; hyphenate-limit-chars: 14; }
+    @media (width < 11rem) { hyphenate-limit-chars: 10; }
     --gutter: 1rem;
     @media (width >= 48rem) { --gutter: 1.5rem; }
     @media (width >= 64rem) { --gutter: 3rem; }
@@ -172,6 +175,11 @@
     &:has(:focus-visible) { outline: 3px solid var(--color-cobalt); outline-offset: 3px; z-index: 2; }
     input { position: absolute; inset: 0; margin: 0; opacity: 0; }
     @media (forced-colors: active) { &:has(:checked) { outline: 2px solid Highlight; outline-offset: -4px; } }
+  }
+  /* Only a phone with enlarged text is this narrow in rem. Joined segments wrap into rows. */
+  @media (width < 20rem) {
+    .segments { display: grid; grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); padding: 1px 0 0 1px; }
+    .segment, .segment:first-of-type, .segment:last-of-type { margin: -1px 0 0 -1px; border-radius: 0; white-space: normal; text-align: center; }
   }
 
   .disclosure-icon line:last-child { transform-origin: center; transform-box: view-box; transition: transform 200ms var(--ease-soft); }
