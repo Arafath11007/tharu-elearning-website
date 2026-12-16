@@ -37,3 +37,4 @@ The seeded courses mention these subjects without giving rates or limits, becaus
 - His name, years of experience, story, approach and timetable are placeholders written in his voice.
 - Whether his teaching needs a SEBI registration, or limits how recent the market data in lessons may be. This needs legal advice.
 - The risk disclaimer is a draft and needs legal review.
+- The bracketed gaps on the legal pages, including the email and hosting providers that handle enquiries, need real answers.

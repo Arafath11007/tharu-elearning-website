@@ -74,7 +74,7 @@ All ten earlier gaps are settled in `api.md`, `design.md` and `decisions.md`. On
 
 **Blocks launch**
 
-1. **Enquiries:** who answers them, and how do they find out one has arrived? Today someone must open the admin and look. An email or WhatsApp alert would be new work.
+1. **Enquiries:** who answers them, and how do they find out one has arrived? The email alert is built and tested, but off. It needs the address to send to and a mail account to send from.
 2. **Rajesh's real details:** years of trading, photo, weekly and live hours, contact email and phone. He must also approve the name, story and approach, which are written in his voice.
 3. **SEBI, with a lawyer:** is he registered in any role, and does his teaching need it? How old is the market data in his lessons? Reports say it must be at least 30 days old for teaching since 1 July 2026. The site's own charts are synthetic, so this concerns the lessons.
 4. **Courses:** are the prices, syllabus, lesson lengths and suggested weeks right? Will he give the promised live sessions (Reading price action in weeks 2, 4 and 6, Risk and position sizing in week 3), send dates by email before a student joins, and supply notes and worksheets?
