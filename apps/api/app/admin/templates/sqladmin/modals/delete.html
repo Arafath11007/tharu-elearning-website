@@ -1,0 +1,17 @@
+{# Same parts as SQLAdmin's dialog, which its scripts fill in. admin.js puts the names in. #}
+<div class="modal modal-blur fade" id="modal-delete" tabindex="-1" role="dialog" aria-labelledby="modal-delete-text" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-body">
+        <h3 id="modal-delete-text" data-template="Remove this {name}?"></h3>
+        <ul id="modal-delete-names" hidden></ul>
+        <p class="mb-0">{{ model_view.also_removed }} This cannot be undone.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-bs-dismiss="modal">Cancel</button>
+        <button id="modal-delete-button" hx-swap="none" hx-sync="this:drop" hx-config='{"timeout": 0}'
+          data-error-text="The request failed" class="btn btn-danger">Remove</button>
+      </div>
+    </div>
+  </div>
+</div>

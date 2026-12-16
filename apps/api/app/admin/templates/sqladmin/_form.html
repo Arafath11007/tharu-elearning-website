@@ -5,15 +5,19 @@
   <label class="form-check">{{ field() }} <span class="form-check-label">{{ field.label.text }}</span></label>
   {% else %}
   <label class="form-label" for="{{ field.id }}">{{ field.label.text }}{% if not field.flags.required and field.flags.optional %} (optional){% endif %}</label>
-  {{ field(**({"aria-invalid": "true"} if field.errors else {})) }}
+  {% set extra = {"aria-invalid": "true"} if field.errors else {} %}
+  {{ field(current=obj[field.name], **extra) if field.type == "UploadField" and obj else field(**extra) }}
   {% endif %}
   {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
   {% if field.description %}<small class="help">{{ field.description }}</small>{% endif %}
 </div>
 {% endmacro %}
 <form class="form-page" action="{{ action }}" method="POST" enctype="multipart/form-data">
-  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>
-  {% elif form.errors %}<div class="alert alert-danger" role="alert">Nothing was saved yet. Fix the marked fields, then save again.</div>{% endif %}
+  {% if form.errors %}
+  <div class="alert alert-danger" role="alert"><div>Nothing was saved yet. {{ form.form_errors | join(" ") or "Fix the marked fields, then save again." }}</div></div>
+  {% elif error %}
+  <div class="alert alert-danger" role="alert"><div>{{ error }}</div></div>
+  {% endif %}
   {% if model_view.sections %}
   {% for heading, names in model_view.sections.items() %}
   <fieldset>

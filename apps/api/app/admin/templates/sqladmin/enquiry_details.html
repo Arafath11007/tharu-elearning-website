@@ -1,0 +1,29 @@
+{% extends "sqladmin/details.html" %}
+{% block content %}
+{% set sender = model.name %}
+<div class="col-12">
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Enquiry from <span data-entry-title>{{ sender }}</span></h2></div>
+    <div class="card-body">
+      <dl class="facts">
+        {% for name in model_view._details_prop_names %}
+        {% set value, formatted = model_view.get_detail_value(model, name, request) %}
+        <dt>{{ model_view._column_labels.get(name, name) }}</dt>
+        <dd>{{ formatted if value is not none else "Not given" }}</dd>
+        {% endfor %}
+      </dl>
+      <div class="btn-list">
+        <a class="btn" href="{{ url_for('admin:list', identity=model_view.identity) }}">Back to all enquiries</a>
+        {% for action, label in model_view._visible_custom_actions(request, True).items() %}
+        <form method="post" action="{{ model_view._url_for_action(request, action) }}?pks={{ get_object_identifier(model) }}">
+          <button type="submit" class="btn">{{ label }}</button>
+        </form>
+        {% endfor %}
+        <a href="#" class="btn btn-danger" data-name="{{ model_view.name }}" data-pk="{{ get_object_identifier(model) }}"
+          data-url="{{ model_view._url_for_delete(request, model) }}" data-bs-toggle="modal" data-bs-target="#modal-delete">Remove</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% include "sqladmin/modals/delete.html" %}
+{% endblock %}

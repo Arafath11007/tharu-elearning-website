@@ -1,11 +1,13 @@
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 from sqladmin import Admin
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import RedirectResponse, Response
+from starlette.staticfiles import StaticFiles
 
 from app.admin.auth import AdminAuth
 from app.admin.views import VIEWS
@@ -46,6 +48,20 @@ def mount_admin(
             query = select(func.count(Enquiry.id)).where(Enquiry.status == "new")
             return await session.scalar(query) or 0
 
+    async def too_large(request: Request) -> Response:
+        """RequestGuard sends requests here whose body it refused."""
+        if not await auth.authenticate(request):
+            return RedirectResponse(request.url_for("admin:login"), 302)
+        came_from = urlsplit(request.headers.get("referer", ""))
+        inside = came_from.netloc == request.url.netloc and came_from.path.startswith("/admin/")
+        back = came_from.path if inside else str(request.url_for("admin:index"))
+        return await admin.templates.TemplateResponse(
+            request, "sqladmin/too_large.html", {"back": back}, status_code=413
+        )
+
+    here = Path(__file__).parent
+    admin.admin.mount("/assets", StaticFiles(directory=here / "assets"), name="assets")
+    admin.admin.add_route("/too-large", too_large, include_in_schema=False)
     auth.login_page = login_page
     admin.templates.env.globals["new_enquiries"] = new_enquiries
     for view in VIEWS:

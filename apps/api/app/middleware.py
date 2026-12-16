@@ -14,6 +14,22 @@ logger = logging.getLogger("edufex")
 
 MAX_JSON_BODY = 64 * 1024
 MAX_ADMIN_BODY = 6 * 1024 * 1024  # a 5 MB file plus the other fields
+MAX_DISCARD = 100 * 1024 * 1024
+# SQLAdmin's scripts and ours are all files, so no inline script ever runs here.
+ADMIN_CSP = "; ".join(
+    [
+        "default-src 'none'",
+        "script-src 'self'",
+        "style-src 'self'",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "form-action 'self'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+    ]
+)
+TOO_LARGE_PATH = "/admin/too-large"
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 
 
@@ -49,7 +65,9 @@ class RequestLog:
             await self.app(scope, receive, record_status)
         except Exception as error:
             frames = "".join(traceback.format_tb(error.__traceback__))
-            logger.error("Unexpected %s\n%s", type(error).__name__, frames)
+            # PostgreSQL's code, such as 23514, says what went wrong without the row.
+            code = getattr(getattr(error, "orig", None), "sqlstate", None) or ""
+            logger.error("Unexpected %s %s\n%s", type(error).__name__, code, frames)
             if not status:
                 response = (
                     HTMLResponse("<h1>Something went wrong</h1><p>Go back and try again.</p>", 500)
@@ -110,31 +128,49 @@ class RequestGuard:
         headers = Headers(scope=scope)
         admin = is_admin(scope)
 
-        if scope["method"] not in SAFE_METHODS:
-            limit = MAX_ADMIN_BODY if admin else MAX_JSON_BODY
-            length = headers.get("content-length", "")
-            no_body = scope["method"] == "DELETE" and "transfer-encoding" not in headers
-            if not no_body and (not length.isdigit() or int(length) > limit):
-                too_large = PlainTextResponse("That file is too large. The limit is 5 MB.", 413)
-                await (too_large if admin else validation_error(["body"]))(scope, receive, send)
-                return
-            if admin and not same_origin(headers):
-                refused = PlainTextResponse("This request did not come from the admin.", 403)
-                await refused(scope, receive, send)
-                return
-
         async def add_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 response_headers = MutableHeaders(scope=message)
                 response_headers["X-Content-Type-Options"] = "nosniff"
                 if admin:
                     response_headers["X-Frame-Options"] = "DENY"
+                    response_headers["Content-Security-Policy"] = ADMIN_CSP
                     response_headers["Referrer-Policy"] = "same-origin"
                     if not scope["path"].startswith("/admin/statics/"):
                         response_headers["Cache-Control"] = "no-store"
             await send(message)
 
+        if scope["method"] not in SAFE_METHODS:
+            limit = MAX_ADMIN_BODY if admin else MAX_JSON_BODY
+            length = headers.get("content-length", "")
+            no_body = scope["method"] == "DELETE" and "transfer-encoding" not in headers
+            if not no_body and (not length.isdigit() or int(length) > limit):
+                if not admin:
+                    await validation_error(["body"])(scope, receive, send)
+                    return
+                if same_origin(headers):
+                    # A browser shows the answer only once it has sent everything.
+                    await discard_body(receive)
+                    # The admin itself explains, see admin/setup.py.
+                    raw_path = TOO_LARGE_PATH.encode()
+                    scope = {**scope, "method": "GET", "path": TOO_LARGE_PATH, "raw_path": raw_path}
+                    await self.app(scope, receive, add_headers)
+                    return
+            if admin and not same_origin(headers):
+                refused = PlainTextResponse("This request did not come from the admin.", 403)
+                await refused(scope, receive, add_headers)
+                return
+
         await self.app(scope, receive, add_headers)
+
+
+async def discard_body(receive: Receive) -> None:
+    size = 0
+    while size < MAX_DISCARD:
+        message = await receive()
+        size += len(message.get("body", b""))
+        if not message.get("more_body"):
+            return
 
 
 def same_origin(headers: Headers) -> bool:

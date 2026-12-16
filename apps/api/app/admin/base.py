@@ -8,16 +8,16 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from markupsafe import Markup
-from sqladmin import ModelView
+from sqladmin import Flash, ModelView
 from sqladmin.exceptions import ModelValidationError
-from sqlalchemy import Integer, SmallInteger, Text, func, inspect, select
+from sqlalchemy import Boolean, Integer, SmallInteger, Text, func, inspect, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.requests import Request
-from wtforms import SelectField, StringField
+from wtforms import BooleanField, SelectField, StringField
 
 from app.admin.fields import REMOVE, PositionField, UploadField, is_web_link
 from app.media import (
@@ -28,7 +28,7 @@ from app.media import (
     delete_media,
     save_media,
 )
-from app.models import MEDIA_COLUMNS
+from app.models import MEDIA_COLUMNS, PUBLISHED
 
 logger = logging.getLogger("edufex")
 
@@ -41,6 +41,17 @@ SMALLEST, LARGEST = 0, 32_000
 def slugify(text: str) -> str:
     ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")[:60].strip("-") or "item"
+
+
+def short(title: object) -> str:
+    """Short enough for a message, which is kept in the cookie until it is shown."""
+    text = str(title)
+    return text if len(text) <= 80 else f"{text[:79]}…"
+
+
+def entry_title(text: object) -> Markup:
+    """Marks the name of a row, which admin.js uses when it asks before removing it."""
+    return Markup("<span data-entry-title>{}</span>").format(text)
 
 
 def choice_label(choices: Mapping[str, str]) -> Any:
@@ -59,8 +70,12 @@ class ContentView(ModelView):
     """Field to number of rows. Other text fields get one line."""
     numbers: ClassVar[Mapping[str, tuple[int, int]]] = {}
     """Field to lowest and highest value."""
+    marks: ClassVar[Mapping[str, tuple[str, str]]] = {}
+    """Tick box to the words in the list when it is ticked and when it is not."""
     links: ClassVar[Sequence[str]] = ()
     title_field: ClassVar[str] = "title"
+    also_removed: ClassVar[str] = ""
+    """What goes with an entry that is removed."""
     parent: ClassVar[str | None] = None
     """The relationship within which slugs are unique."""
 
@@ -83,6 +98,8 @@ class ContentView(ModelView):
 
         for name in fields:
             args = arguments.setdefault(name, {})
+            if name in labels:
+                args["label"] = labels[name]
             if name in help_text:
                 args["description"] = help_text[name]
             if name in choices:
@@ -91,6 +108,10 @@ class ContentView(ModelView):
                 widgets[name] = {"class": "form-select"}
             elif name in self.long_text:
                 widgets[name] = {"class": "form-control", "rows": self.long_text[name]}
+            elif name in columns and isinstance(columns[name].type, Boolean):
+                # SQLAdmin shows a sliding switch, but the help text says "ticked".
+                overrides[name] = BooleanField
+                widgets[name] = {"class": "form-check-input"}
             elif name in columns and isinstance(columns[name].type, Text):
                 overrides.setdefault(name, StringField)
             if name in self.numbers:
@@ -101,10 +122,11 @@ class ContentView(ModelView):
         cls.form_overrides = overrides
         cls.form_args = arguments
         cls.form_widget_args = widgets
-        cls.column_labels = labels
+        cls.column_labels = labels | dict.fromkeys(self.marks, "Shown as")
         cls.column_details_list = [self.title_field]
         cls.column_formatters = {
             **{n: choice_label(choices[n]) for n in choices if n in self.column_list},
+            **{n: self._mark_words for n in self.marks},
             **self.column_formatters,
             self.title_field: self._edit_link,
         }
@@ -114,7 +136,11 @@ class ContentView(ModelView):
 
     def _edit_link(self, row: Any, name: str, request: Request) -> Markup:
         url = self._build_url_for("admin:edit", request, row)
-        return Markup('<a href="{}">{}</a>').format(url, getattr(row, name))
+        return Markup('<a href="{}">{}</a>').format(url, entry_title(getattr(row, name)))
+
+    def _mark_words(self, row: Any, name: str) -> str:
+        ticked, unticked = self.marks[name]
+        return ticked if getattr(row, name) else unticked
 
     # Saving
 
@@ -143,7 +169,9 @@ class ContentView(ModelView):
                     low <= value <= high
                 ):
                     errors[name] = f"Enter a number from {low} to {high}."
-        errors |= self.check(data)
+        # An untouched upload is not in data, so the rules see the stored one.
+        uploads = {n: None if n in errors else getattr(model, n) for n in self._upload_fields()}
+        errors |= self.check(uploads | data)
         if errors:
             raise ModelValidationError(**errors)
 
@@ -267,8 +295,30 @@ class ContentView(ModelView):
         session: Session | AsyncSession | None = None,
     ) -> None:
         request.app.state.revalidator.trigger()
+        assert isinstance(session, AsyncSession)
+        on_site, message = await self._saved_message(model, session)
+        (Flash.success if on_site else Flash.info)(request, message)
+
+    async def _saved_message(self, model: Any, session: AsyncSession) -> tuple[bool, str]:
+        title = f'"{short(getattr(model, self.title_field))}"'
+        if model.status != PUBLISHED:
+            return False, (
+                f"Saved as a draft. {title} is not on the site. "
+                "To show it, set Status to Published and save."
+            )
+        if parent := await self.draft_parent(model, session):
+            return False, f"Saved. {title} is not on the site yet, because its {parent} is a draft."
+        if getattr(model, "is_placeholder", False):
+            words, _ = self.marks["is_placeholder"]
+            return True, f'Saved. The site shows this as "{words}".'
+        return True, f"Saved. {title} is on the site."
+
+    async def draft_parent(self, model: Any, session: AsyncSession) -> str | None:
+        """The draft that keeps a published entry off the site, if there is one."""
+        return None
 
     async def after_model_delete(
         self, model: Any, request: Request, session: Session | AsyncSession | None = None
     ) -> None:
         request.app.state.revalidator.trigger()
+        Flash.success(request, f'Removed "{short(getattr(model, self.title_field))}".')

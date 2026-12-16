@@ -181,7 +181,7 @@ async def test_personal_data_never_reaches_the_logs(
 
     captured = capfd.readouterr()
     logs = caplog.text + captured.out + captured.err
-    assert "Unexpected IntegrityError" in logs
+    assert "Unexpected IntegrityError 23514" in logs
     for value in ("Zubeida", "zubeida@", "9812345670", "confidential"):
         assert value not in logs
         assert value not in response.text

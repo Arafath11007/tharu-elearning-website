@@ -12,6 +12,9 @@ MAX_SIDE = 2000
 IMAGE_TYPES = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 
 
+# The bundled portrait. It is not the teacher, so it always needs its mark.
+STAND_IN = "/media/stand-in-teacher.jpg"
+
 # Only names made by save_media, so never the bundled photo or an outside address.
 UPLOADED = re.compile(r"/media/([0-9a-f]{32}\.(?:jpg|png|webp|pdf))")
 

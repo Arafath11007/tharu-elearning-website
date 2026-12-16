@@ -36,9 +36,9 @@ Use the admin. Saving there refreshes the website straight away.
 | Courses | Courses, Weeks, Lessons, Common questions |
 | Messages from visitors | Enquiries |
 
-- **Placeholder** tick boxes keep example entries clearly marked on the site. Untick one only when the entry is real.
+- Tick boxes that start with **Show as** ("Not published yet", "Example hours", "Placeholder photo") keep example entries clearly marked on the site. Untick one only when the entry is real.
 - **Draft** entries are not shown on the website.
-- Nobody is alerted when an enquiry arrives, so check the admin regularly.
+- Rajesh gets an email for each enquiry once a mail server is set (see [Put it online](#put-it-online)) and **Send enquiry alerts to** is filled in under Site settings. Until then, check the admin regularly.
 
 A change made directly in the database appears after about a minute, on the second visit.
 
@@ -61,7 +61,9 @@ Commands and conventions are in [CLAUDE.md](CLAUDE.md). The agents that build th
 2. Set `SITE_URL`, `NEXT_PUBLIC_API_URL` and `CORS_ORIGINS` to the public addresses. With a wrong `SITE_URL`, shared links show no picture.
 3. Put a reverse proxy with HTTPS in front. The containers only listen on the server itself. Set `TRUSTED_PROXIES`, or all visitors share one enquiry limit.
 4. Run one API process, because it keeps the rate limits in memory.
-5. Back up the database and the `media` volume.
+5. Set `ADMIN_URL` and the mail settings (`SMTP_...`, `MAIL_FROM`), then use **Send a test email** in Site settings.
+6. If PostgreSQL is hosted elsewhere, set `log_error_verbosity=terse` there too, so it never logs a visitor's details.
+7. Back up the database and the `media` volume.
 
 The website builds its pages each time its container starts, so the API must be running first.
 

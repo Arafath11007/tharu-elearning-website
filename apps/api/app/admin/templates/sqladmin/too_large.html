@@ -1,0 +1,13 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+<div class="col-12">
+  <div class="card">
+    <div class="card-body">
+      <h2>Nothing was saved</h2>
+      <div class="alert alert-danger" role="alert"><div>The file is too large. The limit is 5 MB.</div></div>
+      <p>Make the file smaller, then open the page again and choose it. Anything else you changed has to be typed again.</p>
+      <a class="btn btn-primary" href="{{ back }}">Back to the form</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

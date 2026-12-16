@@ -8,7 +8,10 @@ from markupsafe import Markup
 from starlette.datastructures import UploadFile
 from wtforms import Field, IntegerField, SelectMultipleField, TextAreaField, ValidationError
 from wtforms.utils import unset_value
+from wtforms.validators import StopValidation
 from wtforms.widgets import CheckboxInput, ListWidget
+
+from app.media import MAX_UPLOAD
 
 REMOVE = object()
 """The value of an UploadField whose file should be taken away."""
@@ -40,27 +43,39 @@ class LinesField(TextAreaField):
         self.data: Any = [line.strip() for line in lines if line.strip()]
 
 
+class DayBox(CheckboxInput):
+    """Without "required", which a browser would apply to every single day."""
+
+    validation_attrs = ["disabled"]
+
+
 class WeekdaysField(SelectMultipleField):
     """Tick boxes, because a multiple-choice list needs the Ctrl key."""
 
     widget = ListWidget(prefix_label=False)
-    option_widget = CheckboxInput()
+    option_widget = DayBox()
 
     def __init__(self, label: str | None = None, validators: Any = None, **kwargs: Any) -> None:
         days = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
         kwargs["choices"] = list(enumerate(days, start=1))
         super().__init__(label, validators, coerce=int, **kwargs)
 
+    def pre_validate(self, form: Any) -> None:
+        if not self.data:
+            raise StopValidation("Tick at least one day.")
+        super().pre_validate(form)
+
 
 class RowsWidget:
-    """Rows that can be added, removed and moved. The buttons live in layout.html."""
+    """Rows that can be added, removed and moved. The buttons work through admin.js."""
 
     def __call__(self, field: "RowsField", **kwargs: Any) -> Markup:
         rows = Markup("").join(self._row(field, row) for row in field.data or [])
         return Markup(
             '<div id="{id}" data-rows>{rows}'
             '<button type="button" class="btn" data-rows-add>Add another</button>'
-            "<template>{blank}</template></div>"
+            "<template>{blank}</template>"
+            '<p class="help" role="status" data-rows-note></p></div>'
         ).format(id=field.id, rows=rows, blank=self._row(field, {}))
 
     def _row(self, field: "RowsField", row: Mapping[str, str]) -> Markup:
@@ -145,33 +160,40 @@ class RowsField(Field):
 
 
 class UploadWidget:
-    def __call__(self, field: "UploadField", **kwargs: Any) -> Markup:
-        current = Markup("")
-        if isinstance(field.data, str) and field.data:
-            is_image = field.data.startswith("/media/") and not field.data.endswith(".pdf")
+    """The template passes the stored path as "current", also after a failed save."""
+
+    def __call__(self, field: "UploadField", current: str | None = None, **kwargs: Any) -> Markup:
+        stored = Markup("")
+        if current:
+            is_image = current.startswith("/media/") and not current.endswith(".pdf")
             shown = (
                 Markup('<img src="{}" alt="Current file" class="upload-preview">')
                 if is_image
                 else Markup(
                     '<a href="{0}" target="_blank" rel="noopener">Open the current file</a>'
                 )
-            ).format(field.data)
-            current = Markup(
+            ).format(current)
+            stored = Markup(
                 '<div class="upload-current">{}<label class="form-check">'
-                '<input type="checkbox" class="form-check-input" name="{}__remove" value="1">'
+                '<input type="checkbox" class="form-check-input" name="{}__remove" value="1"{}>'
                 " Remove it</label></div>"
-            ).format(shown, field.name)
+            ).format(shown, field.name, Markup(" checked") if field.data is REMOVE else "")
         accept = ".jpg,.jpeg,.png,.webp" + (",.pdf" if field.allow_pdf else "")
         chooser = Markup(
-            '<input type="file" class="form-control" id="{}" name="{}" accept="{}">'
-        ).format(field.id, field.name, accept)
+            '<input type="file" class="form-control" id="{}" name="{}" accept="{}" '
+            'data-max-bytes="{}" data-unticks="{}">'
+        ).format(field.id, field.name, accept, MAX_UPLOAD, field.unticks)
         if field.allow_link:
             chooser += Markup(
                 '<label class="form-label mt-2">Or paste a web address'
                 '<input type="url" class="form-control" name="{}__link" '
-                'placeholder="https://"></label>'
-            ).format(field.name)
-        return current + chooser
+                'placeholder="https://" value="{}"></label>'
+            ).format(field.name, field.typed_link)
+        if isinstance(field.data, UploadFile) and not field.errors:
+            chooser += Markup(
+                '<span class="field-error">The file you chose was not kept. Choose it again.</span>'
+            )
+        return stored + chooser
 
 
 class UploadField(Field):
@@ -185,10 +207,14 @@ class UploadField(Field):
         validators: Any = None,
         allow_pdf: bool = False,
         allow_link: bool = False,
+        unticks: str = "",
         **kwargs: Any,
     ) -> None:
+        """unticks: the name of a tick box that no longer applies once a file is chosen."""
         self.allow_pdf = allow_pdf
         self.allow_link = allow_link
+        self.unticks = unticks
+        self.typed_link = ""
         super().__init__(label, validators, **kwargs)
 
     def process(
@@ -204,7 +230,7 @@ class UploadField(Field):
         if files:
             self.data = files[0]
         elif links and self.allow_link:
-            self.data = links[0]
+            self.data = self.typed_link = links[0]
         elif formdata.getlist(f"{self.name}__remove"):
             self.data = REMOVE
         else:

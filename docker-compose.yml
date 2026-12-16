@@ -5,6 +5,9 @@
 services:
   db:
     image: postgres:18-alpine
+    # Without "terse", a refused write puts the whole row in the log, with the visitor's name,
+    # email, phone and question. "%e" adds the error code.
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_line_prefix=%m [%p] %e "]
     environment:
       POSTGRES_USER: edufex
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev-only-database}

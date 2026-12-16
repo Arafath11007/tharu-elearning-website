@@ -1,6 +1,7 @@
-import hashlib
 import hmac
 import logging
+import secrets
+import time
 from collections.abc import Awaitable, Callable
 
 from sqladmin.authentication import AuthenticationBackend
@@ -18,12 +19,15 @@ LOGIN_WINDOW_SECONDS = 15 * 60
 
 
 class AdminAuth(AuthenticationBackend):
-    """One account, from the environment."""
+    """One account, from the environment.
+
+    Open sessions are kept in memory. Logging out ends the session here, not only in the
+    browser, and a restart of the API signs everyone out, for example after a new password.
+    """
 
     def __init__(self, settings: Settings) -> None:
-        secret = settings.secret_key.get_secret_value()
         super().__init__(
-            secret_key=secret,
+            secret_key=settings.secret_key.get_secret_value(),
             session_cookie="edufex_admin",
             max_age=SESSION_SECONDS,
             path="/admin",
@@ -32,9 +36,7 @@ class AdminAuth(AuthenticationBackend):
         )
         self._username = settings.admin_username
         self._password = settings.admin_password.get_secret_value()
-        # Kept in the session, so changing the password signs everyone out.
-        account = f"{self._username}\n{self._password}".encode()
-        self._token = hmac.new(secret.encode(), account, hashlib.sha256).hexdigest()
+        self._last_used: dict[str, float] = {}
         self.limiter = RateLimiter(LOGIN_ATTEMPTS, LOGIN_WINDOW_SECONDS)
         self.login_page: Callable[[Request, str, int], Awaitable[Response]]
 
@@ -61,13 +63,26 @@ class AdminAuth(AuthenticationBackend):
             logger.warning("Admin login failed")
             return await self.login_page(request, "The name or password is not right.", 400)
         self.limiter.clear(key)
-        request.session["token"] = self._token
+        self._forget_idle()
+        self._last_used.pop(request.session.get("id", ""), None)
+        request.session["id"] = session_id = secrets.token_urlsafe(32)
+        self._last_used[session_id] = time.monotonic()
         return True
 
     async def logout(self, request: Request) -> bool:
+        self._last_used.pop(request.session.get("id", ""), None)
         request.session.clear()
         return False  # SQLAdmin then shows the login page
 
     async def authenticate(self, request: Request) -> bool:
-        token = request.session.get("token", "")
-        return hmac.compare_digest(str(token), self._token)
+        self._forget_idle()
+        session_id = request.session.get("id", "")
+        if session_id not in self._last_used:
+            return False
+        self._last_used[session_id] = time.monotonic()
+        return True
+
+    def _forget_idle(self) -> None:
+        oldest = time.monotonic() - SESSION_SECONDS
+        for session_id in [key for key, used in self._last_used.items() if used < oldest]:
+            del self._last_used[session_id]

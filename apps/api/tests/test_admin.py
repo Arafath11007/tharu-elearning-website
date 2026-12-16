@@ -1,3 +1,4 @@
+import html
 import io
 import re
 from datetime import UTC, datetime
@@ -6,7 +7,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from PIL import Image
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -119,6 +120,86 @@ async def test_every_page_opens_after_login(admin: AsyncClient, seeded: AsyncSes
     assert "<script>alert(1)" not in details.text
 
 
+async def test_no_group_of_tick_boxes_is_required_one_by_one(
+    admin: AsyncClient, seeded: AsyncSession
+) -> None:
+    """A browser applies "required" to each box, so a single day could never be saved."""
+    for page in PAGES:
+        for part in ("create", "edit/1"):
+            html = (await admin.get(f"/admin/{page}/{part}")).text
+            for tag in re.findall(r"<input[^>]*>", html):
+                assert not ('type="checkbox"' in tag and " required" in tag), (page, tag)
+
+
+async def test_admin_allows_no_inline_scripts_or_styles(
+    admin: AsyncClient, seeded: AsyncSession
+) -> None:
+    seeded.add(Enquiry(name="A", email="a@example.com", consented_at=datetime.now(UTC)))
+    await seeded.commit()
+    paths = ["", "enquiry/details/1", "nothing-here/list", "too-large"]
+    paths += [f"{page}/{part}" for page in PAGES for part in ("list", "create", "edit/1")]
+    # After a save, with its message.
+    await admin.post("/admin/enquiry/edit/1", data={"status": "new", "save": "Save"})
+    for path in paths:
+        response = await admin.get(f"/admin/{path}")
+        policy = response.headers["content-security-policy"]
+        assert "script-src 'self'" in policy and "unsafe" not in policy
+        assert not re.search(r"<script(?![^>]* src=)|<style|\sstyle=|\son\w+=", response.text), path
+    refused = await admin.post("/admin/profile/edit/1", headers={"Origin": "https://evil.example"})
+    assert "content-security-policy" in refused.headers
+
+
+async def test_messages_after_saving(admin: AsyncClient, seeded: AsyncSession) -> None:
+    async def message(path: str, change: dict[str, Any]) -> str:
+        response = await edit(admin, path, change=change)
+        assert response.status_code == 302, response.text
+        page = (await admin.get(response.headers["location"])).text
+        shown = re.findall(r"notice[^>]*><div>(.*?)</div>", page, re.S)
+        assert len(shown) == 1
+        assert "notice" not in (await admin.get("/admin/course/list")).text
+        return html.unescape(str(shown[0]))
+
+    title = "Market foundations"
+    assert await message("course/edit/1", {}) == f'Saved. "{title}" is on the site.'
+    assert await message("course/edit/1", {"status": "draft"}) == (
+        f'Saved as a draft. "{title}" is not on the site. '
+        "To show it, set Status to Published and save."
+    )
+    assert "because its course is a draft" in await message("module/edit/1", {})
+    assert "because its course is a draft" in await message("lesson/edit/1", {})
+    await message("module/edit/1", {"status": "draft"})
+    assert "because its week is a draft" in await message("lesson/edit/1", {})
+    assert await message("schedule-block/edit/1", {}) == (
+        'Saved. The site shows this as "Example hours".'
+    )
+    assert await message("credential/edit/1", {}) == (
+        'Saved. The site shows this as "Not published yet".'
+    )
+    assert "on the site" in await message("profile/edit/1", {})
+
+
+async def test_lists_say_what_the_site_shows(admin: AsyncClient, seeded: AsyncSession) -> None:
+    for page, words in (
+        ("credential", "Not published yet"),
+        ("milestone", "Not published yet"),
+        ("schedule-block", "Example hours"),
+        ("profile", "Placeholder photo"),
+    ):
+        table = (await admin.get(f"/admin/{page}/list")).text.split("<tbody>")[1]
+        assert words in table.split("</tbody>")[0], page
+        assert "fa-check" not in table and "fa-times text-danger" not in table
+
+
+async def test_week_and_lesson_need_their_parent(admin: AsyncClient, seeded: AsyncSession) -> None:
+    week = {"course": "__None", "week_number": "9", "title": "T", "summary": "S"}
+    lesson = {"module": "__None", "title": "T", "summary": "S", "kind": "video"}
+    for path, data in (("module", week), ("lesson", lesson | {"duration_minutes": "9"})):
+        data |= {"status": "draft", "save": "Save"}
+        response = await admin.post(f"/admin/{path}/create", data=data)
+        assert response.status_code == 400
+        assert "TypeError" not in response.text and "int()" not in response.text, path
+
+
 async def test_login_is_throttled_and_cookie_is_strict(client: AsyncClient) -> None:
     client.headers["Origin"] = ORIGIN
     wrong = {"username": "teacher", "password": "wrong"}
@@ -130,13 +211,30 @@ async def test_login_is_throttled_and_cookie_is_strict(client: AsyncClient) -> N
     assert "set-cookie" not in blocked.headers
 
 
-async def test_session_cookie(client: AsyncClient) -> None:
+async def test_session_cookie(app: FastAPI, client: AsyncClient) -> None:
     data = {"username": "teacher", "password": PASSWORD}
     response = await client.post("/admin/login", data=data, headers={"Origin": ORIGIN})
     cookie = response.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=strict" in cookie and "path=/admin" in cookie
-    await client.get("/admin/logout")
-    assert (await client.get("/admin/")).status_code == 302
+    copied = {"Cookie": response.headers["set-cookie"].split(";")[0]}
+    async with AsyncClient(transport=ASGITransport(app), base_url=ORIGIN) as thief:
+        assert (await thief.get("/admin/", headers=copied)).status_code == 200
+        await client.get("/admin/logout")
+        assert (await client.get("/admin/")).status_code == 302
+        refused = await thief.get("/admin/enquiry/list", headers=copied)
+        assert refused.headers["location"].endswith("/admin/login")
+
+
+async def test_login_ends_after_eight_idle_hours(
+    app: FastAPI, admin: AsyncClient, session: AsyncSession
+) -> None:
+    last_used = app.state.admin_auth._last_used
+    for session_id in last_used:
+        last_used[session_id] -= 7 * 60 * 60
+    assert (await admin.get("/admin/")).status_code == 200
+    for session_id in last_used:
+        last_used[session_id] -= 9 * 60 * 60
+    assert (await admin.get("/admin/")).status_code == 302
 
 
 @pytest.mark.parametrize(
@@ -198,11 +296,30 @@ async def test_own_photo_needs_a_description(admin: AsyncClient, seeded: AsyncSe
     page = await admin.get("/admin/profile/edit/1")
     values = form_values(page.text)
     del values["photo_is_placeholder"]
-    response = await admin.post("/admin/profile/edit/1", data=values)
+    files = {"photo_url": ("me.png", picture("PNG"), "image/png")}
+    response = await admin.post("/admin/profile/edit/1", data=values, files=files)
     assert response.status_code == 400
     assert "Describe the photo" in response.text
+    # The file is gone from the form, so the form says so and shows the current photo.
+    assert "Choose it again" in response.text
+    assert 'src="/media/stand-in-teacher.jpg"' in response.text
+    assert "Nothing was saved yet" in response.text
+    assert "Please correct the errors" not in response.text
+
     values["photo_alt"] = ["Rajesh at his desk"]
-    assert (await admin.post("/admin/profile/edit/1", data=values)).status_code == 302
+    assert (await admin.post("/admin/profile/edit/1", data=values, files=files)).status_code == 302
+
+
+async def test_stand_in_photo_keeps_its_mark(
+    admin: AsyncClient, client: AsyncClient, seeded: AsyncSession
+) -> None:
+    values = form_values((await admin.get("/admin/profile/edit/1")).text)
+    del values["photo_is_placeholder"]
+    values["photo_alt"] = ["Rajesh at his desk"]
+    response = await admin.post("/admin/profile/edit/1", data=values)
+    assert response.status_code == 400
+    assert "Upload your own photo first" in response.text
+    assert (await client.get("/api/v1/profile")).json()["photo_is_placeholder"] is True
 
 
 async def test_half_filled_row_is_refused(admin: AsyncClient, seeded: AsyncSession) -> None:
@@ -247,7 +364,17 @@ def test_upload_rules() -> None:
 
 async def test_too_large_request_is_refused(admin: AsyncClient) -> None:
     files = {"document_url": ("big.pdf", b"0" * (7 * 1024 * 1024), "application/pdf")}
-    assert (await admin.post("/admin/credential/edit/1", files=files)).status_code == 413
+    back = {"Referer": f"{ORIGIN}/admin/credential/edit/1"}
+    response = await admin.post("/admin/credential/edit/1", files=files, headers=back)
+    assert response.status_code == 413
+    assert "The limit is 5 MB" in response.text and "EduFex admin" in response.text
+    assert 'href="/admin/credential/edit/1"' in response.text
+    elsewhere = {"Referer": "https://evil.example/admin/x"}
+    response = await admin.post("/admin/credential/edit/1", files=files, headers=elsewhere)
+    assert "evil" not in response.text
+    await admin.get("/admin/logout")
+    response = await admin.post("/admin/credential/edit/1", files=files)
+    assert response.headers["location"].endswith("/admin/login")
 
 
 async def test_credential_rules(

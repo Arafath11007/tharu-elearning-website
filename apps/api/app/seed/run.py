@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.media import STAND_IN
 from app.models import (
     PUBLISHED,
     Course,
@@ -27,7 +28,7 @@ from app.seed.courses import COURSES
 logger = logging.getLogger("edufex")
 
 HERE = Path(__file__).parent
-PHOTO = "stand-in-teacher.jpg"
+PHOTO = STAND_IN.removeprefix("/media/")
 
 
 async def seed(session: AsyncSession, media_dir: Path, *, only_if_empty: bool = False) -> None:
@@ -54,7 +55,7 @@ async def seed(session: AsyncSession, media_dir: Path, *, only_if_empty: bool = 
         for block in data.pop("schedule")
     ]
     milestones, credentials = data.pop("milestones"), data.pop("credentials")
-    data["photo_url"] = f"/media/{PHOTO}"
+    data["photo_url"] = STAND_IN
 
     # One row each, whatever its slug.
     if not await session.scalar(select(Profile.id).limit(1)):

@@ -3,7 +3,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from markupsafe import Markup
-from sqladmin import ModelView, action
+from sqladmin import Flash, ModelView, action
 from sqladmin.exceptions import ModelValidationError
 from sqladmin.filters import ForeignKeyFilter, StaticValuesFilter
 from sqlalchemy import select, update
@@ -13,10 +13,12 @@ from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 from wtforms import DateField, SelectField, TimeField
 
-from app.admin.base import STATUS_CHOICES, ContentView, choice_label
+from app.admin.base import STATUS_CHOICES, ContentView, choice_label, entry_title
 from app.admin.fields import LinesField, RowsField, UploadField, WeekdaysField
 from app.alerts import Alerts, ascii_address
+from app.media import STAND_IN
 from app.models import (
+    PUBLISHED,
     Course,
     Credential,
     Enquiry,
@@ -74,6 +76,12 @@ CREDENTIAL_CHOICES = {
 ENQUIRY_CHOICES = {"new": "New", "contacted": "Contacted", "closed": "Closed"}
 ALERT_LABELS = {"off": "Off", "pending": "Sending", "sent": "Sent", "failed": "Not sent"}
 
+NOT_YET = ("Not published yet", "Your entry")
+NOT_YET_HELP = (
+    "Ticked: the site shows an empty slot instead of this entry. "
+    "Not ticked: the entry is real and can be shown."
+)
+
 STATUS_FILTER = StaticValuesFilter("status", list(STATUS_CHOICES.items()), title="Status")
 
 
@@ -100,7 +108,7 @@ class ProfileAdmin(ContentView, model=Profile):
         "years_trading": "Years of trading experience",
         "photo_url": "Photo",
         "photo_alt": "Photo description",
-        "photo_is_placeholder": "This is a stand-in photo",
+        "photo_is_placeholder": 'Show as "Placeholder photo"',
         "approach": "How you trade",
         "markets": "Markets you cover",
         "class_steps": "How a class works",
@@ -115,8 +123,8 @@ class ProfileAdmin(ContentView, model=Profile):
         "photo_url": "JPEG, PNG or WebP, up to 5 MB. An upright photo works best.",
         "photo_alt": "Read aloud to people who cannot see the photo, "
         "for example: Rajesh at his desk. Needed for your own photo.",
-        "photo_is_placeholder": "Untick this after you upload your own photo. "
-        'While it is ticked, the site shows "Placeholder photo".',
+        "photo_is_placeholder": "Ticked: the site says that this is not your own photo. "
+        "Choosing a new photo above unticks it for you.",
         "approach": "Never mention profit, returns or win rates.",
     }
     long_text = {"short_bio": 3, "story": 12, "vision": 2, "mission": 3}
@@ -127,7 +135,9 @@ class ProfileAdmin(ContentView, model=Profile):
         "class_steps": RowsField,
         "photo_url": UploadField,
     }
+    marks = {"photo_is_placeholder": ("Placeholder photo", "Your photo")}
     form_args = {
+        "photo_url": {"unticks": "photo_is_placeholder"},
         "approach": {"parts": {"title": "Title", "body": "Text"}},
         "class_steps": {"parts": {"title": "Title", "body": "Text"}},
         "markets": {
@@ -137,9 +147,15 @@ class ProfileAdmin(ContentView, model=Profile):
     }
 
     def check(self, data: dict[str, Any]) -> dict[str, str]:
-        if not data["photo_is_placeholder"] and not data["photo_alt"]:
-            return {"photo_alt": "Describe the photo, or keep it marked as a stand-in."}
-        return {}
+        errors = {}
+        if not data["photo_is_placeholder"]:
+            if data["photo_url"] == STAND_IN:
+                errors["photo_is_placeholder"] = (
+                    "The photo is still the stand-in, not you. Upload your own photo first."
+                )
+            if not data["photo_alt"]:
+                errors["photo_alt"] = 'Describe the photo, or keep "Placeholder photo" ticked.'
+        return errors
 
 
 class ScheduleAdmin(ContentView, model=ScheduleBlock):
@@ -175,15 +191,16 @@ class ScheduleAdmin(ContentView, model=ScheduleBlock):
         "weekdays": "Days",
         "start_time": "Starts",
         "end_time": "Ends",
-        "is_placeholder": "Example hours",
+        "is_placeholder": 'Show as "Example hours"',
     }
+    marks = {"is_placeholder": ("Example hours", "Your hours")}
     help = {
         "label": "For example: Live questions.",
         "kind": 'Choose one of the two "students can join" types for times you are available live.',
         "weekdays": "Tick the days on which it starts.",
         "end_time": "If it ends after midnight, enter the time on the next day.",
-        "is_placeholder": "Untick this when the days and times are real. "
-        'While it is ticked, the site shows "Example hours".',
+        "is_placeholder": "Ticked: the site marks these as example hours. "
+        "Not ticked: the days and times are real.",
     }
     choices = {"kind": SCHEDULE_CHOICES}
     form_overrides = {"weekdays": WeekdaysField, "start_time": TimeField, "end_time": TimeField}
@@ -212,17 +229,17 @@ class MilestoneAdmin(ContentView, model=Milestone):
         "start_year": "From year",
         "end_year": "To year",
         "evidence_url": "Proof",
-        "is_placeholder": "Placeholder",
+        "is_placeholder": 'Show as "Not published yet"',
     }
     help = {
         "body": f"Never mention profit, returns or win rates. {PARAGRAPHS}",
         "end_year": "Leave blank if it continues today.",
         "evidence_url": "A document or page where visitors can check this. "
         "JPEG, PNG, WebP or PDF, up to 5 MB.",
-        "is_placeholder": "Untick this when the entry is real. "
-        "While it is ticked, the site shows a marked empty slot.",
+        "is_placeholder": NOT_YET_HELP,
     }
     choices = {"kind": MILESTONE_CHOICES}
+    marks = {"is_placeholder": NOT_YET}
     long_text = {"body": 4}
     numbers = {"start_year": (1950, 2100), "end_year": (1950, 2100)}
     form_overrides = {"evidence_url": UploadField}
@@ -262,17 +279,17 @@ class CredentialAdmin(ContentView, model=Credential):
         "expires_on": "Expiry date",
         "document_url": "Scan or PDF",
         "verify_url": "Page to check it",
-        "is_placeholder": "Placeholder",
+        "is_placeholder": 'Show as "Not published yet"',
     }
     help = {
         "expires_on": "Leave blank if it does not expire.",
         "document_url": "JPEG, PNG, WebP or PDF, up to 5 MB. Anyone can open it, "
         "so cover your address, PAN, Aadhaar and other private numbers first.",
         "verify_url": "The issuer's page where visitors can look it up. Starts with https://",
-        "is_placeholder": "Untick this when the details are real. "
-        "While it is ticked, the site shows a marked empty slot.",
+        "is_placeholder": NOT_YET_HELP,
     }
     choices = {"kind": CREDENTIAL_CHOICES}
+    marks = {"is_placeholder": NOT_YET}
     links = ["verify_url"]
     form_overrides = {
         "document_url": UploadField,
@@ -286,7 +303,7 @@ class CredentialAdmin(ContentView, model=Credential):
         if data["issued_on"] and data["expires_on"] and data["expires_on"] < data["issued_on"]:
             errors["expires_on"] = "This is earlier than the issue date."
         if not data["is_placeholder"] and not data["issuer"]:
-            errors["issuer"] = "Enter who issued it, or keep Placeholder ticked."
+            errors["issuer"] = 'Enter who issued it, or tick "Not published yet".'
         if data["is_placeholder"] and (data["issuer"] or data["identifier"]):
             errors["is_placeholder"] = "You entered real details. Untick this to show them."
         return errors
@@ -297,6 +314,7 @@ class CourseAdmin(ContentView, model=Course):
     name_plural = "Courses"
     category = "Courses"
     icon = "fa-solid fa-book"
+    also_removed = "Its weeks, lessons and questions will be removed too."
     column_list = ["title", "market", "level", "price_amount", "status", "sort_order", "modules"]
     non_link_related_fields = ["modules"]
     sections = {
@@ -366,6 +384,7 @@ class ModuleAdmin(ContentView, model=Module):
     name_plural = "Weeks"
     category = "Courses"
     icon = "fa-solid fa-layer-group"
+    also_removed = "Its lessons will be removed too."
     parent = "course"
     column_list = ["title", "course", "week_number", "status", "lessons"]
     column_default_sort = [("course_id", False), ("week_number", False)]
@@ -399,6 +418,10 @@ class ModuleAdmin(ContentView, model=Module):
     ) -> None:
         await super().on_model_change(data, model, is_created, request, session)
         data["sort_order"] = data["week_number"]
+
+    async def draft_parent(self, model: Any, session: AsyncSession) -> str | None:
+        course = await session.get_one(Course, model.course_id)
+        return None if course.status == PUBLISHED else "course"
 
     def _could_not_save(self) -> ModelValidationError:
         return ModelValidationError("This course already has a week with that number.")
@@ -443,6 +466,13 @@ class LessonAdmin(ContentView, model=Lesson):
     long_text = {"summary": 3, "note": 2}
     numbers = {"duration_minutes": (1, 600)}
 
+    async def draft_parent(self, model: Any, session: AsyncSession) -> str | None:
+        week = await session.get_one(Module, model.module_id)
+        if week.status != PUBLISHED:
+            return "week"
+        course = await session.get_one(Course, week.course_id)
+        return None if course.status == PUBLISHED else "course"
+
 
 class FaqAdmin(ContentView, model=Faq):
     name = "question"
@@ -466,6 +496,10 @@ class FaqAdmin(ContentView, model=Faq):
         "course": "Leave empty for a general question on the home page.",
     }
     long_text = {"answer": 6}
+
+    async def draft_parent(self, model: Any, session: AsyncSession) -> str | None:
+        course = await session.get(Course, model.course_id) if model.course_id else None
+        return "course" if course and course.status != PUBLISHED else None
 
 
 class TestimonialAdmin(ContentView, model=Testimonial):
@@ -572,6 +606,7 @@ class EnquiryAdmin(ModelView, model=Enquiry):
     can_export = False
     page_size = 25
     list_template = "sqladmin/enquiry_list.html"
+    details_template = "sqladmin/enquiry_details.html"
     column_list = ["created_at", "name", "email", "phone", "course", "status", "alert_status"]
     column_details_list = [
         "name",
@@ -603,6 +638,7 @@ class EnquiryAdmin(ModelView, model=Enquiry):
     }
     column_formatters = {
         "created_at": lambda row, _: in_india(row.created_at),
+        "name": lambda row, _: entry_title(row.name),
         "status": choice_label(ENQUIRY_CHOICES),
         "alert_status": choice_label(ALERT_LABELS),
     }
@@ -636,7 +672,27 @@ class EnquiryAdmin(ModelView, model=Enquiry):
         async with self.session_maker() as session:
             await session.execute(update(Enquiry).where(Enquiry.id.in_(ids)).values(status=status))
             await session.commit()
+        if ids:
+            count = "1 enquiry" if len(ids) == 1 else f"{len(ids)} enquiries"
+            Flash.success(request, f"Saved. {count} marked as {status}.")
+        else:
+            Flash.info(request, "Nothing was changed. Tick one or more enquiries first.")
         return RedirectResponse(request.url_for("admin:list", identity=self.identity))
+
+    async def after_model_change(
+        self,
+        data: dict[str, Any],
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
+    ) -> None:
+        Flash.success(request, "Saved.")
+
+    async def after_model_delete(
+        self, model: Any, request: Request, session: Session | AsyncSession | None = None
+    ) -> None:
+        Flash.success(request, "Removed the enquiry.")
 
 
 VIEWS = [
