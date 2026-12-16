@@ -50,7 +50,7 @@ The owner sees the signed-off screenshots and must approve them before launch. A
 - The teacher area is specified with experience, registrations, certificates and track record, for both empty slots and real entries. An empty slot cannot be mistaken for a credential in a cropped screenshot (10.5).
 - The trading day shows the weekly timetable from `schedule`, all five `kind` values, and when students can reach Rajesh live (10.4).
 - The stand-in photo has a visible "Placeholder photo" caption, and a named source and licence that allow this use (10.6).
-- Placeholder timetable hours and years of experience have a decided treatment (gaps 1 and 2 in `status.md`).
+- Placeholder timetable hours and years of experience have a decided treatment.
 - There are no buy, enrol, log in, play or chat controls (10.3).
 - Every field it uses exists in `api.md`; `trading_day` is gone.
 - States, 360, 768 and 1440 px behaviour, keyboard use and reduced motion are specified for each new part, and a critique pass is recorded.
@@ -104,7 +104,7 @@ The owner sees the signed-off screenshots and must approve them before launch. A
 
 **WEB-3 is done when** About has story, approach, markets, teacher area, trading day, vision and mission; empty slots match DSN-1; the photo caption follows `photo_is_placeholder`; both timetable and photo change when edited in the admin.
 
-**WEB-4 is done when** every course shows duration, format, prerequisites and price together; it is a table from 1024 px and a list below, as designed.
+**WEB-4 is done when** every course shows duration, format, prerequisites and price together; it is one list at every width, as designed, and the study weeks follow the weekly hours the visitor picks.
 
 **WEB-5 is done when** each course has every part listed in brief 5.4, the risk disclaimer, the delivery type and the preselected enquiry form; the syllabus is readable with JavaScript off; there are no play controls.
 

@@ -1,73 +1,90 @@
 # EduFex status
 
-16 December 2026. Plan: [plan.md](plan.md).
+16 December 2026, checked at commit `6636c6b`. Plan: [plan.md](plan.md).
 
 ## Now
 
-**Phase 1 has started. No ticket has been checked yet.** `apps/api` has just appeared and `design.md` is still the version from before the scope change.
+**The site, API and admin are built and running. Design sign-off (Gate 2) has passed. The tester is at work, and nothing is released.** There is no `docs/review.md` yet, so there are no test results to report.
 
-| Work | Owner | State |
+**Next:** tester's findings, then fixes (FIX-1), then the clean-clone check (OPS-2), then Gate 3.
+
+## Tickets
+
+I checked with read-only requests to the running site and API, by reading code and tests, and by opening 9 of the 107 screenshots. I ran no tests, sent no enquiry and did not log in to the admin, because the tester is using the same system. "Done" means I found evidence for every criterion. "Built" means the work is there and the last column says what is unproven.
+
+| Ticket | State | Evidence, or what is missing |
 |---|---|---|
-| Phase 0 plan | lead | Approved by the owner, with the changes in brief section 10 |
-| DSN-1 design revision | strategist | In progress |
-| API-1 to API-7 | backend-developer | In progress |
-| OPS-1 root files | lead | Not started, owner to be confirmed (gap 7) |
-| Web, interactions, review, tests | | Waiting, in plan order |
+| DSN-1 | Done | `design.md` covers every item in brief 10 and uses the fields in `api.md` |
+| DSN-2 | Done | Four drafts in `legal-copy.md`, marked for review, with blanks left visible |
+| API-1 | Built | Migration test exists. **No test covers `/health` returning 503** with the database stopped; only the code does |
+| API-2 | Built | Live answers match the contract, including filters, 404 and 422. Tests for hidden drafts exist; run awaited |
+| API-3 | Built | Tests cover every rule in the ticket; run awaited |
+| API-4 | Built | Enquiries page shows the login form to a visitor. Tests exist. **Nobody has recorded trying the edits by hand** |
+| API-5 | Built | Tests cover status, fixed visitor text and deletion; run awaited |
+| API-6 | Built | Upload tests exist and files sit on a Docker volume. Surviving `down` and `up` is unproven |
+| API-7 | Built | Live content has the right courses, prices, weeks and 3 to 6 lessons a week. All records and hours are placeholders. Second-run test awaited |
+| OPS-1 | Done | Database, API and web are healthy in Compose. `.env.example` lists every variable. `CLAUDE.md` has the commands |
+| WEB-1 | Done | Strict types, one token file, own fonts, 60-second refresh, secret check in the code, disclaimer in the footer |
+| WEB-2 | Done | All parts are in the page the server sends, so it does not depend on JavaScript |
+| WEB-3 | Built | All parts and placeholder marks are on the page. Changing photo and timetable from the admin is unproven |
+| WEB-4 | Done | Duration, format, prerequisites and price show together for all four courses |
+| WEB-5 | Done | All parts are on the four pages, with the course preselected and no play controls |
+| WEB-6 | Built | Screenshots show errors, offline, rate limited and sent. A real submission reaching the database is unproven |
+| WEB-7 | **Built, one problem** | Legal pages and 404 are right. **An unknown or draft course address returns 404 with an empty page until JavaScript runs** (gap 1) |
+| INT-1 | Built | Chart data and keyboard tests exist. The strategist dragged the chart at four widths. Page scrolling by touch is unproven |
+| INT-2 | Built | Tests cover both clock offsets, midnight and empty days; run awaited |
+| INT-3 | Built | Tests cover filter, count and shared links; run awaited |
+| REV-1 | Done | Findings and the Gate 2 decision are in `design-review.md` |
+| REV-2 | Done | R1 to R10 closed by the strategist with new screenshots. Three later polish fixes need new shots (gap 2) |
+| TST-1 to TST-3 | In progress | Only the `e2e` package files exist so far |
+| FIX-1 | Waiting | Needs the tester's findings |
+| OPS-2 | Part done | README covers setup, editing and CMS steps. Clean-clone start not checked |
 
-**Next:** settle gaps 1 to 4 while the design and API are still open, then check DSN-1 at Gate 1.
+Pytest's own saved record shows no failed tests from its last recorded run. That is encouraging, but TST-1 must confirm it.
 
-## Gaps and contradictions in the documents
+## Gates
 
-Settle 1 to 4 before Gate 1, because they change the design or the API. The "proposed" answers are suggestions for the named person, not decisions.
+| Gate | State |
+|---|---|
+| 1. Design ready to build | Passed |
+| 2. Design sign-off | Passed for commit `777098c`. Polish items P5 to P7 came after it. The strategist allowed them if done as written, and the code matches |
+| 3. Release | Open. Needs the tester's recommendation, no open blocker or major finding, evidence for brief section 9 and the owner's approval |
 
-| # | Gap | Proposed | Who |
+## Open gaps
+
+All ten earlier gaps are settled in `api.md`, `design.md` and `decisions.md`. One part of gap 8 remains: the owner has not set how long enquiries are kept (question 5). These are new:
+
+| # | Gap | Next action | Who |
 |---|---|---|---|
-| 1 | **Invented timetable hours look real.** Milestones, credentials and the photo have `is_placeholder`; `schedule` does not. Visitors would see made-up times when Rajesh is "available live". | Add `is_placeholder` to schedule blocks and mark them on the page | lead (contract), strategist |
-| 2 | **"12 years" looks real too.** Brief section 6 calls it placeholder, but `years_trading` has no marker, and the story text repeats it, so changing the number in the admin leaves the story wrong. | Keep the number out of the story. Treat the real figure as a launch blocker | lead, strategist, backend |
-| 3 | **Photo: two different placeholders.** `design.md` specifies a drawn box; brief 10.6 allows a stand-in photo. Nobody is assigned to find one or record its licence. | Strategist picks it, backend seeds it, the drawn box stays for when there is no photo | lead |
-| 4 | **Photo address inside Docker.** `photo_url` is absolute, but the web server and the browser reach the API at different addresses, and no setting for the public one is named. Images may work in one and fail in the other. | Name the setting in `api.md`; test the photo in Compose | lead, backend, frontend |
-| 5 | **`design.md` is behind the new scope.** It still has live classes as the main format, "batch dates", `profile.trading_day` for a single day, and no teacher area, `delivery` or live availability. | Covered by DSN-1 | strategist |
-| 6 | **Slider label mismatch.** The visible label is "Drag to replay the chart day by day" but the spoken name is "Day in the example". Voice control users say what they see, so this risks failing WCAG 2.5.3. | Use the visible label as the name | strategist |
-| 7 | **Files with no owner:** `docker-compose.yml`, `.env.example`, `CLAUDE.md`, README and the legal text. | Lead owns the root files, strategist the legal text, as in the plan | lead |
-| 8 | **No way to delete enquiries.** The data model mentions later deletion, but there is no retention period and the admin cannot delete. The privacy page cannot promise what the site cannot do. | Owner sets a period; add a delete action to the admin | owner, lead |
-| 9 | **Rate limit behind a proxy.** It counts by IP address, but nothing says how the real address is found. Behind a host's proxy all visitors could share one limit of 10. | Trust forwarded addresses only from a configured proxy; check on the chosen host | backend |
-| 10 | **`decisions.md` is out of date.** It says immediate refresh can come later with a CMS; `api.md` already has the admin do it. | Correct the entry | lead |
+| 1 | `/courses/{unknown}` sends a 404 with no visible text, header or footer until JavaScript runs. `/nope` is fine | Confirm in a browser, then fix | tester, frontend |
+| 2 | The saved screenshots are older than P5 to P7. The Courses shots, two course pages and About at 1024 px no longer match the site | Retake them before the owner approves | frontend |
+| 3 | No test for `/health` when the database is down | Add it in TST-1 | tester |
+| 4 | The admin has not been tried as a non-technical person would use it | Change the photo, timetable and a course by hand, and record the result | tester |
 
 ## Risks
 
 | Risk | Effect | Owner | Next action |
 |---|---|---|---|
-| The result looks typical or AI-generated | Fails the owner's top priority | strategist | Enforce Gates 1 and 2. Show the owner the screenshots |
-| API and design are changing at once | Seed text and fields no longer match the design | lead | Pass DSN-1 copy and any contract change to backend before API-7 is checked |
-| Placeholders are taken for real facts | Misleads visitors, breaks section 7 | strategist | Settle gaps 1 and 2; TST-3 checks the screenshots |
-| The admin is too hard for a non-technical person | Owner depends on a developer for each edit (10.4) | backend | Check timetable, course and photo edits by hand in API-4 and API-6 |
-| Enquiries go unread | The site's only conversion is lost | owner | Answer question 1 |
+| "12 years" is placeholder text, but it is the largest statement on About and has no placeholder mark | A false claim about a real teacher | owner | Confirm or correct it before launch |
+| Test enquiries and edits stay in the database | False content or personal data reaches launch | tester | Remove them and say so in `docs/review.md` |
+| A fix after testing changes how a page looks | Breaks the design sign-off | lead | Send it back to the strategist before Gate 3 |
+| Enquiries go unread | The site's only goal is lost | owner | Answer question 1 |
 
-## Launch blockers
+## What the owner must decide or supply
 
-None of these stop the build.
+**Blocks launch**
 
-| # | Blocker | Who |
-|---|---|---|
-| L1 | **Nobody is told when an enquiry arrives.** Rajesh would have to keep checking the admin, while the site tells visitors he will reply. | owner |
-| L2 | **Real teacher details:** hours, photo, contact details, years of experience, credentials and story. Empty credential slots may stay if clearly marked; invented hours and years may not. | owner |
-| L3 | **SEBI registration status** is unknown. Whether Rajesh is registered, and what he must show or may not say, needs a lawyer. | owner |
-| L4 | **Legal review** of Disclaimer, Privacy, Terms and Refunds, and of the risk disclaimer. | owner |
-| L5 | **SEBI's 30-day price data rule,** in force since 1 July 2026. Details below. | owner |
-| L6 | **Facts marked for checking:** remittance, tax and currency content, exchange hours, and the invented company names in the chart. | owner, strategist |
-| L7 | **Course details are placeholders:** prices, syllabus and which courses are recorded or live. | owner |
-| L8 | **Hosting, domain, backups and HTTPS** are not chosen. The brief only covers running it with Docker Compose. | owner |
+1. **Enquiries:** who answers them, and how do they find out one has arrived? Today someone must open the admin and look. An email or WhatsApp alert would be new work.
+2. **Rajesh's real details:** years of trading, photo, weekly and live hours, contact email and phone. He must also approve the name, story and approach, which are written in his voice.
+3. **SEBI, with a lawyer:** is he registered in any role, and does his teaching need it? How old is the market data in his lessons? Reports say it must be at least 30 days old for teaching since 1 July 2026. The site's own charts are synthetic, so this concerns the lessons.
+4. **Courses:** are the prices, syllabus, lesson lengths and suggested weeks right? Will he give the promised live sessions (Reading price action in weeks 2, 4 and 6, Risk and position sizing in week 3), send dates by email before a student joins, and supply notes and worksheets?
+5. **Legal pages:** who will review them? Supply the legal name and address, a privacy email, how long enquiries are kept, course terms, refund terms and how a parent asks for someone under 18. The lawyer fills in the complaint route, liability and governing law, and checks the risk disclaimer.
+6. **Facts in the lessons:** a chartered accountant checks remittance and tax, and Rajesh checks the rest. The list is in [content-to-verify.md](../content-to-verify.md). Also confirm market hours and that the two invented company names are still unused.
+7. **Hosting:** provider, country, domain and backups. The provider's own logs must be described on the Privacy page. Without the real web address, shared links show no picture.
+8. **Design approval:** look at the signed-off screenshots once they are retaken (gap 2).
 
-**L5 in short.** Reports of SEBI's circular of 8 May 2026 say that price data used for teaching must be at least 30 days old. They also say educators may not name a security, using its last 30 days, in a way that suggests where its price is going. The site itself is safe because its charts are synthetic. The exposure is in the recorded lessons and any live session, including lessons recorded under earlier rules. I have read summaries, not the circular, so a lawyer should confirm how it applies to Rajesh. Sources: [Kotak Neo](https://www.kotakneo.com/news/market-news/sebi-30-day-lag-market-data-educational-content-2026/), [Taxmann](https://www.taxmann.com/post/blog/sebi-revises-time-lag-norms-for-stock-price-data-sharing/), [NSE notice](https://nsearchives.nseindia.com/content/circulars/COMP74156.pdf).
+**Can wait**
 
-## Questions for the owner
+9. **Certificates, registrations and work history,** with documents people can open. Until then the page says "Not published yet", which is safe to launch.
 
-1. How should Rajesh hear about a new enquiry: email, WhatsApp, or by checking the admin daily? An alert is not in the approved scope and would be a new ticket.
-2. Is Rajesh registered with SEBI in any role? If so, which one and what is the number?
-3. What are his real weekly hours, years of trading, contact email and phone, and can you send a photo?
-4. Which certificates or records can he show, with documents people can check?
-5. Which courses are recorded, live, or both? Are the prices right?
-6. Do his lessons, recorded or live, use real market prices? How old are those prices when the lesson is recorded or taught?
-7. Who will do the legal review?
-8. How long should enquiries be kept before they are deleted?
-9. Where will the site be hosted, and on what domain?
+Sources for the price data rule, read as summaries and not as the circular itself: [Kotak Neo](https://www.kotakneo.com/news/market-news/sebi-30-day-lag-market-data-educational-content-2026/), [Taxmann](https://www.taxmann.com/post/blog/sebi-revises-time-lag-norms-for-stock-price-data-sharing/), [NSE notice](https://nsearchives.nseindia.com/content/circulars/COMP74156.pdf).
