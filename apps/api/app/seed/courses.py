@@ -51,8 +51,9 @@ COURSES: list[dict[str, Any]] = [
         "format_details": [
             "Short recorded lessons you can pause and repeat.",
             "One paper exercise or more each week, with Rajesh's notes to compare.",
-            "About an hour a week at the suggested pace.",
-            "No live sessions. Send questions by email.",
+            "Study at the suggested pace or your own.",
+            "No live sessions.",
+            "Send questions by email.",
         ],
         "price_amount": 4999,
         "weeks": [
@@ -228,7 +229,7 @@ COURSES: list[dict[str, Any]] = [
         "delivery": "recorded_with_live",
         "duration_weeks": 6,
         "format": "Recorded lessons, with a live session every second week",
-        "prerequisites": "You can read a candlestick chart and know the basic order types. "
+        "prerequisites": "Reading a candlestick chart and the basic order types. "
         "Market foundations covers both.",
         "who_for": [
             "You know the basics but every chart looks different to you.",
@@ -252,7 +253,8 @@ COURSES: list[dict[str, Any]] = [
             "Recorded lessons on historical charts, studied in your own time.",
             "Marking exercises with the later days hidden.",
             "Three live sessions with Rajesh, in weeks 2, 4 and 6.",
-            "About an hour a week, and closer to two in weeks with a live session.",
+            "Study at the suggested pace or your own.",
+            "Weeks with a live session take longer.",
             "Live sessions discuss historical charts only.",
         ],
         "price_amount": 9999,
@@ -482,8 +484,7 @@ COURSES: list[dict[str, Any]] = [
         "delivery": "recorded_with_live",
         "duration_weeks": 3,
         "format": "Recorded lessons, with one live question session",
-        "prerequisites": "Basic arithmetic and knowing what a stop-loss is. You can take this before or "
-        "after any other course.",
+        "prerequisites": "Basic arithmetic and what a stop-loss is. Take it before or after any other course.",
         "who_for": [
             "You choose the number of shares by feel.",
             "One bad trade has undone weeks of careful ones.",
@@ -506,7 +507,8 @@ COURSES: list[dict[str, Any]] = [
             "Recorded lessons with a worksheet you build as you go.",
             "Sizing exercises for Indian and US shares.",
             "One live question session with Rajesh in week 3.",
-            "One to two hours a week, a little more in week 3 with the live session.",
+            "Study at the suggested pace or your own.",
+            "Weeks with a live session take longer.",
         ],
         "price_amount": 5999,
         "weeks": [
@@ -645,8 +647,8 @@ COURSES: list[dict[str, Any]] = [
         "delivery": "recorded",
         "duration_weeks": 5,
         "format": "Recorded lessons with checklists and worksheets",
-        "prerequisites": "You know the basic order types and can work out a position size. Market "
-        "foundations and Risk and position sizing cover these.",
+        "prerequisites": "The basic order types and working out a position size. Market foundations "
+        "and Risk and position sizing cover these.",
         "who_for": [
             "You understand the Indian market and want to see what changes with the US.",
             "You want to know the paperwork before you open an account abroad.",
@@ -668,8 +670,9 @@ COURSES: list[dict[str, Any]] = [
         "format_details": [
             "Recorded lessons, studied in your own time.",
             "Checklists for your bank, broker and accountant.",
-            "Cautions on every lesson about rules that change.",
-            "About an hour a week at the suggested pace. No live sessions.",
+            "A caution on each lesson that covers rules that change.",
+            "Study at the suggested pace or your own.",
+            "No live sessions.",
         ],
         "price_amount": 11999,
         "weeks": [
