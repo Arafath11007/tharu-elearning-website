@@ -8,12 +8,25 @@ import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from wtforms import Form
 
+from app.admin.fields import RowsField, UploadField
+from app.admin.views import VIEWS
 from app.config import Settings
-from app.media import UploadError, clean_upload
-from app.models import Course, Credential, Enquiry, Faq, Module, Profile, ScheduleBlock
+from app.media import UploadError, clean_upload, save_media
+from app.models import (
+    MEDIA_COLUMNS,
+    Course,
+    Credential,
+    Enquiry,
+    Faq,
+    Milestone,
+    Module,
+    Profile,
+    ScheduleBlock,
+)
 from tests.conftest import ORIGIN, PASSWORD
 
 PAGES = [
@@ -437,3 +450,150 @@ async def test_deleting_a_course_removes_its_weeks(
     assert (await seeded.scalars(select(Module).filter_by(course_id=1))).all() == []
     assert (await admin.delete("/admin/profile/delete?pks=1")).status_code == 403
     assert await seeded.get(Profile, 1) is not None
+
+
+PDF = b"%PDF-1.7\n%%EOF\n"
+
+
+def files_in(settings: Settings) -> set[str]:
+    return {f"/media/{path.name}" for path in settings.media_dir.iterdir()}
+
+
+async def with_document(session: AsyncSession, settings: Settings) -> str:
+    """Gives the first credential an uploaded file."""
+    path = save_media(settings.media_dir, PDF, "pdf")
+    (await session.get_one(Credential, 1)).document_url = path
+    await session.commit()
+    return path
+
+
+async def document(session: AsyncSession) -> str | None:
+    session.expire_all()
+    return (await session.get_one(Credential, 1)).document_url
+
+
+async def test_replaced_file_is_deleted(
+    admin: AsyncClient, seeded: AsyncSession, settings: Settings
+) -> None:
+    old = await with_document(seeded, settings)
+    assert (await edit(admin, "credential/edit/1")).status_code == 302
+    assert old in files_in(settings)  # saving without a new file keeps it
+
+    files = {"document_url": ("new.pdf", PDF, "application/pdf")}
+    assert (await edit(admin, "credential/edit/1", files=files)).status_code == 302
+    new = await document(seeded)
+    assert new and new != old
+    assert old not in files_in(settings) and new in files_in(settings)
+
+    change = {"document_url__remove": "1"}
+    assert (await edit(admin, "credential/edit/1", change=change)).status_code == 302
+    assert await document(seeded) is None
+    assert new not in files_in(settings)
+
+
+async def test_deleting_an_entry_deletes_its_file(
+    admin: AsyncClient, seeded: AsyncSession, settings: Settings
+) -> None:
+    old = await with_document(seeded, settings)
+    assert (await admin.delete("/admin/credential/delete?pks=1,2")).status_code == 200
+    assert old not in files_in(settings)
+
+
+@pytest.mark.parametrize("prefix", ["", "https://edufex.example"])
+async def test_file_used_by_another_row_is_kept(
+    admin: AsyncClient, seeded: AsyncSession, settings: Settings, prefix: str
+) -> None:
+    shared = await with_document(seeded, settings)
+    (await seeded.get_one(Milestone, 1)).evidence_url = prefix + shared
+    await seeded.commit()
+    assert (await admin.delete("/admin/credential/delete?pks=1")).status_code == 200
+    assert shared in files_in(settings)
+    assert (await admin.delete("/admin/milestone/delete?pks=1")).status_code == 200
+    assert (shared in files_in(settings)) is bool(prefix)
+
+
+@pytest.mark.parametrize("failure", ["validation", "database"])
+async def test_failed_save_keeps_the_old_file_only(
+    admin: AsyncClient, seeded: AsyncSession, settings: Settings, failure: str
+) -> None:
+    old = await with_document(seeded, settings)
+    change = {"verify_url": "not a link"}
+    if failure == "database":
+        change = {"title": "refused by the database"}
+        await seeded.execute(
+            text("ALTER TABLE credentials ADD CONSTRAINT refuse CHECK (title NOT LIKE 'refused%')")
+        )
+        await seeded.commit()
+    before = files_in(settings)
+    try:
+        files = {"document_url": ("new.pdf", PDF, "application/pdf")}
+        response = await edit(admin, "credential/edit/1", change=change, files=files)
+    finally:
+        if failure == "database":
+            await seeded.execute(text("ALTER TABLE credentials DROP CONSTRAINT refuse"))
+            await seeded.commit()
+    assert response.status_code == 400
+    assert await document(seeded) == old
+    assert files_in(settings) == before  # the refused upload is not left behind
+
+
+async def test_bundled_photo_and_outside_addresses_are_never_deleted(
+    admin: AsyncClient, seeded: AsyncSession, settings: Settings
+) -> None:
+    files = {"photo_url": ("me.png", picture("PNG"), "image/png")}
+    assert (await edit(admin, "profile/edit/1", files=files)).status_code == 302
+    assert "/media/stand-in-teacher.jpg" in files_in(settings)
+
+    path = save_media(settings.media_dir, PDF, "pdf")
+    (await seeded.get_one(Milestone, 1)).evidence_url = f"https://other.example{path}"
+    (await seeded.get_one(Milestone, 2)).evidence_url = "/media/../outside.pdf"
+    await seeded.commit()
+    (settings.media_dir.parent / "outside.pdf").write_bytes(PDF)
+    assert (await admin.delete("/admin/milestone/delete?pks=1,2")).status_code == 200
+    assert path in files_in(settings)
+    assert (settings.media_dir.parent / "outside.pdf").exists()
+
+
+async def test_file_that_cannot_be_deleted_does_not_break_the_save(
+    admin: AsyncClient,
+    seeded: AsyncSession,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    old = await with_document(seeded, settings)
+
+    def refuse(*args: Any) -> None:
+        raise PermissionError(f"private detail {old}")
+
+    monkeypatch.setattr("app.admin.base.delete_media", refuse)
+    files = {"document_url": ("new.pdf", PDF, "application/pdf")}
+    assert (await edit(admin, "credential/edit/1", files=files)).status_code == 302
+    assert await document(seeded) != old
+    assert "Could not delete an unused upload: PermissionError" in caplog.text
+    assert "private detail" not in caplog.text and old not in caplog.text
+
+
+def test_every_upload_field_is_checked_before_a_file_is_deleted() -> None:
+    fields = {
+        (view.model, name)
+        for view in VIEWS
+        for name, field in view.form_overrides.items()
+        if field is UploadField
+    }
+    assert fields == {(column.class_, column.key) for column in MEDIA_COLUMNS}
+
+
+def test_move_up_meets_only_rows() -> None:
+    """The button swaps a row with the element before it, and new rows go before "Add
+    another". The hidden blank row once sat in between, so a new row did not move.
+    """
+
+    class Example(Form):
+        steps = RowsField(parts={"title": "Title", "body": "Text"})
+
+    html = str(Example(data={"steps": [{"title": "One", "body": "Text"}]}).steps())
+    rows, after = html.split('<button type="button" class="btn" data-rows-add>')
+    assert rows.count("data-rows-item") == 1
+    assert "<template>" not in rows
+    assert "<template>" in after

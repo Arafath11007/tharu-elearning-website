@@ -1,5 +1,6 @@
 """What every content page in the admin shares."""
 
+import logging
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
@@ -19,7 +20,17 @@ from starlette.requests import Request
 from wtforms import SelectField, StringField
 
 from app.admin.fields import REMOVE, PositionField, UploadField, is_web_link
-from app.media import MAX_UPLOAD, UploadError, clean_upload, save_media
+from app.media import (
+    MAX_UPLOAD,
+    UPLOADED,
+    UploadError,
+    clean_upload,
+    delete_media,
+    save_media,
+)
+from app.models import MEDIA_COLUMNS
+
+logger = logging.getLogger("edufex")
 
 STATUS_CHOICES = {"draft": "Draft (hidden from the site)", "published": "Published"}
 STATUS_HELP = "Drafts are kept here and never shown on the site."
@@ -116,6 +127,7 @@ class ContentView(ModelView):
         session: Session | AsyncSession | None = None,
     ) -> None:
         assert isinstance(session, AsyncSession)
+        self._remember_files(model, request)
         errors = await self._store_uploads(data, request)
         columns: Any = inspect(type(self).model).columns
         for name, value in data.items():
@@ -164,7 +176,9 @@ class ContentView(ModelView):
         """Swap each upload for its stored path. An untouched field keeps its value."""
         errors = {}
         directory: Path = request.app.state.media_dir
-        for name in [n for n, field in self.form_overrides.items() if field is UploadField]:
+        stored: list[str] = []
+        request.state.stored_files = stored
+        for name in self._upload_fields():
             value = data.pop(name)
             if value is REMOVE:
                 data[name] = None
@@ -181,19 +195,63 @@ class ContentView(ModelView):
                     errors[name] = str(error)
                 else:
                     data[name] = await run_in_threadpool(save_media, directory, clean, extension)
+                    stored.append(data[name])
         return errors
+
+    def _upload_fields(self) -> list[str]:
+        return [str(name) for name, field in self.form_overrides.items() if field is UploadField]
+
+    def _remember_files(self, model: Any, request: Request) -> None:
+        paths = [getattr(model, name) for name in self._upload_fields()]
+        request.state.old_files = [path for path in paths if path]
+
+    async def _delete_unused(self, request: Request, kind: str) -> None:
+        """Delete remembered files that no row uses. A failure never undoes the save."""
+        try:
+            for path in getattr(request.state, kind, []):
+                if not UPLOADED.fullmatch(path):
+                    continue
+                async with self.session_maker() as session:
+                    uses = [
+                        await session.scalar(
+                            select(func.count()).where(column.endswith(path, autoescape=True))
+                        )
+                        for column in MEDIA_COLUMNS
+                    ]
+                if not any(uses):
+                    directory = request.app.state.media_dir
+                    await run_in_threadpool(delete_media, directory, path)
+        except Exception as error:
+            logger.warning("Could not delete an unused upload: %s", type(error).__name__)
 
     async def insert_model(self, request: Request, data: dict[str, Any]) -> Any:
         try:
             return await super().insert_model(request, data)
-        except DBAPIError as error:
-            raise self._could_not_save() from error
+        except Exception as error:
+            await self._delete_unused(request, "stored_files")
+            if isinstance(error, DBAPIError):
+                raise self._could_not_save() from error
+            raise
 
     async def update_model(self, request: Request, pk: str, data: dict[str, Any]) -> Any:
         try:
-            return await super().update_model(request, pk, data)
-        except DBAPIError as error:
-            raise self._could_not_save() from error
+            row = await super().update_model(request, pk, data)
+        except Exception as error:
+            await self._delete_unused(request, "stored_files")
+            if isinstance(error, DBAPIError):
+                raise self._could_not_save() from error
+            raise
+        await self._delete_unused(request, "old_files")
+        return row
+
+    async def on_model_delete(
+        self, model: Any, request: Request, session: Session | AsyncSession | None = None
+    ) -> None:
+        self._remember_files(model, request)
+
+    async def delete_model(self, request: Request, pk: Any) -> None:
+        await super().delete_model(request, pk)
+        await self._delete_unused(request, "old_files")
 
     def _could_not_save(self) -> ModelValidationError:
         return ModelValidationError("This could not be saved. Check the values and try again.")

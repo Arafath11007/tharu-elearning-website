@@ -38,5 +38,5 @@ These commands need the API's settings, so run them in its container, from the r
 
 - Run one process only. The rate limits are kept in memory.
 - Behind a reverse proxy, set `TRUSTED_PROXIES`. Otherwise every visitor shares one rate limit, and admin links use `http`.
-- Replaced or removed uploads stay in the media volume.
+- Replacing or removing an uploaded file, or deleting its entry, deletes the file unless another entry uses it.
 - Back up both the database and the media volume.

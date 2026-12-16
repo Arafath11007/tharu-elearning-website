@@ -1,4 +1,5 @@
 import io
+import re
 import secrets
 import warnings
 from pathlib import Path
@@ -9,6 +10,10 @@ MAX_UPLOAD = 5 * 1024 * 1024
 MAX_PIXELS = 40_000_000
 MAX_SIDE = 2000
 IMAGE_TYPES = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
+
+
+# Only names made by save_media, so never the bundled photo or an outside address.
+UPLOADED = re.compile(r"/media/([0-9a-f]{32}\.(?:jpg|png|webp|pdf))")
 
 
 class UploadError(ValueError):
@@ -57,3 +62,9 @@ def save_media(directory: Path, content: bytes, extension: str) -> str:
     name = f"{secrets.token_hex(16)}.{extension}"
     (directory / name).write_bytes(content)
     return f"/media/{name}"
+
+
+def delete_media(directory: Path, path: str) -> None:
+    """Delete an uploaded file. Any other path is left alone."""
+    if match := UPLOADED.fullmatch(path):
+        (directory / match[1]).unlink(missing_ok=True)

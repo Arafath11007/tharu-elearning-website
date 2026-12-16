@@ -287,6 +287,10 @@ class Enquiry(Base):
     course: Mapped[Course | None] = relationship()
 
 
+# Every column that can hold the /media/ path of an uploaded file. An old file is
+# deleted only when none of these still uses it, so new upload columns belong here.
+MEDIA_COLUMNS = (Profile.photo_url, Milestone.evidence_url, Credential.document_url)
+
 CONTENT_TABLES = [
     mapper.local_table.name  # type: ignore[attr-defined]
     for mapper in Base.registry.mappers
