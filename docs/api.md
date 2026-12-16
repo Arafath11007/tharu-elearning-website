@@ -20,6 +20,7 @@ Tables are described in [data-model.md](data-model.md).
 |---|---|
 | `market` | `india`, `us`, `both` |
 | `level` | `beginner`, `intermediate`, `all_levels` |
+| `delivery` | `recorded`, `live`, `recorded_with_live` |
 
 ### Errors
 
@@ -60,11 +61,28 @@ Rajesh's profile plus everything else that is one-of-a-kind on the site. One req
   "years_trading": 12,
   "photo_url": null,
   "photo_alt": null,
+  "photo_is_placeholder": true,
   "approach": [{ "title": "string", "body": "string" }],
   "markets": [{ "market": "india", "title": "string", "body": "string" }],
   "class_steps": [{ "title": "string", "body": "string" }],
-  "trading_day": [
-    { "kind": "preparation", "label": "string", "start": "08:00", "end": "09:00", "note": null }
+  "schedule": [
+    {
+      "slug": "string", "kind": "live_class", "label": "string",
+      "weekdays": [2, 4], "start": "19:30", "end": "20:30", "note": null
+    }
+  ],
+  "milestones": [
+    {
+      "slug": "string", "kind": "career", "title": "string", "body": "string",
+      "start_year": null, "end_year": null, "evidence_url": null, "is_placeholder": true
+    }
+  ],
+  "credentials": [
+    {
+      "slug": "string", "kind": "certificate", "title": "string",
+      "issuer": null, "identifier": null, "issued_on": null, "expires_on": null,
+      "document_url": null, "verify_url": null, "is_placeholder": true
+    }
   ],
   "testimonials": [],
   "site": {
@@ -77,8 +95,11 @@ Rajesh's profile plus everything else that is one-of-a-kind on the site. One req
 }
 ```
 
-- `photo_url: null` means the web app shows the marked placeholder.
-- `trading_day` holds only Rajesh's own hours: `kind` is `preparation`, `review` or `class`. Times are 24-hour IST. An `end` earlier than `start` means it finishes the next day.
+- `photo_url` is an absolute URL or `null`; `null` shows the drawn placeholder. `photo_is_placeholder: true` adds a visible "Placeholder photo" caption.
+- `schedule` is Rajesh's weekly timetable. `kind` is `preparation`, `trading`, `review`, `live_class` or `live_questions`; the last two are when students can reach him live. `weekdays` uses 1 for Monday to 7 for Sunday, the day the block starts. Times are 24-hour IST. An `end` earlier than `start` means it finishes the next day.
+- `milestones`: `kind` is `career`, `teaching` or `record`. They never hold returns or profit figures.
+- `credentials`: `kind` is `registration`, `certificate`, `education` or `membership`.
+- `is_placeholder: true` must render as a clearly marked empty slot, never as a real entry.
 - Exchange hours are not in the API. The web app calculates them: NSE and BSE 09:15 to 15:30 `Asia/Kolkata`, NYSE and Nasdaq 09:30 to 16:00 `America/New_York`.
 - `testimonials` items are `{ "quote", "author_name", "course_title" }`. It is empty until real ones exist, and the section does not render.
 
@@ -100,8 +121,10 @@ Filters combine with AND. Any other value returns 422. No match returns `{"items
       "summary": "string",
       "market": "india",
       "level": "beginner",
+      "delivery": "recorded",
       "duration_weeks": 4,
       "lesson_count": 18,
+      "total_minutes": 540,
       "format": "string",
       "prerequisites": "string",
       "price_amount": 4999,
@@ -111,7 +134,7 @@ Filters combine with AND. Any other value returns 422. No match returns `{"items
 }
 ```
 
-`sort_order` is the learning path order. `lesson_count` counts published lessons.
+`sort_order` is the learning path order. `lesson_count` and `total_minutes` add up published lessons. `duration_weeks` is the suggested pace, not a fixed schedule.
 
 ## `GET /api/v1/courses/{slug}`
 
@@ -131,7 +154,7 @@ All list fields, plus:
       "title": "string",
       "summary": "string",
       "lessons": [
-        { "slug": "string", "title": "string", "summary": "string", "duration_minutes": 45, "note": null }
+        { "slug": "string", "title": "string", "summary": "string", "kind": "video", "duration_minutes": 12, "note": null }
       ]
     }
   ],
@@ -139,6 +162,7 @@ All list fields, plus:
 }
 ```
 
+- Lesson `kind` is `video`, `exercise`, `reading` or `live`. There are no video links yet, so the page must not show play controls.
 - `note` is a caution shown with the lesson, such as "Rates and limits change. Confirm the current rule before you act on it."
 - A draft or unknown slug returns 404.
 
@@ -176,6 +200,18 @@ Success is `201`:
 - **Rate limit:** 10 requests per IP address in 10 minutes. The limit is loose because many Indian mobile users share one address.
 - **Privacy:** name, email, phone and message are never logged, and nothing the visitor typed is echoed back in errors.
 
+## Files
+
+`GET /media/{file}` serves photos and certificate files uploaded in the admin. Uploads accept JPEG, PNG, WebP and PDF up to 5 MB, checked by content, and are stored under a random name.
+
+## Admin
+
+`/admin` on the API host is a server-rendered admin, not part of the JSON contract. It has one account, set through environment variables.
+
+- Edits: profile and photo, schedule, milestones, credentials, site settings, courses, modules, lessons, FAQs, testimonials.
+- Enquiries: read, filter, and set a status of `new`, `contacted` or `closed`. The visitor's own words cannot be edited.
+- Login attempts are rate limited. The session cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` in production.
+
 ## `GET /health`
 
 `200 {"status": "ok"}` when the database answers, otherwise `503 {"status": "unavailable"}`. Not versioned.
@@ -191,7 +227,7 @@ Success is `201`:
 | Course detail | `/courses`, `/courses/{slug}` |
 | Contact | `/courses` |
 
-- Pages are static and revalidate every 60 seconds. If a refresh fails, the last good page stays up.
+- Pages are static and revalidate every 60 seconds. Saving in the admin also calls `POST {WEB_URL}/api/revalidate` with the header `x-revalidate-secret`, so edits appear at once. The web app refreshes everything and returns `{"revalidated": true}`, or 401 for a wrong secret. A failed call never blocks the save. If a refresh fails, the last good page stays up.
 - The Courses page filters the full list in the browser using the matching rules above, so it stays static. The choice is kept in the URL (`?market=us&level=beginner`).
 - Two addresses: `API_URL` (server to API inside Docker) and `NEXT_PUBLIC_API_URL` (browser to API). CORS allows only the origins in `CORS_ORIGINS` and sends `Access-Control-Expose-Headers: Retry-After`, so the form can show the wait time.
 - If the API fails during a build, the build fails. An empty site is never published by accident.

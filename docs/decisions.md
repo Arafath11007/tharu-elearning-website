@@ -28,4 +28,8 @@ Choices made where the brief was silent. Newest at the bottom of each section.
 - **Rate limit is kept in memory.** This needs no extra service and stores no IP addresses, but counts reset on restart and it needs a single API process. Move it to Redis before running several.
 - **The web app builds when its container starts,** after the API is healthy. Static pages need the seeded API, which does not exist while Docker images are being built. The first start is slower as a result.
 - **Pages refresh every 60 seconds.** A direct database edit cannot notify the web app. A CMS can trigger it at once later.
-- **Enquiries are only stored.** The brief asks for no email or WhatsApp alert, so new ones are read from the database for now.
+- **Enquiries are read in the admin.** There is still no email or WhatsApp alert, so someone has to look.
+- **"Set from the backend" means a small admin** at `/admin` on the API host, built with a ready-made library. The owner's other scope notes still rule out student accounts and payments for now.
+- **The timetable is weekly.** The owner asked for the teacher's live times to be set from the backend. Weekly blocks with a type cover both his working day and when students can reach him live.
+- **Track record excludes returns.** It shows history and documents that can be checked, in line with section 7.
+- **Third-party skills:** installed and official ones only. Unreviewed skills from the internet can carry instructions or code, so any new one is read before use.

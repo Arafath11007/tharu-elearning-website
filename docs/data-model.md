@@ -3,7 +3,7 @@
 PostgreSQL. Created only through Alembic migrations.
 
 ```
-profiles          site_settings
+profiles    site_settings    schedule_blocks    milestones    credentials
 
 courses 1 ──< modules 1 ──< lessons
    │
@@ -14,7 +14,7 @@ courses 1 ──< modules 1 ──< lessons
 
 ## Shared columns
 
-Every **content** table (`profiles`, `site_settings`, `courses`, `modules`, `lessons`, `faqs`, `testimonials`) has:
+Every **content** table (`profiles`, `site_settings`, `courses`, `modules`, `lessons`, `faqs`, `testimonials`, `schedule_blocks`, `milestones`, `credentials`) has:
 
 | Column | Type | Notes |
 |---|---|---|
@@ -26,9 +26,19 @@ Every **content** table (`profiles`, `site_settings`, `courses`, `modules`, `les
 
 ## `profiles`
 
-`name`, `headline`, `short_bio`, `story`, `vision`, `mission` (`text`), `years_trading` (`smallint`), `photo_url`, `photo_alt` (`text`, nullable), `approach`, `markets`, `class_steps`, `trading_day` (`jsonb`).
+`name`, `headline`, `short_bio`, `story`, `vision`, `mission` (`text`), `years_trading` (`smallint`), `photo_url`, `photo_alt` (`text`, nullable), `photo_is_placeholder` (`boolean`), `approach`, `markets`, `class_steps` (`jsonb`).
 
 The `jsonb` lists are short, always read together with the profile and never queried alone. Pydantic checks their shape on read. The API serves the first published profile.
+
+## The teacher's timetable and record
+
+One teacher for now, so these have no profile key. Add one if a second teacher joins.
+
+- `schedule_blocks`: `kind`, `label` (`text`), `weekdays` (`smallint[]`, check: 1 to 7, not empty), `start_time`, `end_time` (`time`, IST), `note` (nullable)
+- `milestones`: `kind`, `title`, `body` (`text`), `start_year`, `end_year` (`smallint`, nullable), `evidence_url` (nullable), `is_placeholder` (`boolean`)
+- `credentials`: `kind`, `title` (`text`), `issuer`, `identifier` (nullable), `issued_on`, `expires_on` (`date`, nullable), `document_url`, `verify_url` (nullable), `is_placeholder` (`boolean`)
+
+`kind` values are in `api.md` and enforced by check constraints. Seeded milestones and credentials are all placeholders.
 
 ## `site_settings`
 
@@ -41,7 +51,8 @@ The `jsonb` lists are short, always read together with the profile and never que
 | `title`, `summary`, `description` | `text` | |
 | `market` | `text` | Check: `india`, `us`, `both` |
 | `level` | `text` | Check: `beginner`, `intermediate`, `all_levels` |
-| `duration_weeks` | `smallint` | Check: above 0 |
+| `delivery` | `text` | Check: `recorded`, `live`, `recorded_with_live` |
+| `duration_weeks` | `smallint` | Suggested pace. Check: above 0 |
 | `format`, `prerequisites` | `text` | Short, for comparison |
 | `who_for`, `who_not_for`, `outcomes`, `format_details` | `text[]` | |
 | `price_amount` | `integer` | Whole rupees. Check: 0 or more |
@@ -50,7 +61,7 @@ The `jsonb` lists are short, always read together with the profile and never que
 ## `modules` and `lessons`
 
 - `modules`: `course_id` (cascade), `week_number` (`smallint`, unique within the course), `title`, `summary`
-- `lessons`: `module_id` (cascade), `title`, `summary`, `duration_minutes` (`smallint`), `note` (`text`, nullable)
+- `lessons`: `module_id` (cascade), `title`, `summary`, `kind` (check: `video`, `exercise`, `reading`, `live`), `duration_minutes` (`smallint`), `note` (`text`, nullable)
 
 ## `faqs` and `testimonials`
 
@@ -67,6 +78,7 @@ Not content, so it has no slug, status or sort order.
 | `name`, `email` | `text` | |
 | `phone`, `message` | `text`, nullable | |
 | `course_id` | `bigint`, nullable | Set null on delete |
+| `status` | `text` | Check: `new` (default), `contacted`, `closed` |
 | `consented_at` | `timestamptz` | When consent was given |
 | `created_at` | `timestamptz` | Indexed, for newest-first reading and later deletion of old records |
 
@@ -82,7 +94,7 @@ Every foreign key has an index.
 
 | Feature | What gets added |
 |---|---|
-| CMS or admin | Write endpoints on the same tables, plus a call that revalidates the web app at once |
 | Student login | `users`, and `enrolments` linking users to courses |
+| Chatbot | Reads the published courses and FAQs; hands over to an enquiry |
 | Payments | `orders` linked to a course, storing the price paid at that time |
 | Video | A nullable `video_id` on `lessons` |

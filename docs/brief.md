@@ -147,3 +147,22 @@ Work in phases. Commit after each one.
 - README covering setup, content editing and next steps for the CMS
 
 When something is unclear, choose the simpler option, record it in `docs/decisions.md`, and carry on.
+
+## 10. Changes from the owner, 16 December 2026
+
+The plan is approved with these changes. **This section wins over everything above it.**
+
+1. **MVP first.** Every feature works end to end, in its simplest complete form. Design quality is the exception: it is never the thing that gets cut.
+2. **Courses are mostly pre-recorded,** studied at the student's own pace as on Udemy. A course can also be live, or recorded with live sessions. Course lengths in section 6 become the suggested pace. Copy must stop describing small live batches as the main format.
+3. **Students enquire through the contact form for now.** Student accounts and a chatbot come later. No fake buy, enrol, log in, play or chat controls in the meantime.
+4. **The teacher's details are set from the backend:** his profile, years of experience, photo, and his timetable, including when he is available live. A non-technical person must be able to do this, so a simple password-protected admin replaces "admin panel out of scope". It also edits courses and FAQs and shows enquiries.
+5. **The site needs an area about the teacher** with his experience, registrations, certificates and track record. The site exists to showcase the courses and him.
+6. **A stand-in teacher photo is fine.** It must be free to use, marked as a placeholder on the page, and replaceable from the admin.
+7. **The design must look engineered, not AI-generated or typical.** Third-party skills, tools and MCP servers are allowed.
+8. **A project manager agent** plans and tracks the work as a real IT company would.
+
+How section 7 applies to the teacher area:
+
+- Real registrations, certificates and records have not been supplied. Until they are, the page shows visibly marked empty slots ("Certificate to be added"). Never invent an issuer, number, date, employer or result.
+- "Track record" means career and teaching history, and documents that can be checked. It does not show returns, profit, win rates or P&L. Anything more needs the owner's decision after legal advice.
+- A placeholder entry must never look like a real credential, including in screenshots.
