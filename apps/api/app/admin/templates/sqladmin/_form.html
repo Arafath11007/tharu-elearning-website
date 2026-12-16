@@ -1,0 +1,32 @@
+{# One form for adding and editing, with headings, labels above fields and help text. #}
+{% macro show(field) %}
+<div class="field">
+  {% if field.type == "BooleanField" %}
+  <label class="form-check">{{ field() }} <span class="form-check-label">{{ field.label.text }}</span></label>
+  {% else %}
+  <label class="form-label" for="{{ field.id }}">{{ field.label.text }}{% if not field.flags.required and field.flags.optional %} (optional){% endif %}</label>
+  {{ field(**({"aria-invalid": "true"} if field.errors else {})) }}
+  {% endif %}
+  {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  {% if field.description %}<small class="help">{{ field.description }}</small>{% endif %}
+</div>
+{% endmacro %}
+<form class="form-page" action="{{ action }}" method="POST" enctype="multipart/form-data">
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% elif form.errors %}<div class="alert alert-danger" role="alert">Nothing was saved yet. Fix the marked fields, then save again.</div>{% endif %}
+  {% if model_view.sections %}
+  {% for heading, names in model_view.sections.items() %}
+  <fieldset>
+    <legend>{{ heading }}</legend>
+    {% for name in names %}{{ show(form[name]) }}{% endfor %}
+  </fieldset>
+  {% endfor %}
+  {% else %}
+  {% for field in form %}{{ show(field) }}{% endfor %}
+  {% endif %}
+  <div class="btn-list">
+    <button type="submit" name="save" value="Save" class="btn btn-primary">Save</button>
+    <button type="submit" name="save" value="Save and continue editing" class="btn">Save and keep editing</button>
+    <a class="btn" href="{{ url_for('admin:list', identity=model_view.identity) }}">Cancel</a>
+  </div>
+</form>

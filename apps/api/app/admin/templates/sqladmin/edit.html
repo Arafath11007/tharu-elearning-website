@@ -1,0 +1,5 @@
+{% extends "sqladmin_original/edit.html" %}
+{% block edit_form %}
+{% set action = model_view._build_url_for("admin:edit", request, obj) ~ ("?" ~ request.url.query if request.url.query else "") %}
+{% include "sqladmin/_form.html" %}
+{% endblock %}

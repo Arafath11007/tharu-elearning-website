@@ -1,0 +1,601 @@
+from datetime import datetime
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from markupsafe import Markup
+from sqladmin import ModelView, action
+from sqladmin.exceptions import ModelValidationError
+from sqladmin.filters import ForeignKeyFilter, StaticValuesFilter
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
+from starlette.requests import Request
+from starlette.responses import RedirectResponse
+from wtforms import DateField, SelectField, TimeField
+
+from app.admin.base import STATUS_CHOICES, ContentView, choice_label
+from app.admin.fields import LinesField, RowsField, UploadField, WeekdaysField
+from app.models import (
+    Course,
+    Credential,
+    Enquiry,
+    Faq,
+    Lesson,
+    Milestone,
+    Module,
+    Profile,
+    ScheduleBlock,
+    SiteSettings,
+    Testimonial,
+)
+
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+INDIA = ZoneInfo("Asia/Kolkata")
+PARAGRAPHS = "Leave an empty line between paragraphs."
+ONE_PER_LINE = "One point per line."
+NO_YEARS = "Do not repeat your years of experience here; the number below is used everywhere."
+
+MARKET_CHOICES = {"india": "India", "us": "US", "both": "India and US"}
+LEVEL_CHOICES = {
+    "beginner": "Beginner",
+    "intermediate": "Intermediate",
+    "all_levels": "All levels",
+}
+DELIVERY_CHOICES = {
+    "recorded": "Recorded, at the student's own pace",
+    "live": "Live",
+    "recorded_with_live": "Recorded, with live sessions",
+}
+LESSON_CHOICES = {
+    "video": "Video",
+    "exercise": "Exercise",
+    "reading": "Reading",
+    "live": "Live session",
+}
+SCHEDULE_CHOICES = {
+    "live_class": "Live class (students can join)",
+    "live_questions": "Live questions (students can join)",
+    "preparation": "Preparation",
+    "trading": "Trading",
+    "review": "Review and notes",
+}
+MILESTONE_CHOICES = {
+    "career": "Career",
+    "teaching": "Teaching",
+    "record": "Record that can be checked",
+}
+CREDENTIAL_CHOICES = {
+    "registration": "Registration",
+    "certificate": "Certificate",
+    "education": "Education",
+    "membership": "Membership",
+}
+ENQUIRY_CHOICES = {"new": "New", "contacted": "Contacted", "closed": "Closed"}
+
+STATUS_FILTER = StaticValuesFilter("status", list(STATUS_CHOICES.items()), title="Status")
+
+
+class ProfileAdmin(ContentView, model=Profile):
+    name = "Profile and photo"
+    name_plural = "Profile and photo"
+    category = "About the teacher"
+    icon = "fa-solid fa-user"
+    can_create = False
+    can_delete = False
+    title_field = "name"
+    column_list = ["name", "years_trading", "photo_is_placeholder"]
+    sections = {
+        "Who you are": ["name", "headline", "short_bio", "story", "years_trading"],
+        "Photo": ["photo_url", "photo_alt", "photo_is_placeholder"],
+        "How you work": ["approach", "markets", "class_steps"],
+        "Vision and mission": ["vision", "mission"],
+    }
+    labels = {
+        "name": "Name",
+        "headline": "Headline",
+        "short_bio": "Short introduction",
+        "story": "Your story",
+        "years_trading": "Years of trading experience",
+        "photo_url": "Photo",
+        "photo_alt": "Photo description",
+        "photo_is_placeholder": "This is a stand-in photo",
+        "approach": "How you trade",
+        "markets": "Markets you cover",
+        "class_steps": "How a class works",
+        "vision": "Vision",
+        "mission": "Mission",
+    }
+    help = {
+        "headline": "The large sentence at the top of the home page.",
+        "short_bio": f"One or two sentences on the home page. {NO_YEARS}",
+        "story": f"Shown on the About page. {PARAGRAPHS} {NO_YEARS}",
+        "years_trading": "Change it here and the whole site follows.",
+        "photo_url": "JPEG, PNG or WebP, up to 5 MB. An upright photo works best.",
+        "photo_alt": "Read aloud to people who cannot see the photo, "
+        "for example: Rajesh at his desk. Needed for your own photo.",
+        "photo_is_placeholder": "Untick this after you upload your own photo. "
+        'While it is ticked, the site shows "Placeholder photo".',
+        "approach": "Never mention profit, returns or win rates.",
+    }
+    long_text = {"short_bio": 3, "story": 12, "vision": 2, "mission": 3}
+    numbers = {"years_trading": (0, 80)}
+    form_overrides = {
+        "approach": RowsField,
+        "markets": RowsField,
+        "class_steps": RowsField,
+        "photo_url": UploadField,
+    }
+    form_args = {
+        "approach": {"parts": {"title": "Title", "body": "Text"}},
+        "class_steps": {"parts": {"title": "Title", "body": "Text"}},
+        "markets": {
+            "parts": {"market": "Market", "title": "Title", "body": "Text"},
+            "part_choices": {"market": {"india": "India", "us": "US"}},
+        },
+    }
+
+    def check(self, data: dict[str, Any]) -> dict[str, str]:
+        if not data["photo_is_placeholder"] and not data["photo_alt"]:
+            return {"photo_alt": "Describe the photo, or keep it marked as a stand-in."}
+        return {}
+
+
+class ScheduleAdmin(ContentView, model=ScheduleBlock):
+    name = "timetable entry"
+    name_plural = "Weekly timetable"
+    category = "About the teacher"
+    icon = "fa-solid fa-calendar"
+    title_field = "label"
+    column_list = [
+        "label",
+        "kind",
+        "weekdays",
+        "start_time",
+        "end_time",
+        "is_placeholder",
+        "status",
+    ]
+    column_default_sort = [("sort_order", False), ("start_time", False), ("id", False)]
+    column_formatters = {
+        "weekdays": lambda row, _: ", ".join(DAYS[day - 1] for day in sorted(row.weekdays)),
+        "start_time": lambda row, _: f"{row.start_time:%H:%M}",
+        "end_time": lambda row, _: f"{row.end_time:%H:%M}",
+    }
+    sections = {
+        "What": ["label", "kind", "note"],
+        "When (Indian time)": ["weekdays", "start_time", "end_time"],
+        "On the site": ["is_placeholder", "sort_order", "status"],
+    }
+    labels = {
+        "label": "Name",
+        "kind": "Type",
+        "note": "Note",
+        "weekdays": "Days",
+        "start_time": "Starts",
+        "end_time": "Ends",
+        "is_placeholder": "Example hours",
+    }
+    help = {
+        "label": "For example: Live questions.",
+        "kind": 'Choose one of the two "students can join" types for times you are available live.',
+        "weekdays": "Tick the days on which it starts.",
+        "end_time": "If it ends after midnight, enter the time on the next day.",
+        "is_placeholder": "Untick this when the days and times are real. "
+        'While it is ticked, the site shows "Example hours".',
+    }
+    choices = {"kind": SCHEDULE_CHOICES}
+    form_overrides = {"weekdays": WeekdaysField, "start_time": TimeField, "end_time": TimeField}
+    form_widget_args = {"weekdays": {"class": "weekday-list"}}
+
+    def check(self, data: dict[str, Any]) -> dict[str, str]:
+        if data["start_time"] == data["end_time"]:
+            return {"end_time": "The end must differ from the start."}
+        return {}
+
+
+class MilestoneAdmin(ContentView, model=Milestone):
+    name = "career entry"
+    name_plural = "Career and teaching history"
+    category = "About the teacher"
+    icon = "fa-solid fa-timeline"
+    column_list = ["title", "kind", "start_year", "end_year", "is_placeholder", "status"]
+    sections = {
+        "Entry": ["title", "kind", "body", "start_year", "end_year", "evidence_url"],
+        "On the site": ["is_placeholder", "sort_order", "status"],
+    }
+    labels = {
+        "title": "Title",
+        "kind": "Type",
+        "body": "Description",
+        "start_year": "From year",
+        "end_year": "To year",
+        "evidence_url": "Proof",
+        "is_placeholder": "Placeholder",
+    }
+    help = {
+        "body": f"Never mention profit, returns or win rates. {PARAGRAPHS}",
+        "end_year": "Leave blank if it continues today.",
+        "evidence_url": "A document or page where visitors can check this. "
+        "JPEG, PNG, WebP or PDF, up to 5 MB.",
+        "is_placeholder": "Untick this when the entry is real. "
+        "While it is ticked, the site shows a marked empty slot.",
+    }
+    choices = {"kind": MILESTONE_CHOICES}
+    long_text = {"body": 4}
+    numbers = {"start_year": (1950, 2100), "end_year": (1950, 2100)}
+    form_overrides = {"evidence_url": UploadField}
+    form_args = {"evidence_url": {"allow_pdf": True, "allow_link": True}}
+
+    def check(self, data: dict[str, Any]) -> dict[str, str]:
+        start, end = data["start_year"], data["end_year"]
+        if start and end and end < start:
+            return {"end_year": "This is earlier than the first year."}
+        return {}
+
+
+class CredentialAdmin(ContentView, model=Credential):
+    name = "certificate or registration"
+    name_plural = "Certificates and registrations"
+    category = "About the teacher"
+    icon = "fa-solid fa-certificate"
+    column_list = ["title", "kind", "issuer", "is_placeholder", "status"]
+    sections = {
+        "Details, exactly as on the document": [
+            "title",
+            "kind",
+            "issuer",
+            "identifier",
+            "issued_on",
+            "expires_on",
+        ],
+        "Proof": ["document_url", "verify_url"],
+        "On the site": ["is_placeholder", "sort_order", "status"],
+    }
+    labels = {
+        "title": "Title",
+        "kind": "Type",
+        "issuer": "Issued by",
+        "identifier": "Number",
+        "issued_on": "Issue date",
+        "expires_on": "Expiry date",
+        "document_url": "Scan or PDF",
+        "verify_url": "Page to check it",
+        "is_placeholder": "Placeholder",
+    }
+    help = {
+        "expires_on": "Leave blank if it does not expire.",
+        "document_url": "JPEG, PNG, WebP or PDF, up to 5 MB. Anyone can open it, "
+        "so cover your address, PAN, Aadhaar and other private numbers first.",
+        "verify_url": "The issuer's page where visitors can look it up. Starts with https://",
+        "is_placeholder": "Untick this when the details are real. "
+        "While it is ticked, the site shows a marked empty slot.",
+    }
+    choices = {"kind": CREDENTIAL_CHOICES}
+    links = ["verify_url"]
+    form_overrides = {
+        "document_url": UploadField,
+        "issued_on": DateField,
+        "expires_on": DateField,
+    }
+    form_args = {"document_url": {"allow_pdf": True}}
+
+    def check(self, data: dict[str, Any]) -> dict[str, str]:
+        errors = {}
+        if data["issued_on"] and data["expires_on"] and data["expires_on"] < data["issued_on"]:
+            errors["expires_on"] = "This is earlier than the issue date."
+        if not data["is_placeholder"] and not data["issuer"]:
+            errors["issuer"] = "Enter who issued it, or keep Placeholder ticked."
+        if data["is_placeholder"] and (data["issuer"] or data["identifier"]):
+            errors["is_placeholder"] = "You entered real details. Untick this to show them."
+        return errors
+
+
+class CourseAdmin(ContentView, model=Course):
+    name = "course"
+    name_plural = "Courses"
+    category = "Courses"
+    icon = "fa-solid fa-book"
+    column_list = ["title", "market", "level", "price_amount", "status", "sort_order", "modules"]
+    non_link_related_fields = ["modules"]
+    sections = {
+        "Course": ["title", "summary", "description", "prerequisites"],
+        "Type": ["market", "level", "delivery", "format", "format_details", "duration_weeks"],
+        "Price": ["price_amount"],
+        "Who and what": ["who_for", "who_not_for", "outcomes"],
+        "On the site": ["sort_order", "status"],
+    }
+    labels = {
+        "title": "Title",
+        "summary": "Summary",
+        "description": "Description",
+        "market": "Market",
+        "level": "Level",
+        "delivery": "How it is taught",
+        "duration_weeks": "Suggested number of weeks",
+        "format": "Format in a few words",
+        "prerequisites": "What to know first",
+        "who_for": "Who it is for",
+        "who_not_for": "Who it is not for",
+        "outcomes": "What students will be able to do",
+        "format_details": "How it runs",
+        "price_amount": "Price in rupees",
+        "modules": "Weeks and lessons",
+    }
+    help = {
+        "summary": "One or two sentences, shown in the course list.",
+        "description": PARAGRAPHS,
+        "format": "Shown in the comparison, so keep it short.",
+        "who_for": ONE_PER_LINE,
+        "who_not_for": ONE_PER_LINE,
+        "outcomes": f"{ONE_PER_LINE} Describe skills, never earnings.",
+        "format_details": ONE_PER_LINE,
+        "price_amount": "Whole rupees, without commas: 4999.",
+    }
+    choices = {"market": MARKET_CHOICES, "level": LEVEL_CHOICES, "delivery": DELIVERY_CHOICES}
+    long_text = {"summary": 2, "description": 8}
+    numbers = {"duration_weeks": (1, 104), "price_amount": (0, 10_000_000)}
+    form_overrides = {
+        "who_for": LinesField,
+        "who_not_for": LinesField,
+        "outcomes": LinesField,
+        "format_details": LinesField,
+    }
+    form_widget_args = {
+        name: {"class": "form-control", "rows": 5}
+        for name in ("who_for", "who_not_for", "outcomes", "format_details")
+    }
+
+    def __init__(self) -> None:
+        type(self).column_formatters = {
+            "price_amount": lambda row, _: f"₹{row.price_amount:,}",
+            "modules": self._weeks_link,
+        }
+        super().__init__()
+
+    def _weeks_link(self, row: Any, name: str, request: Request) -> list[Markup]:
+        # SQLAdmin shows a list of related rows, so one link stands in for them all.
+        url = request.url_for("admin:list", identity="module")
+        url = url.include_query_params(course_id=row.id)
+        return [Markup('<a href="{}">{} weeks</a>').format(url, len(row.modules))]
+
+
+class ModuleAdmin(ContentView, model=Module):
+    name = "week"
+    name_plural = "Weeks"
+    category = "Courses"
+    icon = "fa-solid fa-layer-group"
+    parent = "course"
+    column_list = ["title", "course", "week_number", "status", "lessons"]
+    column_default_sort = [("course_id", False), ("week_number", False)]
+    column_filters = [ForeignKeyFilter(Module.course_id, Course.title, title="Course")]
+    non_link_related_fields = ["course", "lessons"]
+    sections = {"Week": ["course", "week_number", "title", "summary", "status"]}
+    labels = {
+        "course": "Course",
+        "week_number": "Week number",
+        "title": "Title",
+        "summary": "Summary",
+        "lessons": "Lessons",
+    }
+    long_text = {"summary": 3}
+    numbers = {"week_number": (1, 104)}
+
+    def __init__(self) -> None:
+        type(self).column_formatters = {"lessons": self._lessons_link}
+        super().__init__()
+
+    def slug_text(self, data: dict[str, Any]) -> str:
+        return f"week-{data['week_number']}"
+
+    async def on_model_change(
+        self,
+        data: dict[str, Any],
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
+    ) -> None:
+        await super().on_model_change(data, model, is_created, request, session)
+        data["sort_order"] = data["week_number"]
+
+    def _could_not_save(self) -> ModelValidationError:
+        return ModelValidationError("This course already has a week with that number.")
+
+    def _lessons_link(self, row: Any, name: str, request: Request) -> list[Markup]:
+        url = request.url_for("admin:list", identity="lesson")
+        url = url.include_query_params(module_id=row.id)
+        return [Markup('<a href="{}">{} lessons</a>').format(url, len(row.lessons))]
+
+
+class LessonAdmin(ContentView, model=Lesson):
+    name = "lesson"
+    name_plural = "Lessons"
+    category = "Courses"
+    icon = "fa-solid fa-list"
+    parent = "module"
+    column_list = ["title", "module", "kind", "duration_minutes", "status", "sort_order"]
+    column_searchable_list = ["title"]
+    column_default_sort = [("module_id", False), ("sort_order", False), ("id", False)]
+    column_filters = [
+        ForeignKeyFilter(Lesson.module_id, Module.title, title="Week"),
+        StaticValuesFilter("kind", list(LESSON_CHOICES.items()), title="Type"),
+    ]
+    non_link_related_fields = ["module"]
+    sections = {
+        "Lesson": ["module", "title", "summary", "kind", "duration_minutes", "note"],
+        "On the site": ["sort_order", "status"],
+    }
+    labels = {
+        "module": "Week",
+        "title": "Title",
+        "summary": "Summary",
+        "kind": "Type",
+        "duration_minutes": "Length in minutes",
+        "note": "Caution",
+    }
+    help = {
+        "note": "Optional. For facts that change, for example: Rates change. "
+        "Confirm the current rule before you act on it.",
+    }
+    choices = {"kind": LESSON_CHOICES}
+    long_text = {"summary": 3, "note": 2}
+    numbers = {"duration_minutes": (1, 600)}
+
+
+class FaqAdmin(ContentView, model=Faq):
+    name = "question"
+    name_plural = "Common questions"
+    category = "Courses"
+    icon = "fa-solid fa-circle-question"
+    title_field = "question"
+    column_list = ["question", "course", "status", "sort_order"]
+    column_filters = [
+        ForeignKeyFilter(Faq.course_id, Course.title, title="Course"),
+        STATUS_FILTER,
+    ]
+    non_link_related_fields = ["course"]
+    sections = {
+        "Question": ["question", "answer", "course"],
+        "On the site": ["sort_order", "status"],
+    }
+    labels = {"question": "Question", "answer": "Answer", "course": "Course"}
+    help = {
+        "answer": PARAGRAPHS,
+        "course": "Leave empty for a general question on the home page.",
+    }
+    long_text = {"answer": 6}
+
+
+class TestimonialAdmin(ContentView, model=Testimonial):
+    name = "testimonial"
+    name_plural = "Testimonials"
+    category = "Courses"
+    icon = "fa-solid fa-quote-left"
+    title_field = "author_name"
+    column_list = ["author_name", "course", "status", "sort_order"]
+    non_link_related_fields = ["course"]
+    sections = {
+        "Testimonial": ["quote", "author_name", "course"],
+        "On the site": ["sort_order", "status"],
+    }
+    labels = {"quote": "What they said", "author_name": "Name", "course": "Course"}
+    help = {
+        "quote": "Only real words from a real student who agreed to be quoted. "
+        "Leave out anything about profit or returns.",
+        "course": "Leave empty if it is about the teaching in general.",
+    }
+    long_text = {"quote": 5}
+
+
+class SiteSettingsAdmin(ContentView, model=SiteSettings):
+    name = "Site settings"
+    name_plural = "Site settings"
+    category = "Website"
+    icon = "fa-solid fa-gear"
+    can_create = False
+    can_delete = False
+    title_field = "site_name"
+    column_list = ["site_name", "contact_email", "contact_phone"]
+    sections = {
+        "Site": ["site_name", "tagline", "short_disclaimer"],
+        "Contact details": ["contact_email", "contact_phone"],
+    }
+    labels = {
+        "site_name": "Site name",
+        "tagline": "Tagline",
+        "short_disclaimer": "Risk disclaimer",
+        "contact_email": "Contact email",
+        "contact_phone": "Contact phone",
+    }
+    help = {
+        "short_disclaimer": "Shown on every page. Ask a lawyer before you change it.",
+        "contact_email": "Shown publicly. Leave blank to hide it.",
+        "contact_phone": "Shown publicly. Leave blank to hide it.",
+    }
+    long_text = {"short_disclaimer": 4}
+
+
+def in_india(moment: datetime) -> str:
+    return f"{moment.astimezone(INDIA):%d %b %Y, %H:%M} IST"
+
+
+class EnquiryAdmin(ModelView, model=Enquiry):
+    name = "enquiry"
+    name_plural = "Enquiries"
+    icon = "fa-solid fa-envelope"
+    can_create = False
+    can_export = False
+    page_size = 25
+    column_list = ["created_at", "name", "email", "phone", "course", "status"]
+    column_details_list = [
+        "name",
+        "email",
+        "phone",
+        "course",
+        "message",
+        "status",
+        "created_at",
+        "consented_at",
+    ]
+    column_default_sort = [("created_at", True), ("id", True)]
+    column_searchable_list = ["name", "email", "phone"]
+    column_filters = [
+        StaticValuesFilter("status", list(ENQUIRY_CHOICES.items()), title="Status"),
+        ForeignKeyFilter(Enquiry.course_id, Course.title, title="Course"),
+    ]
+    column_labels = {
+        "created_at": "Received",
+        "name": "Name",
+        "email": "Email",
+        "phone": "Phone",
+        "course": "Course",
+        "message": "Message",
+        "status": "Status",
+        "consented_at": "Agreed to storage",
+    }
+    column_formatters = {
+        "created_at": lambda row, _: in_india(row.created_at),
+        "status": choice_label(ENQUIRY_CHOICES),
+    }
+    column_formatters_detail = {
+        "created_at": lambda row, _: in_india(row.created_at),
+        "consented_at": lambda row, _: in_india(row.consented_at),
+        "status": choice_label(ENQUIRY_CHOICES),
+        "email": lambda row, _: Markup('<a href="mailto:{0}">{0}</a>').format(row.email),
+    }
+    non_link_related_fields = ["course"]
+    # Only the status can change. The visitor's own words stay as they were sent.
+    form_columns = ["status"]
+    form_overrides = {"status": SelectField}
+    form_args = {"status": {"choices": list(ENQUIRY_CHOICES.items())}}
+    form_widget_args = {"status": {"class": "form-select"}}
+
+    @action("mark-contacted", "Mark as contacted", method="POST", include_in_schema=False)
+    async def mark_contacted(self, request: Request) -> RedirectResponse:
+        return await self._set_status(request, "contacted")
+
+    @action("mark-closed", "Mark as closed", method="POST", include_in_schema=False)
+    async def mark_closed(self, request: Request) -> RedirectResponse:
+        return await self._set_status(request, "closed")
+
+    async def _set_status(self, request: Request, status: str) -> RedirectResponse:
+        ids = [int(pk) for pk in request.query_params.get("pks", "").split(",") if pk.isdigit()]
+        async with self.session_maker() as session:
+            await session.execute(update(Enquiry).where(Enquiry.id.in_(ids)).values(status=status))
+            await session.commit()
+        return RedirectResponse(request.url_for("admin:list", identity=self.identity))
+
+
+VIEWS = [
+    EnquiryAdmin,
+    ProfileAdmin,
+    ScheduleAdmin,
+    CredentialAdmin,
+    MilestoneAdmin,
+    CourseAdmin,
+    ModuleAdmin,
+    LessonAdmin,
+    FaqAdmin,
+    TestimonialAdmin,
+    SiteSettingsAdmin,
+]

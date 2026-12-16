@@ -1,0 +1,20 @@
+{% extends "sqladmin/base.html" %}
+{% block main %}
+<div class="container container-tight py-5">
+  <form class="card card-md" action="{{ url_for('admin:login') }}" method="POST">
+    <div class="card-body">
+      <h1 class="card-title mb-4">Log in to {{ admin.title }}</h1>
+      {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+      <div class="mb-3">
+        <label class="form-label" for="username">Name</label>
+        <input id="username" name="username" type="text" class="form-control" autocomplete="username" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="password">Password</label>
+        <input id="password" name="password" type="password" class="form-control" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn btn-primary w-100">Log in</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

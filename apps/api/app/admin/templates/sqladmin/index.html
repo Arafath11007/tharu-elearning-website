@@ -1,0 +1,20 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+{% set waiting = new_enquiries() %}
+<div class="col-12">
+  <div class="card">
+    <div class="card-body">
+      <h2>{% if waiting %}{{ waiting }} new {{ "enquiry" if waiting == 1 else "enquiries" }}{% else %}No new enquiries{% endif %}</h2>
+      <p><a class="btn btn-primary" href="{{ url_for('admin:list', identity='enquiry') }}">Open enquiries</a></p>
+      <h3 class="mt-4">Common jobs</h3>
+      <ul>
+        <li><a href="{{ url_for('admin:list', identity='profile') }}">Change your photo, story or years of experience</a></li>
+        <li><a href="{{ url_for('admin:list', identity='schedule-block') }}">Change when you are available live</a></li>
+        <li><a href="{{ url_for('admin:list', identity='credential') }}">Add a certificate or registration</a></li>
+        <li><a href="{{ url_for('admin:list', identity='course') }}">Edit a course, its weeks or its price</a></li>
+      </ul>
+      <p class="mb-0">The site updates within a minute after you save.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

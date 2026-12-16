@@ -1,0 +1,49 @@
+{% extends "sqladmin_original/layout.html" %}
+{% block head_tail %}
+<style>
+  .page-header { display: none; }
+  .page-body { margin-top: 1.5rem; }
+  .form-page { max-width: 46rem; }
+  .form-page fieldset { border: 0; margin: 0 0 2rem; padding: 0; }
+  .form-page legend { font-size: 1.125rem; font-weight: 600; margin-bottom: 1rem; }
+  .form-page .field { margin-bottom: 1.25rem; }
+  .form-page .help { color: #49566c; display: block; margin-top: .25rem; }
+  .form-page .field-error { color: #a3201b; display: block; font-weight: 600; margin-top: .25rem; }
+  .form-page input[type=date], .form-page input[type=time], .form-page input[type=number] { max-width: 12rem; }
+  .weekday-list { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; list-style: none; margin: 0; padding: 0; }
+  .weekday-list input { margin-right: .375rem; }
+  .rows-item { border: 1px solid #c8d1dc; border-radius: 4px; margin-bottom: .75rem; padding: .75rem; }
+  .rows-item .form-label { margin-bottom: .75rem; }
+  .upload-current { align-items: center; display: flex; gap: 1rem; margin-bottom: .75rem; }
+  .upload-preview { border: 1px solid #c8d1dc; max-height: 12rem; max-width: 10rem; }
+  .form-page .form-check { align-items: center; display: flex; gap: .5rem; padding-left: 0; }
+  .form-page .form-check-input { flex: none; margin: 0; }
+  .weekday-list li { align-items: center; display: flex; }
+  .card-table td { max-width: 24rem; white-space: normal; }
+  .card-table td:nth-child(2) { white-space: nowrap; }
+  .table-bordered td:nth-child(2) { max-width: 40rem; overflow-wrap: anywhere; white-space: pre-line; }
+</style>
+{% endblock %}
+{% block tail %}
+{{ super() }}
+<script>
+  // Add, remove and move the rows of a repeated list.
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    const box = button && button.closest("[data-rows]");
+    if (!box) return;
+    const row = button.closest("[data-rows-item]");
+    if (button.matches("[data-rows-add]")) {
+      button.before(box.querySelector("template").content.cloneNode(true));
+      button.previousElementSibling.querySelector("input, select, textarea").focus();
+    } else if (button.matches("[data-rows-remove]")) {
+      row.remove();
+      box.querySelector("[data-rows-add]").focus();
+    } else if (button.matches("[data-rows-up]")) {
+      const above = row.previousElementSibling;
+      if (above) above.before(row);
+      button.focus();
+    }
+  });
+</script>
+{% endblock %}

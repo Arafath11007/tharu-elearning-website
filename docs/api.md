@@ -36,11 +36,11 @@ Every error, including validation, has this shape:
 }
 ```
 
-`fields` is `[]` unless the code is `validation_error`.
+`fields` is `[]` unless the code is `validation_error`. A body that is too large, unreadable or has unknown fields is reported with the field `body`.
 
 | HTTP | `code` | When |
 |---|---|---|
-| 404 | `not_found` | No published item has that slug |
+| 404 | `not_found` | No published item has that slug, no profile is published, or the address or method does not exist |
 | 422 | `validation_error` | Invalid body or query value |
 | 429 | `rate_limited` | Too many enquiries; includes `Retry-After` in seconds |
 | 500 | `internal_error` | Anything unexpected; no internal details |
@@ -102,7 +102,7 @@ Rajesh's profile plus everything else that is one-of-a-kind on the site. One req
 - For milestones and credentials, `is_placeholder: true` must render as a clearly marked empty slot, never as a real entry. For schedule blocks it shows the block with a visible "Example hours" label, and no next live session is announced from it as fact.
 - `story` and other text must not repeat `years_trading`, so changing the number in one place is enough.
 - Exchange hours are not in the API. The web app calculates them: NSE and BSE 09:15 to 15:30 `Asia/Kolkata`, NYSE and Nasdaq 09:30 to 16:00 `America/New_York`.
-- `testimonials` items are `{ "quote", "author_name", "course_title" }`. It is empty until real ones exist, and the section does not render.
+- `testimonials` items are `{ "quote", "author_name", "course_title" }`; `course_title` can be `null`. It is empty until real ones exist, and the section does not render.
 
 ## `GET /api/v1/courses`
 
@@ -203,7 +203,7 @@ Success is `201`:
 
 ## Files
 
-`GET /media/{file}` serves photos and certificate files uploaded in the admin. Uploads accept JPEG, PNG, WebP and PDF up to 5 MB, checked by content, and are stored under a random name.
+`GET /media/{file}` serves photos and certificate files uploaded in the admin. Uploads accept JPEG, PNG, WebP and PDF up to 5 MB, checked by content, under a random name. When a file is replaced or its entry is deleted, the old file is deleted too.
 
 ## Admin
 

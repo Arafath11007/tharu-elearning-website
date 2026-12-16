@@ -1,0 +1,5 @@
+{% extends "sqladmin_original/create.html" %}
+{% block create_form %}
+{% set action = url_for("admin:create", identity=model_view.identity) %}
+{% include "sqladmin/_form.html" %}
+{% endblock %}

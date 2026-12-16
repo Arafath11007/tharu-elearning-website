@@ -1,0 +1,54 @@
+[project]
+name = "edufex-api"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "email-validator>=2.4.0",
+    "fastapi>=0.168.1",
+    "httpx>=0.29.0",
+    "pillow>=13.0.0",
+    "pydantic-settings>=2.16.4",
+    "python-multipart>=0.0.34",
+    "sqladmin[auth]>=0.34.0",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "uvicorn[standard]>=0.57.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.7",
+    "types-wtforms>=3.3.0.20261201",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "S", "SIM"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"app/admin/views.py" = ["E501"]
+"app/seed/courses.py" = ["E501"]
+"migrations/*" = ["E501"]
+"migrations/versions/*" = ["E501", "S608"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["app", "migrations", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"

@@ -1,0 +1,1402 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EduFex API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/profile": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Get Profile",
+        "operationId": "get_profile",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "List Courses",
+        "operationId": "list_courses",
+        "parameters": [
+          {
+            "name": "market",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "india",
+                    "us"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Market"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "beginner",
+                    "intermediate"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseList"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid body or query value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{slug}": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Get Course",
+        "operationId": "get_course",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid body or query value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/faqs": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "List Faqs",
+        "operationId": "list_faqs",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaqList"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/enquiries": {
+      "post": {
+        "tags": [
+          "enquiries"
+        ],
+        "summary": "Create Enquiry",
+        "operationId": "create_enquiry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnquiryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnquiryReceived"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid body or query value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many enquiries",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Get Health",
+        "operationId": "get_health",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOk"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database does not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthUnavailable"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CourseDetail": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "market": {
+            "type": "string",
+            "enum": [
+              "india",
+              "us",
+              "both"
+            ],
+            "title": "Market"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "all_levels"
+            ],
+            "title": "Level"
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "live",
+              "recorded_with_live"
+            ],
+            "title": "Delivery"
+          },
+          "duration_weeks": {
+            "type": "integer",
+            "title": "Duration Weeks"
+          },
+          "lesson_count": {
+            "type": "integer",
+            "title": "Lesson Count"
+          },
+          "total_minutes": {
+            "type": "integer",
+            "title": "Total Minutes"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "prerequisites": {
+            "type": "string",
+            "title": "Prerequisites"
+          },
+          "price_amount": {
+            "type": "integer",
+            "title": "Price Amount",
+            "description": "Whole units of the currency."
+          },
+          "price_currency": {
+            "type": "string",
+            "title": "Price Currency"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "who_for": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Who For"
+          },
+          "who_not_for": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Who Not For"
+          },
+          "outcomes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Outcomes"
+          },
+          "format_details": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Format Details"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/ModuleOut"
+            },
+            "type": "array",
+            "title": "Modules"
+          },
+          "faqs": {
+            "items": {
+              "$ref": "#/components/schemas/FaqOut"
+            },
+            "type": "array",
+            "title": "Faqs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "summary",
+          "market",
+          "level",
+          "delivery",
+          "duration_weeks",
+          "lesson_count",
+          "total_minutes",
+          "format",
+          "prerequisites",
+          "price_amount",
+          "price_currency",
+          "description",
+          "who_for",
+          "who_not_for",
+          "outcomes",
+          "format_details",
+          "modules",
+          "faqs"
+        ],
+        "title": "CourseDetail"
+      },
+      "CourseList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CourseSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "CourseList"
+      },
+      "CourseSummary": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "market": {
+            "type": "string",
+            "enum": [
+              "india",
+              "us",
+              "both"
+            ],
+            "title": "Market"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "all_levels"
+            ],
+            "title": "Level"
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "live",
+              "recorded_with_live"
+            ],
+            "title": "Delivery"
+          },
+          "duration_weeks": {
+            "type": "integer",
+            "title": "Duration Weeks"
+          },
+          "lesson_count": {
+            "type": "integer",
+            "title": "Lesson Count"
+          },
+          "total_minutes": {
+            "type": "integer",
+            "title": "Total Minutes"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "prerequisites": {
+            "type": "string",
+            "title": "Prerequisites"
+          },
+          "price_amount": {
+            "type": "integer",
+            "title": "Price Amount",
+            "description": "Whole units of the currency."
+          },
+          "price_currency": {
+            "type": "string",
+            "title": "Price Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "summary",
+          "market",
+          "level",
+          "delivery",
+          "duration_weeks",
+          "lesson_count",
+          "total_minutes",
+          "format",
+          "prerequisites",
+          "price_amount",
+          "price_currency"
+        ],
+        "title": "CourseSummary"
+      },
+      "CredentialOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "registration",
+              "certificate",
+              "education",
+              "membership"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
+          "identifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identifier"
+          },
+          "issued_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued On"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "document_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Url"
+          },
+          "verify_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verify Url"
+          },
+          "is_placeholder": {
+            "type": "boolean",
+            "title": "Is Placeholder"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "kind",
+          "title",
+          "issuer",
+          "identifier",
+          "issued_on",
+          "expires_on",
+          "document_url",
+          "verify_url",
+          "is_placeholder"
+        ],
+        "title": "CredentialOut"
+      },
+      "EnquiryIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\+?[0-9]{7,15}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone",
+            "description": "Spaces and hyphens are removed."
+          },
+          "course_slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Slug"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "consent": {
+            "type": "boolean",
+            "const": true,
+            "title": "Consent"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website",
+            "description": "Honeypot. Leave empty."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "consent"
+        ],
+        "title": "EnquiryIn"
+      },
+      "EnquiryReceived": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "received",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "EnquiryReceived"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "not_found",
+              "validation_error",
+              "rate_limited",
+              "internal_error"
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "type": "array",
+            "title": "Fields",
+            "description": "Empty unless the code is validation_error."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "fields"
+        ],
+        "title": "ErrorDetail"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse"
+      },
+      "FaqList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FaqOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "FaqList"
+      },
+      "FaqOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "question",
+          "answer"
+        ],
+        "title": "FaqOut"
+      },
+      "FieldError": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "FieldError"
+      },
+      "HealthOk": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "HealthOk"
+      },
+      "HealthUnavailable": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "unavailable",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "HealthUnavailable"
+      },
+      "LessonOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "video",
+              "exercise",
+              "reading",
+              "live"
+            ],
+            "title": "Kind"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "title": "Duration Minutes"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "summary",
+          "kind",
+          "duration_minutes",
+          "note"
+        ],
+        "title": "LessonOut"
+      },
+      "MarketText": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "market": {
+            "type": "string",
+            "enum": [
+              "india",
+              "us"
+            ],
+            "title": "Market"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "body",
+          "market"
+        ],
+        "title": "MarketText"
+      },
+      "MilestoneOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "career",
+              "teaching",
+              "record"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "start_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Year"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          },
+          "evidence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Url"
+          },
+          "is_placeholder": {
+            "type": "boolean",
+            "title": "Is Placeholder"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "kind",
+          "title",
+          "body",
+          "start_year",
+          "end_year",
+          "evidence_url",
+          "is_placeholder"
+        ],
+        "title": "MilestoneOut"
+      },
+      "ModuleOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "week_number": {
+            "type": "integer",
+            "title": "Week Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/LessonOut"
+            },
+            "type": "array",
+            "title": "Lessons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "week_number",
+          "title",
+          "summary",
+          "lessons"
+        ],
+        "title": "ModuleOut"
+      },
+      "ProfileOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "short_bio": {
+            "type": "string",
+            "title": "Short Bio"
+          },
+          "story": {
+            "type": "string",
+            "title": "Story"
+          },
+          "vision": {
+            "type": "string",
+            "title": "Vision"
+          },
+          "mission": {
+            "type": "string",
+            "title": "Mission"
+          },
+          "years_trading": {
+            "type": "integer",
+            "title": "Years Trading"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url",
+            "description": "An absolute URL or a path starting /media/."
+          },
+          "photo_alt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Alt"
+          },
+          "photo_is_placeholder": {
+            "type": "boolean",
+            "title": "Photo Is Placeholder"
+          },
+          "approach": {
+            "items": {
+              "$ref": "#/components/schemas/TitledText"
+            },
+            "type": "array",
+            "title": "Approach"
+          },
+          "markets": {
+            "items": {
+              "$ref": "#/components/schemas/MarketText"
+            },
+            "type": "array",
+            "title": "Markets"
+          },
+          "class_steps": {
+            "items": {
+              "$ref": "#/components/schemas/TitledText"
+            },
+            "type": "array",
+            "title": "Class Steps"
+          },
+          "schedule": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleBlockOut"
+            },
+            "type": "array",
+            "title": "Schedule"
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/MilestoneOut"
+            },
+            "type": "array",
+            "title": "Milestones"
+          },
+          "credentials": {
+            "items": {
+              "$ref": "#/components/schemas/CredentialOut"
+            },
+            "type": "array",
+            "title": "Credentials"
+          },
+          "testimonials": {
+            "items": {
+              "$ref": "#/components/schemas/TestimonialOut"
+            },
+            "type": "array",
+            "title": "Testimonials"
+          },
+          "site": {
+            "$ref": "#/components/schemas/SiteOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "headline",
+          "short_bio",
+          "story",
+          "vision",
+          "mission",
+          "years_trading",
+          "photo_url",
+          "photo_alt",
+          "photo_is_placeholder",
+          "approach",
+          "markets",
+          "class_steps",
+          "schedule",
+          "milestones",
+          "credentials",
+          "testimonials",
+          "site"
+        ],
+        "title": "ProfileOut"
+      },
+      "ScheduleBlockOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "preparation",
+              "trading",
+              "review",
+              "live_class",
+              "live_questions"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "weekdays": {
+            "items": {
+              "type": "integer",
+              "maximum": 7.0,
+              "minimum": 1.0
+            },
+            "type": "array",
+            "title": "Weekdays",
+            "description": "1 for Monday to 7 for Sunday, the day the block starts."
+          },
+          "start": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start",
+            "description": "24-hour IST."
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "End",
+            "description": "24-hour IST. Earlier than start means the next day."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "is_placeholder": {
+            "type": "boolean",
+            "title": "Is Placeholder"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "kind",
+          "label",
+          "weekdays",
+          "start",
+          "end",
+          "note",
+          "is_placeholder"
+        ],
+        "title": "ScheduleBlockOut"
+      },
+      "SiteOut": {
+        "properties": {
+          "site_name": {
+            "type": "string",
+            "title": "Site Name"
+          },
+          "tagline": {
+            "type": "string",
+            "title": "Tagline"
+          },
+          "contact_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
+          "contact_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Phone"
+          },
+          "short_disclaimer": {
+            "type": "string",
+            "title": "Short Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "site_name",
+          "tagline",
+          "contact_email",
+          "contact_phone",
+          "short_disclaimer"
+        ],
+        "title": "SiteOut"
+      },
+      "TestimonialOut": {
+        "properties": {
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "author_name": {
+            "type": "string",
+            "title": "Author Name"
+          },
+          "course_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quote",
+          "author_name",
+          "course_title"
+        ],
+        "title": "TestimonialOut"
+      },
+      "TitledText": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "body"
+        ],
+        "title": "TitledText"
+      }
+    }
+  }
+}

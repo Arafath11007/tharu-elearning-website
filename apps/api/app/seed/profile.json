@@ -1,0 +1,211 @@
+{
+  "slug": "rajesh",
+  "name": "Rajesh",
+  "headline": "Know what you can lose before you place the order.",
+  "short_bio": "I'm Rajesh. I trade Indian and US stocks, and I teach recorded courses on reading charts and controlling risk.",
+  "story": "Before I buy a share, I decide the price at which I will admit I was wrong. Everything else I do comes after that decision, and it is the first thing I teach.\n\nMost beginners start with the entry: which stock, and when. I ask them to start at the other end. How much can you lose on this idea without it hurting? Where on the chart would the idea stop making sense? Those two answers tell you how many shares to buy, and sometimes they tell you not to buy at all.\n\nI record my lessons on historical charts, so we can stop on any day, make a plan and then see what happened. You can go back over a lesson as often as you need. Some of the examples lose money. I keep them in, because a loss that stays small is the skill I want you to learn.",
+  "vision": "Every new trader in India understands the risk before placing the order.",
+  "mission": "To teach market reading and risk discipline through patient, practical lessons on historical charts, with no tips and no promises.",
+  "years_trading": 12,
+  "photo_url": null,
+  "photo_alt": null,
+  "photo_is_placeholder": true,
+  "approach": [
+    {
+      "title": "Start with the loss",
+      "body": "I choose the stop-loss first. If I cannot say where the idea is wrong, there is no trade."
+    },
+    {
+      "title": "Let the risk set the size",
+      "body": "The number of shares comes from the amount I am ready to lose, not from how sure I feel."
+    },
+    {
+      "title": "Wait for the close",
+      "body": "Prices jump around during the day. I make decisions from finished candles, when there is time to think."
+    },
+    {
+      "title": "Judge the plan, not the result",
+      "body": "A good plan can lose and a careless one can win. I write down the reason for each trade and check it later."
+    }
+  ],
+  "markets": [
+    {
+      "market": "india",
+      "title": "Indian stocks",
+      "body": "Shares listed on the NSE and BSE. The session runs in Indian daytime and prices are in rupees, so most beginners start here."
+    },
+    {
+      "market": "us",
+      "title": "US stocks",
+      "body": "Shares listed on the NYSE and Nasdaq. The session runs through the Indian evening and night. Currency, tax and rules for sending money abroad add risks of their own."
+    }
+  ],
+  "class_steps": [
+    {
+      "title": "Study the lesson",
+      "body": "Short recorded lessons explain one idea at a time on a historical chart. Study when it suits you and repeat what you need."
+    },
+    {
+      "title": "Mark up the chart yourself",
+      "body": "You get a chart with the later days hidden. Choose a stop-loss and work out the number of shares before anything else."
+    },
+    {
+      "title": "Uncover the rest",
+      "body": "See what happened next, then compare your plan with Rajesh's notes. He comments on the plan, not the result."
+    },
+    {
+      "title": "Bring your questions",
+      "body": "Some courses include live sessions with Rajesh. The course page tells you which ones do."
+    }
+  ],
+  "schedule": [
+    {
+      "slug": "prep-india",
+      "kind": "preparation",
+      "label": "Preparation, Indian market",
+      "weekdays": [1, 2, 3, 4, 5],
+      "start": "08:15",
+      "end": "09:15",
+      "note": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "trading-india",
+      "kind": "trading",
+      "label": "Own trading, Indian market",
+      "weekdays": [1, 2, 3, 4, 5],
+      "start": "09:15",
+      "end": "11:30",
+      "note": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "review-india",
+      "kind": "review",
+      "label": "Review and notes",
+      "weekdays": [1, 2, 3, 4, 5],
+      "start": "15:45",
+      "end": "16:30",
+      "note": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "prep-us",
+      "kind": "preparation",
+      "label": "Preparation, US market",
+      "weekdays": [1, 3, 5],
+      "start": "18:00",
+      "end": "18:45",
+      "note": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "live-class",
+      "kind": "live_class",
+      "label": "Live class",
+      "weekdays": [2, 4],
+      "start": "19:30",
+      "end": "20:30",
+      "note": "For students on a course that includes live sessions.",
+      "is_placeholder": true
+    },
+    {
+      "slug": "trading-us",
+      "kind": "trading",
+      "label": "Own trading, US market",
+      "weekdays": [1, 3, 5],
+      "start": "20:00",
+      "end": "21:30",
+      "note": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "live-questions",
+      "kind": "live_questions",
+      "label": "Live questions",
+      "weekdays": [6],
+      "start": "18:00",
+      "end": "19:00",
+      "note": "For students on a course that includes live sessions.",
+      "is_placeholder": true
+    }
+  ],
+  "milestones": [
+    {
+      "slug": "career-placeholder",
+      "kind": "career",
+      "title": "Career history to be added",
+      "body": "This is an empty slot, not a qualification.",
+      "start_year": null,
+      "end_year": null,
+      "evidence_url": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "teaching-placeholder",
+      "kind": "teaching",
+      "title": "Teaching history to be added",
+      "body": "This is an empty slot, not a qualification.",
+      "start_year": null,
+      "end_year": null,
+      "evidence_url": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "record-placeholder",
+      "kind": "record",
+      "title": "Documents to be added",
+      "body": "This is an empty slot, not a qualification.",
+      "start_year": null,
+      "end_year": null,
+      "evidence_url": null,
+      "is_placeholder": true
+    }
+  ],
+  "credentials": [
+    {
+      "slug": "registration-placeholder",
+      "kind": "registration",
+      "title": "Registration to be added",
+      "issuer": null,
+      "identifier": null,
+      "issued_on": null,
+      "expires_on": null,
+      "document_url": null,
+      "verify_url": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "certificate-placeholder",
+      "kind": "certificate",
+      "title": "Certificate to be added",
+      "issuer": null,
+      "identifier": null,
+      "issued_on": null,
+      "expires_on": null,
+      "document_url": null,
+      "verify_url": null,
+      "is_placeholder": true
+    },
+    {
+      "slug": "education-placeholder",
+      "kind": "education",
+      "title": "Education to be added",
+      "issuer": null,
+      "identifier": null,
+      "issued_on": null,
+      "expires_on": null,
+      "document_url": null,
+      "verify_url": null,
+      "is_placeholder": true
+    }
+  ],
+  "testimonials": [],
+  "site": {
+    "site_name": "EduFex",
+    "tagline": "Learn to read the chart and plan the risk",
+    "contact_email": null,
+    "contact_phone": null,
+    "short_disclaimer": "Trading involves risk, and you can lose money. EduFex teaches how markets and risk work. It does not give investment advice, tips, or buy or sell recommendations, and it promises no returns. Examples are for learning only."
+  }
+}
