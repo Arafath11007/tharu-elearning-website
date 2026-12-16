@@ -1,6 +1,76 @@
-# Design review, round 1 (REV-1)
+# Design review
 
-**Gate 2: does not pass.** There is no blocker, and ten should-fix findings are open. Seven of them change how a page works; those are first.
+> P5, P6 and P7 were done by the lead in web build `inLTVFCZkwXkDxjg8Jqn0`, after the sign-off, and checked at 375, 1024 and 1440.
+
+**Current decision: Gate 2 passes** (round 2, 16 December 2026). Signed for commit `777098c`, web build `Bg1tFvcs2cSbZ3aQq9qvL`. Round 1 is kept below.
+
+## Round 2
+
+### Sign-off
+
+All ten should-fix findings from round 1 are closed and no new blocker or should-fix finding is open. Three polish items are listed below.
+
+- **Build:** the source inside the running container is identical to commit `777098c` (compared by checksum). `BUILD.txt` names the earlier commit plus uncommitted changes, which became `777098c`.
+- **Live check:** Home, About, Courses, all four course pages and Contact, viewport by viewport at 375, 768, 1024 and 1440. I dragged the chart, chose Sunday, set one hour a week and opened a week from the course page at each width. Ten pages were measured at 360, 1024, 1343 and 1344: none scrolls sideways.
+- **Screenshots:** 107 in `docs/review/screens/`. I opened the fixtures for one certificate, a credential without a file and mixed entries, the sent form, the Courses evidence shot and the link preview. Fixture shots come from a second build of the same source with test data, which is the only way to show those states.
+- **Not repeated:** I did not repeat the 429 and offline form errors, or the next-live-time fixture. They passed in round 1 and were not part of these fixes.
+- **What voids this:** any later change to how a page looks, except P5 to P7 done exactly as written.
+
+### Round 1 findings
+
+| ID | Result | What I saw |
+|---|---|---|
+| R1 | Closed | The sentence leads, the markets explain it, and one dashed box holds everything missing. With a real certificate the line and proof box appear above it; without a file the page offers "Ask Rajesh for a copy" |
+| R2 | Closed | Photo and four facts fill the section at 1440 and 1024, and stack cleanly on phones |
+| R3 | Closed | The question, the large control and the week count now read as the page's idea. At one hour a week the longest course fits at every width |
+| R4 | Closed | The outline joins the chart, pressing a week opens it and moves focus, and the outcomes read as statements |
+| R5 | Closed | Tops are 40, 75, 60 and 40. The shapes of the four courses now differ clearly |
+| R6 | Closed | Once on Courses (footer), twice on a course page (price panel and footer), no longer on one screen together |
+| R7 | Closed | The line is on the first screen at 375, 768, 1024 and 1440, and it is the slider's description. Dragging changes the day at all four widths |
+| R8 | Closed | The day's list is for screen readers only |
+| R9 | Closed | Sunday at 375 and 768 is two sentences; the drawing stays from 1024 |
+| R10 | Closed | 1200 × 630, 46 KB. Headline, risk band and name are clear, with no photo and no result |
+| P1, P4 | Closed | Bars use the row at 768. After sending, steps 2 and 3 remain |
+| P2, P3 | Closed | The hours no longer disagree, and the caution line is accurate. See P5 for a repeat this left |
+
+**Departure accepted:** Courses keeps the 768 layout up to 1343. My columns were wrong below that: the cells ran into the price. `design.md` is corrected, along with the old slider text in section 6.
+
+### The lead's two points
+
+- **"Not published yet" on a phone: it looks right.** One column, six lines of 41 px, inside one box about 390 px high. It was about 1,500 px of separate slots. Every line still says "to be added", so a crop of any one is safe.
+- **Repeated study lines:** drop a different one on each page, see P5.
+
+### Fresh look
+
+- **Home** passes. Opening on a losing trade that you can drag is specific to how he teaches, and Rajesh now gets a proper introduction.
+- **About** passes. It introduces a person with a method instead of listing what is missing. It will get better with each document, without a redesign.
+- **Courses** passes. The answer changes in large type next to the question.
+- **Course pages** pass. Each has its own chart, and the price, the risk text and the button stay in view on a desktop.
+- **Contact** is plain where it should be. The legal pages and the 404 were not part of these fixes; I judged their look in round 1 and only measured width this time.
+
+The site looks designed for this teacher and not filled into a template. What holds it back now is content only the owner has: his own photo, real hours and papers.
+
+### Open polish
+
+None of these blocks the gate.
+
+| ID | Page, width | Fix | Owner |
+|---|---|---|---|
+| P5 | Reading price action and US stocks, "How you study" | **Reading price action:** delete "Study at the suggested pace or your own." The first line carries "on historical charts", so it stays. **US stocks:** delete "Recorded lessons, studied in your own time." The lead line above already says "Recorded lessons with checklists and worksheets". Apply to the running database too, since the seed never overwrites a row | backend-developer |
+| P6 | About, 1024 | In the "Not published yet" box most labels break before "be added" in three narrow columns. Use two columns from 768 to 1343, three from 1344 | frontend-developer |
+| P7 | Courses, all | "4 courses" stands alone between the filters and the question. Put it, with "Clear filters", 16 px under the Level filter, in the same column. Remove its own row | frontend-developer |
+
+### Before launch
+
+- Set `SITE_URL` to the real address. The link preview now points to `http://localhost:3000`, so a shared link would show no picture.
+- The owner confirms "12 years", the largest statement on About.
+- The owner sees and approves the signed screenshots, as `docs/project/plan.md` requires.
+
+---
+
+## Round 1 (REV-1)
+
+**Gate 2 did not pass in round 1.** There is no blocker, and ten should-fix findings are open. Seven of them change how a page works; those are first.
 
 - **Build reviewed:** commit `febf43f`, web build `Tt04t_dw0ARV337_0HJEw`, started 16 December 2026 at 15:23 IST.
 - **How:** Home, About, Courses, two course pages and Contact on the live site, viewport by viewport at 375, 768 and 1440. Then chart scrubbing by keyboard and by pressing the plot, example toggle, weekday, weekly hours, filters, opening a week, and form errors, at 375 and 1440. No enquiry was sent. The other states and pages come from `docs/review/screens/`; not every one of the 82 files was opened.
@@ -8,7 +78,7 @@
 
 Exact layouts are now in `docs/design.md`, sections 4 and 5. I built the new About record, Courses rows and outcomes as a rough page with the real fonts and checked them at 1440 and 360: they fit, with no sideways scroll.
 
-## The lead's five points
+### The lead's five points
 
 1. **About undersells Rajesh: agreed, and the fault is in my design.** See R1. One part I changed rather than followed: the years are stated in the first person, "I have traded Indian and US stocks for 12 years." That is confident and still shows whose statement it is.
 2. **"Who is teaching" is half empty: agreed.** See R2.
@@ -16,7 +86,7 @@ Exact layouts are now in `docs/design.md`, sections 4 and 5. I built the new Abo
 4. **Course pages are one list after another: agreed.** See R4 and R5.
 5. **Risk text twice in one screen: agreed.** See R6. On Courses the first one goes completely, because the brief asks for it on course pages and in the footer only.
 
-## Should fix
+### Should fix
 
 Owner is frontend-developer unless stated.
 
@@ -33,7 +103,7 @@ Owner is frontend-developer unless stated.
 | **R9** | About, 375 and 768, Sunday | More than a full phone screen of empty lanes to say that nothing happens | "No line is there for decoration" | When markets are closed and there are no blocks, show only "Indian and US markets are closed on Sunday" and "No hours listed for Sunday". Keep the drawing from 1024 |
 | **R10** | All pages, shared links | No link preview image. In India most links will be opened from WhatsApp, so this is often the first thing seen | Brief 1, job 1 | One static 1200 × 630 PNG, described under "Link preview" in section 4. No photo, no result |
 
-## Polish
+### Polish
 
 | ID | Page, width | What is wrong | Fix | Owner |
 |---|---|---|---|---|
@@ -42,7 +112,7 @@ Owner is frontend-developer unless stated.
 | P3 | US course seed text | "Cautions on every lesson about rules that change" reads as if every lesson has one | "A caution on each lesson that covers rules that change." | backend-developer |
 | P4 | Contact and course, after sending | The steps still begin "You send this form" | After a successful send, hide step 1 and keep steps 2 and 3 with their numbers | frontend-developer |
 
-## Departures from the design
+### Departures from the design
 
 | Departure | Decision |
 |---|---|
@@ -56,7 +126,7 @@ Owner is frontend-developer unless stated.
 | 4 px checkbox corners | **Accept.** 8 px on a 24 px box looks like a radio button |
 | No social sharing image | **Reject.** See R10 |
 
-## What works, keep it
+### What works, keep it
 
 - The losing trade as the opening, with the risk band, leader line and notes. Scrubbing by keyboard and by pressing the plot both work, and the US example is as restrained as it should be.
 - The condensed headlines. They give every page the same voice without decoration.
@@ -66,7 +136,7 @@ Owner is frontend-developer unless stated.
 - Form errors: clear, calm, focus goes to the summary, nothing is lost. The 404 page.
 - Nothing from brief 4's "do not use" list was found. No sideways scroll at 360 on the five pages measured: Home, About, Courses, Reading price action and Contact.
 
-## To pass Gate 2
+### To pass Gate 2
 
 1. Close R1 to R10. P1 to P4 may stay open if listed.
 2. Retake every screenshot from the final build, at 375, 768 and 1440, plus the states in the plan. Add: About with no real entries, with one real certificate, and with a credential that has no file (fixtures); Courses at 1 hour; Sunday at 375; the link preview.

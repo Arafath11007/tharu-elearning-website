@@ -253,7 +253,6 @@ COURSES: list[dict[str, Any]] = [
             "Recorded lessons on historical charts, studied in your own time.",
             "Marking exercises with the later days hidden.",
             "Three live sessions with Rajesh, in weeks 2, 4 and 6.",
-            "Study at the suggested pace or your own.",
             "Weeks with a live session take longer.",
             "Live sessions discuss historical charts only.",
         ],
@@ -668,7 +667,6 @@ COURSES: list[dict[str, Any]] = [
             "Compare US brokers on protection, fees and paperwork.",
         ],
         "format_details": [
-            "Recorded lessons, studied in your own time.",
             "Checklists for your bank, broker and accountant.",
             "A caution on each lesson that covers rules that change.",
             "Study at the suggested pace or your own.",

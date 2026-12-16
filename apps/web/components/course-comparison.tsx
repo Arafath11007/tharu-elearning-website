@@ -65,21 +65,22 @@ export function CourseComparison({ courses, heading }: { courses: CourseSummary[
       <MotionConfig reducedMotion="user" transition={{ duration: 0.25, ease: [0.2, 0, 0, 1] }}>
         <div className="cols">
           <div className="lg:col-span-5">{heading}</div>
-          <div className="needs-js mt-6 space-y-3 lg:col-start-7 lg:col-span-6 lg:mt-3">
-            <Segments className="filter" legend="Market" name="market" options={MARKET_OPTIONS} value={market} onChange={(value) => change({ market: value })} />
-            <Segments className="filter" legend="Level" name="level" options={LEVEL_OPTIONS} value={level} onChange={(value) => change({ level: value })} />
+          <div className="mt-6 lg:col-start-7 lg:col-span-6 lg:mt-3">
+            <div className="needs-js space-y-3">
+              <Segments className="filter" legend="Market" name="market" options={MARKET_OPTIONS} value={market} onChange={(value) => change({ market: value })} />
+              <Segments className="filter" legend="Level" name="level" options={LEVEL_OPTIONS} value={level} onChange={(value) => change({ level: value })} />
+            </div>
+            <div className="mt-4 flex min-h-12 items-center gap-6">
+              <p className="tabular font-semibold">{plural(shown.length, "course")}</p>
+              {market || level ? (
+                <button type="button" className="text-button standalone" onClick={() => change({ market: null, level: null })}>
+                  Clear filters
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
         <p className="sr-only" aria-live="polite">{message}</p>
-
-        <div className="mt-8 flex min-h-12 lg:mt-18 items-center gap-6">
-          <p className="tabular font-semibold">{plural(shown.length, "course")}</p>
-          {market || level ? (
-            <button type="button" className="text-button standalone" onClick={() => change({ market: null, level: null })}>
-              Clear filters
-            </button>
-          ) : null}
-        </div>
 
         <Segments
           className="pace needs-js" legend={<h2 className="type-section">How many hours a week do you have?</h2>}

@@ -435,8 +435,8 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
  Courses (72/70)                                    Market [All][India][US]
  Compare what each course covers...                 Level  [All][Beginner][Intermediate]
  cols 1-5                                           cols 7-12
+                                                    4 courses   Clear filters   (16 below)
 
- 4 courses
  How many hours a           [Suggested][ 1 ][ 2 ][ 3 ][ 5 ]
  week do you have? (48/48)  56 high, `heading` 22/28, 24 side padding
  ==================================================================================== 1.5 ink
@@ -454,8 +454,8 @@ Text in `[ ]` is a control. `(1)` is a chart marker.
 ```
 
 - One `<ul>` of courses at every width, laid out with grid; the separate table and phone list go. Each course is an `<li>` with an h3 link and a `<dl>`.
-- **1024 and up:** columns 396, 1fr, 120, gap 24. The name and summary span both rows of the right side, so a long summary adds no gap. Facts sit under the weeks in three columns, 168, 144 and the rest, 16 above. They line up from course to course, so they can still be compared. 24 above and 32 below each course. Price at the right, top, in `heading`.
-- **768 to 1023:** name, summary and price on top (price right), then weeks and facts at full width, facts in three columns.
+- **1344 and up** (full 1248 content): columns 396, 1fr, 120, gap 24. The name and summary span both rows of the right side, so a long summary adds no gap. Facts sit under the weeks in three columns, 168, 144 and the rest, 16 above. They line up from course to course, so they can still be compared. 24 above and 32 below each course. Price at the right, top, in `heading`.
+- **768 to 1343:** name, summary and price on top (price right), then weeks and facts at full width, facts in three columns. The three-column layout does not fit here: at 1024 it leaves 364 px for 440 px of week cells.
 - The name is the link and covers the course with `::after`. Hover is `cobalt-wash`.
 - The risk disclaimer is in the footer only. The brief asks for a second one on course pages, not here.
 
@@ -585,7 +585,7 @@ Groups, in this order, each with an h3 and only when it has a real entry: Experi
 **Empty slots** share one box at the end, so they are stated once:
 
 - 1.5 dashed `control` border, no fill, 24 padding (16 on phones), 48 above. h3 "Not published yet", then "Rajesh's history and papers will go here. Nothing in this box is a qualification."
-- Beside it (below it on phones) a list with one item per placeholder kind: "Career history to be added", "Teaching history to be added", "Registration to be added", "Certificate to be added", "Education to be added", "Membership to be added", "Documents to be added". `ink-muted`, weight 600, 16/24, 1 px `rule` above, 8 padding. Three columns from 1024, two at 768, one below.
+- Beside it (below it on phones) a list with one item per placeholder kind: "Career history to be added", "Teaching history to be added", "Registration to be added", "Certificate to be added", "Education to be added", "Membership to be added", "Documents to be added". `ink-muted`, weight 600, 16/24, 1 px `rule` above, 8 padding. Three columns from 1344, two from 768 to 1343, one below.
 - Below the box, or below the last group when there is no box, small text: "Trading results are not shown. Past results say little about what you would make or lose."
 - The box disappears when no placeholder is left. Replacing one placeholder moves it up to its group as a real entry, so the page gets richer from the first document.
 
@@ -620,7 +620,7 @@ The Courses page answers "how long would this take me?" This is the page's one i
 - Legend, which is also the h2: "How many hours a week do you have?" Choices "Suggested" (default), "1", "2", "3", "5"; accessible names "Suggested pace", "1 hour" and so on. Stored in the URL as `pace=2`. 56 high with `heading` 22/28 from 768, 48 high and 18/24 on phones, where "Suggested" is 1.9 times as wide as each number.
 - It sits directly above the list, below the filters, so the answer changes next to the finger.
 - Weeks = `duration_weeks` at the suggested pace, otherwise `ceil(total_minutes ÷ 60 ÷ hours)`, at least 1.
-- One solid `ink` cell per week with a 2 px gap. The scale is the same for every course and every choice: `W` is the longest course at 1 hour a week. Cell pitch is `min(48, floor(440 ÷ W))` from 1024, `min(48, floor(540 ÷ W))` at 768 and `min(48, floor(content width ÷ W))` on phones. With the seeded courses `W` is 11: pitch 40, 48 and 29 to 31.
+- One solid `ink` cell per week with a 2 px gap. The scale is the same for every course and every choice: `W` is the longest course at 1 hour a week. Cell pitch is `min(48, floor(440 ÷ W))` from 1344, `min(48, floor(540 ÷ W))` from 768 to 1343 and `min(48, floor(content width ÷ W))` on phones. With the seeded courses `W` is 11: pitch 40, 48 and 29 to 31.
 - Cells are 40 high (28 on phones). The answer follows the last cell, 12 away, in `display` 48/48: "5 weeks". On phones it goes below the cells at 34/36. Below it in small text: "4 h 51 min in 19 lessons".
 - `delivery: live` ignores the choice and shows `duration_weeks` with "Set dates". `recorded_with_live` follows the choice and adds "Live sessions keep their own times".
 - Changes are announced politely: "At 2 hours a week: Market foundations 3 weeks, ..." for the courses shown.
@@ -800,7 +800,7 @@ The US example never shows the money made, a percentage or a multiple of risk. I
 ### Behaviour
 
 - **Start:** on load the chart finishes on day 24 with all notes showing. Candles after the chosen day are hidden, as they were on that day.
-- **Slider:** a native `<input type="range" min="1" max="24" step="1">` under the plot. Its visible `<label>` is "Day in the example" and is also its accessible name, so do not add an `aria-label`. Small help text after it, linked with `aria-describedby`: "Drag to replay the chart". Track 2 px `control`, thumb 28 px `cobalt` circle in a 44 px hit area. With plot width W and slot S, place it at `left: S/2 − 14px` and `width: W − S + 28px`, so the thumb sits under its candle.
+- **Slider:** a native `<input type="range" min="1" max="24" step="1">` under the plot. Its visible `<label>` is "Day in the example" and is also its accessible name, so do not add an `aria-label`. Its `aria-describedby` points to the line in the chart header: "Drag across the chart to replay it, day by day" (phones: "Drag across the chart to replay it"). There is no help text below the slider. Track 2 px `control`, thumb 28 px `cobalt` circle in a 44 px hit area. With plot width W and slot S, place it at `left: S/2 − 14px` and `width: W − S + 28px`, so the thumb sits under its candle.
 - **Mouse and touch on the plot:** press or drag sets the day. Hovering does nothing. Use pointer capture after 6 px of sideways movement and `touch-action: pan-y`, so vertical scrolling still works over the chart.
 - **Keyboard:** Left and Down go back a day; Right and Up go forward. Home and End go to day 1 and 24. Page Down and Page Up go to the previous and next note. Tab reaches the toggle, slider, three note buttons and the text version, in that order.
 - **Note buttons** ("Stop-loss", "Entry", "Exit", with their number) jump to days 9, 10, 15 or 10, 11, 20. The one for the latest note reached has `aria-current="step"`.
