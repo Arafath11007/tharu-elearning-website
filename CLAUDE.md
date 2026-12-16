@@ -1,0 +1,33 @@
+# EduFex
+
+Website, API and admin for Rajesh, a trading teacher. `docs/brief.md` is the source of truth, and its section 10 wins over the rest.
+
+## Commands
+
+| Task | Where | Command |
+|---|---|---|
+| Start everything | root | `docker compose up` |
+| Rebuild after a code change | root | `docker compose up -d --build --wait` |
+| Website checks | `apps/web` | `npm run typecheck`, `npm run lint`, `npm test` |
+| API checks | `apps/api` | `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy` |
+| After changing the API's shape | `apps/api`, then `apps/web` | `uv run python -m app.openapi`, then `npm run types:api` |
+| New migration | root | `docker compose exec api alembic revision --autogenerate -m "..."`, then read it |
+
+API tests need `docker compose up -d db`. Browser tests are in `e2e`.
+
+## Rules
+
+- **Contract:** `docs/api.md` first, then code on both sides.
+- **Content:** profile, course, lesson and FAQ text lives in the database. Never put it in components.
+- **API layers:** router, service, repository. No abstraction without a second user.
+- **Design:** follow `docs/design.md`. Colours come only from the token file. Gain and loss colours are for candles only. One marigold mark per screen.
+- **Motion:** only transform, opacity and SVG stroke, always with a reduced-motion version.
+- **Time:** US session hours come from `America/New_York`, never a fixed offset.
+- **Compliance:** no profit claims, win rates, calls or real market data. No invented testimonials, credentials or numbers. Placeholders must look like placeholders.
+- **No fake controls:** nothing that looks like buy, enrol, log in, play or chat until it works.
+- **Enquiries are personal data:** never log them, and delete test ones.
+- **Unclear?** Choose the simpler option and add a line to `docs/decisions.md`.
+
+## Team
+
+Agents are in `.claude/agents`: `project-manager`, `strategist`, `frontend-developer`, `backend-developer`, `tester`. A visible change goes back to `strategist` before release. `tester` reports and never fixes feature code.
