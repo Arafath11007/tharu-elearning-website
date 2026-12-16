@@ -1,0 +1,17 @@
+{% extends "sqladmin/edit.html" %}
+{% block edit_form %}
+{{ super() }}
+<section class="form-page mt-5" aria-labelledby="test-heading">
+  <h2 id="test-heading">Test your enquiry alerts</h2>
+  {% if not has_mail_server %}
+  <p>Alerts are off, because the site has no mail server yet. Ask the person who runs the site to fill in the mail settings described in the file .env.example.</p>
+  {% elif not alert_email %}
+  <p>Alerts are off. Fill in "Send enquiry alerts to" and save. Then you can send a test from here.</p>
+  {% else %}
+  <p>This sends a short email to {{ alert_email }}. Save first if you changed anything above.</p>
+  <form action="{{ model_view._url_for_action(request, 'send-test-email') }}" method="POST">
+    <button type="submit" class="btn">Send a test email</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

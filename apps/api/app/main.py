@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.admin.setup import mount_admin
+from app.alerts import Alerts
 from app.config import Settings, get_settings
 from app.db import make_engine
 from app.errors import add_error_handlers
@@ -49,11 +50,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     set_up_logging()
     engine = make_engine(settings.database_url.get_secret_value())
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
     revalidator = Revalidator(settings)
+    alerts = Alerts(settings, sessions)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        await alerts.resume()
         yield
+        await alerts.stop()
         await revalidator.drain()
         await engine.dispose()
 
@@ -62,13 +67,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url=None if settings.is_production else "/docs",
         openapi_url=None if settings.is_production else "/openapi.json",
     )
-    app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
+    app.state.sessions = sessions
+    app.state.alerts = alerts
     app.state.revalidator = revalidator
     app.state.enquiry_limiter = RateLimiter(settings.enquiry_rate_limit, window_seconds=600)
 
     settings.media_dir.mkdir(parents=True, exist_ok=True)
     app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
-    mount_admin(app, engine, settings, revalidator)
+    mount_admin(app, engine, settings, revalidator, alerts)
 
     # The last one added runs first.
     app.add_middleware(RequestGuard)

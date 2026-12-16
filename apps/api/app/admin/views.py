@@ -6,15 +6,16 @@ from markupsafe import Markup
 from sqladmin import ModelView, action
 from sqladmin.exceptions import ModelValidationError
 from sqladmin.filters import ForeignKeyFilter, StaticValuesFilter
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 from starlette.requests import Request
-from starlette.responses import RedirectResponse
+from starlette.responses import RedirectResponse, Response
 from wtforms import DateField, SelectField, TimeField
 
 from app.admin.base import STATUS_CHOICES, ContentView, choice_label
 from app.admin.fields import LinesField, RowsField, UploadField, WeekdaysField
+from app.alerts import Alerts, ascii_address
 from app.models import (
     Course,
     Credential,
@@ -71,6 +72,7 @@ CREDENTIAL_CHOICES = {
     "membership": "Membership",
 }
 ENQUIRY_CHOICES = {"new": "New", "contacted": "Contacted", "closed": "Closed"}
+ALERT_LABELS = {"off": "Off", "pending": "Sending", "sent": "Sent", "failed": "Not sent"}
 
 STATUS_FILTER = StaticValuesFilter("status", list(STATUS_CHOICES.items()), title="Status")
 
@@ -499,6 +501,7 @@ class SiteSettingsAdmin(ContentView, model=SiteSettings):
     sections = {
         "Site": ["site_name", "tagline", "short_disclaimer"],
         "Contact details": ["contact_email", "contact_phone"],
+        "Enquiry alerts": ["alert_email"],
     }
     labels = {
         "site_name": "Site name",
@@ -506,13 +509,55 @@ class SiteSettingsAdmin(ContentView, model=SiteSettings):
         "short_disclaimer": "Risk disclaimer",
         "contact_email": "Contact email",
         "contact_phone": "Contact phone",
+        "alert_email": "Send enquiry alerts to",
     }
     help = {
         "short_disclaimer": "Shown on every page. Ask a lawyer before you change it.",
         "contact_email": "Shown publicly. Leave blank to hide it.",
         "contact_phone": "Shown publicly. Leave blank to hide it.",
+        "alert_email": "Your own email address. You get one email for each new enquiry. It is never shown on the site. Leave blank to turn alerts off.",
     }
     long_text = {"short_disclaimer": 4}
+    edit_template = "sqladmin/site_settings_edit.html"
+
+    def check(self, data: dict[str, Any]) -> dict[str, str]:
+        if data["alert_email"] and not ascii_address(data["alert_email"]):
+            return {"alert_email": "Enter one email address, such as name@example.com."}
+        return {}
+
+    async def edit_context(self, request: Request) -> dict[str, Any]:
+        return await alert_context(request, self.session_maker)
+
+    @action(
+        "send-test-email",
+        method="POST",
+        include_in_schema=False,
+        add_in_list=False,
+        add_in_detail=False,
+    )
+    async def send_test_email(self, request: Request) -> Response:
+        context = await alert_context(request, self.session_maker)
+        recipient = context["alert_email"]
+        problem = None
+        if recipient and context["has_mail_server"]:
+            alerts: Alerts = request.app.state.alerts
+            problem = await alerts.send_test(recipient)
+        response: Response = await request.app.state.templates.TemplateResponse(
+            request, "sqladmin/test_email.html", context | {"problem": problem}
+        )
+        return response
+
+
+async def alert_context(request: Request, session_maker: Any) -> dict[str, Any]:
+    async with session_maker() as session:
+        settings = (
+            await session.execute(select(SiteSettings.id, SiteSettings.alert_email))
+        ).first()
+    return {
+        "has_mail_server": request.app.state.alerts.has_mail_server,
+        "settings_id": settings.id if settings else None,
+        "alert_email": settings.alert_email if settings else None,
+    }
 
 
 def in_india(moment: datetime) -> str:
@@ -526,7 +571,8 @@ class EnquiryAdmin(ModelView, model=Enquiry):
     can_create = False
     can_export = False
     page_size = 25
-    column_list = ["created_at", "name", "email", "phone", "course", "status"]
+    list_template = "sqladmin/enquiry_list.html"
+    column_list = ["created_at", "name", "email", "phone", "course", "status", "alert_status"]
     column_details_list = [
         "name",
         "email",
@@ -536,6 +582,7 @@ class EnquiryAdmin(ModelView, model=Enquiry):
         "status",
         "created_at",
         "consented_at",
+        "alert_status",
     ]
     column_default_sort = [("created_at", True), ("id", True)]
     column_searchable_list = ["name", "email", "phone"]
@@ -552,15 +599,18 @@ class EnquiryAdmin(ModelView, model=Enquiry):
         "message": "Message",
         "status": "Status",
         "consented_at": "Agreed to storage",
+        "alert_status": "Email alert",
     }
     column_formatters = {
         "created_at": lambda row, _: in_india(row.created_at),
         "status": choice_label(ENQUIRY_CHOICES),
+        "alert_status": choice_label(ALERT_LABELS),
     }
     column_formatters_detail = {
         "created_at": lambda row, _: in_india(row.created_at),
         "consented_at": lambda row, _: in_india(row.consented_at),
         "status": choice_label(ENQUIRY_CHOICES),
+        "alert_status": choice_label(ALERT_LABELS),
         "email": lambda row, _: Markup('<a href="mailto:{0}">{0}</a>').format(row.email),
     }
     non_link_related_fields = ["course"]
@@ -569,6 +619,9 @@ class EnquiryAdmin(ModelView, model=Enquiry):
     form_overrides = {"status": SelectField}
     form_args = {"status": {"choices": list(ENQUIRY_CHOICES.items())}}
     form_widget_args = {"status": {"class": "form-select"}}
+
+    async def list_context(self, request: Request) -> dict[str, Any]:
+        return await alert_context(request, self.session_maker)
 
     @action("mark-contacted", "Mark as contacted", method="POST", include_in_schema=False)
     async def mark_contacted(self, request: Request) -> RedirectResponse:

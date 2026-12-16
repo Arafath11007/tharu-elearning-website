@@ -9,13 +9,18 @@ from starlette.responses import Response
 
 from app.admin.auth import AdminAuth
 from app.admin.views import VIEWS
+from app.alerts import Alerts
 from app.config import Settings
 from app.models import Enquiry
 from app.revalidate import Revalidator
 
 
 def mount_admin(
-    app: FastAPI, engine: AsyncEngine, settings: Settings, revalidator: Revalidator
+    app: FastAPI,
+    engine: AsyncEngine,
+    settings: Settings,
+    revalidator: Revalidator,
+    alerts: Alerts,
 ) -> None:
     auth = AdminAuth(settings)
     admin = Admin(
@@ -27,6 +32,8 @@ def mount_admin(
     )
     admin.admin.state.media_dir = settings.media_dir
     admin.admin.state.revalidator = revalidator
+    admin.admin.state.alerts = alerts
+    admin.admin.state.templates = admin.templates
     app.state.admin_auth = auth
 
     async def login_page(request: Request, error: str, status: int) -> Response:

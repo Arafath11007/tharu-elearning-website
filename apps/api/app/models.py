@@ -32,6 +32,7 @@ SCHEDULE_KINDS = ("preparation", "trading", "review", "live_class", "live_questi
 MILESTONE_KINDS = ("career", "teaching", "record")
 CREDENTIAL_KINDS = ("registration", "certificate", "education", "membership")
 ENQUIRY_STATUSES = ("new", "contacted", "closed")
+ALERT_STATUSES = ("off", "pending", "sent", "failed")
 
 
 def one_of(column: str, values: tuple[str, ...]) -> CheckConstraint:
@@ -102,6 +103,8 @@ class SiteSettings(UniqueSlug, Base):
     short_disclaimer: Mapped[str]
     contact_email: Mapped[str | None]
     contact_phone: Mapped[str | None]
+    # Private: where enquiry alerts go. Never returned by the API.
+    alert_email: Mapped[str | None]
 
 
 class ScheduleBlock(UniqueSlug, Base):
@@ -270,7 +273,11 @@ class Testimonial(UniqueSlug, Base):
 
 class Enquiry(Base):
     __tablename__ = "enquiries"
-    __table_args__ = (one_of("status", ENQUIRY_STATUSES), Index(None, "created_at"))
+    __table_args__ = (
+        one_of("status", ENQUIRY_STATUSES),
+        one_of("alert_status", ALERT_STATUSES),
+        Index(None, "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     name: Mapped[str]
@@ -281,6 +288,7 @@ class Enquiry(Base):
         ForeignKey("courses.id", ondelete="SET NULL"), index=True
     )
     status: Mapped[str] = mapped_column(server_default="new")
+    alert_status: Mapped[str] = mapped_column(server_default="off")
     consented_at: Mapped[datetime]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

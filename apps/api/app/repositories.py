@@ -1,8 +1,9 @@
 from collections.abc import Sequence
+from datetime import datetime
 
-from sqlalchemy import Result, Row, func, select
+from sqlalchemy import Result, Row, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import contains_eager, lazyload, selectinload
+from sqlalchemy.orm import contains_eager, joinedload, lazyload, selectinload
 
 from app.models import (
     PUBLISHED,
@@ -101,6 +102,43 @@ async def published_general_faqs(session: AsyncSession) -> Sequence[Faq]:
 async def add_enquiry(session: AsyncSession, enquiry: Enquiry) -> None:
     session.add(enquiry)
     await session.commit()
+
+
+async def alert_email(session: AsyncSession) -> str | None:
+    query = select(SiteSettings.alert_email).order_by(SiteSettings.sort_order, SiteSettings.id)
+    return await session.scalar(query.limit(1))
+
+
+async def enquiry_to_alert(session: AsyncSession, enquiry_id: int) -> Enquiry | None:
+    """With its course. None when it was deleted or its alert is already settled."""
+    query = (
+        select(Enquiry)
+        .where(Enquiry.id == enquiry_id, Enquiry.alert_status == "pending")
+        .options(joinedload(Enquiry.course))
+    )
+    return (await session.scalars(query)).one_or_none()
+
+
+async def set_alert_status(session: AsyncSession, enquiry_id: int, status: str) -> None:
+    """Does nothing when the enquiry was deleted in the meantime."""
+    await session.execute(
+        update(Enquiry).where(Enquiry.id == enquiry_id).values(alert_status=status)
+    )
+    await session.commit()
+
+
+async def give_up_old_alerts(session: AsyncSession, before: datetime) -> None:
+    await session.execute(
+        update(Enquiry)
+        .where(Enquiry.alert_status == "pending", Enquiry.created_at < before)
+        .values(alert_status="failed")
+    )
+    await session.commit()
+
+
+async def pending_alerts(session: AsyncSession) -> Sequence[int]:
+    query = select(Enquiry.id).where(Enquiry.alert_status == "pending").order_by(Enquiry.id)
+    return (await session.scalars(query)).all()
 
 
 async def database_answers(session: AsyncSession) -> None:

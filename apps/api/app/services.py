@@ -109,14 +109,18 @@ async def list_general_faqs(session: AsyncSession) -> FaqList:
     return FaqList(items=[FaqOut.model_validate(faq) for faq in faqs])
 
 
-async def receive_enquiry(session: AsyncSession, data: EnquiryIn) -> None:
+async def receive_enquiry(
+    session: AsyncSession, data: EnquiryIn, has_mail_server: bool
+) -> int | None:
+    """Stores the enquiry. Returns its id when an alert has to be sent."""
     if data.website:
-        return
+        return None
     course_id = None
     if data.course_slug:
         course_id = await repositories.published_course_id(session, data.course_slug)
         if course_id is None:
             raise InvalidFieldError("course_slug")
+    alert = has_mail_server and bool(await repositories.alert_email(session))
     enquiry = Enquiry(
         name=data.name,
         email=data.email,
@@ -124,5 +128,7 @@ async def receive_enquiry(session: AsyncSession, data: EnquiryIn) -> None:
         message=data.message,
         course_id=course_id,
         consented_at=datetime.now(UTC),
+        alert_status="pending" if alert else "off",
     )
     await repositories.add_enquiry(session, enquiry)
+    return enquiry.id if alert else None

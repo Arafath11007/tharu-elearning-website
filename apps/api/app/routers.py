@@ -1,7 +1,7 @@
 import logging
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -82,8 +82,13 @@ async def list_faqs(session: Session) -> FaqList:
     responses=INVALID | RATE_LIMITED,
     tags=["enquiries"],
 )
-async def create_enquiry(session: Session, enquiry: EnquiryIn) -> EnquiryReceived:
-    await services.receive_enquiry(session, enquiry)
+async def create_enquiry(
+    session: Session, enquiry: EnquiryIn, request: Request, after_answer: BackgroundTasks
+) -> EnquiryReceived:
+    alerts = request.app.state.alerts
+    enquiry_id = await services.receive_enquiry(session, enquiry, alerts.has_mail_server)
+    if enquiry_id is not None:
+        after_answer.add_task(alerts.trigger, enquiry_id)
     return EnquiryReceived(status="received")
 
 

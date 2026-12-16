@@ -1,0 +1,21 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+<div class="col-12">
+  <div class="card">
+    <div class="card-body">
+      {% if not has_mail_server or not alert_email %}
+      <h2>No test was sent</h2>
+      <p>Alerts are off. {% if not has_mail_server %}The site has no mail server yet.{% else %}Fill in "Send enquiry alerts to" and save first.{% endif %}</p>
+      {% elif problem %}
+      <h2>The test email was not sent</h2>
+      <div class="alert alert-danger" role="alert">{{ problem }}</div>
+      <p>Enquiries are still saved in the admin. Ask the person who runs the site to check the mail settings, then try again.</p>
+      {% else %}
+      <h2>The test email was sent</h2>
+      <p>It went to {{ alert_email }}. Look in your inbox, and in the spam folder if it is not there in a few minutes.</p>
+      {% endif %}
+      {% if settings_id %}<a class="btn" href="{{ url_for('admin:edit', identity='site-settings', pk=settings_id) }}">Back to Site settings</a>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

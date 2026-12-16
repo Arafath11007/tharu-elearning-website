@@ -2,8 +2,9 @@ from functools import lru_cache
 from ipaddress import IPv4Network, IPv6Network, ip_network
 from pathlib import Path
 from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import EmailStr, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # Every development default in docker-compose.yml contains this marker, so
@@ -29,6 +30,37 @@ class Settings(BaseSettings):
     trusted_proxies: CommaList = []
     media_dir: Path = Path("media")
     enquiry_rate_limit: int = 10
+    admin_url: str = "http://localhost:8000/admin"
+
+    # Enquiry alerts. All blank means alerts are off.
+    smtp_host: str | None = None
+    smtp_port: int | None = None
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_security: Literal["starttls", "tls", "none"] | None = None
+    mail_from: EmailStr | None = None
+
+    @field_validator(
+        "smtp_host",
+        "smtp_port",
+        "smtp_username",
+        "smtp_password",
+        "smtp_security",
+        "mail_from",
+        mode="before",
+    )
+    @classmethod
+    def blank_is_unset(cls, value: object) -> object:
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    @field_validator("admin_url")
+    @classmethod
+    def whole_admin_address(cls, value: str) -> str:
+        value = value.rstrip("/")
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.hostname or parts.path != "/admin":
+            raise ValueError("ADMIN_URL must look like https://api.example.com/admin")
+        return value
 
     @field_validator("cors_origins", "trusted_proxies", mode="before")
     @classmethod
@@ -56,6 +88,10 @@ class Settings(BaseSettings):
         return self.environment == "production"
 
     @property
+    def has_mail_server(self) -> bool:
+        return bool(self.smtp_host and self.mail_from)
+
+    @property
     def proxy_networks(self) -> list[IPv4Network | IPv6Network]:
         return [ip_network(network) for network in self.trusted_proxies]
 
@@ -75,6 +111,29 @@ class Settings(BaseSettings):
                 raise ValueError(f"{name} still has its development value")
             if len(value) < minimum:
                 raise ValueError(f"{name} needs at least {minimum} characters")
+        return self
+
+    @model_validator(mode="after")
+    def refuse_unsafe_mail(self) -> Self:
+        if not self.is_production:
+            return self
+        if not self.admin_url.startswith("https://"):
+            raise ValueError("ADMIN_URL must be the public https address of the admin")
+        needed = {
+            "SMTP_HOST": self.smtp_host,
+            "SMTP_USERNAME": self.smtp_username,
+            "SMTP_PASSWORD": self.smtp_password,
+            "MAIL_FROM": self.mail_from,
+        }
+        missing = [name for name, value in needed.items() if value is None]
+        started = len(missing) < len(needed) or self.smtp_port or self.smtp_security
+        if started and missing:
+            raise ValueError(
+                f"The mail settings are not complete. Set {', '.join(missing)}, "
+                "or leave all of them blank to turn alerts off"
+            )
+        if self.smtp_security == "none":
+            raise ValueError("SMTP_SECURITY=none is only for development. Use starttls or tls")
         return self
 
 

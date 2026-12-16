@@ -9,12 +9,14 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from pydantic import ValidationError
+from httpx import ASGITransport, AsyncClient
+from pydantic import SecretStr, ValidationError
 from sqlalchemy import Connection, make_url, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from starlette.types import Receive, Scope, Send
 
 from app.config import Settings
+from app.main import create_app
 from app.middleware import TrustedProxies
 from app.models import CONTENT_TABLES, Base, Course, Faq, Lesson, Module, Profile
 from app.openapi import PATH, schema_text
@@ -135,6 +137,7 @@ PRODUCTION: dict[str, Any] = {
     "admin_password": "p" * 12,
     "cors_origins": "https://edufex.example",
     "revalidate_secret": "r" * 32,
+    "admin_url": "https://api.edufex.example/admin",
 }
 
 
@@ -187,3 +190,18 @@ async def test_forwarded_address_needs_a_trusted_proxy(
     }
     await TrustedProxies(inner, [ip_network(n) for n in trusted])(scope, unused, unused)
     assert seen == expected
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"port": 1}, {"password": "wrong"}, {"database": "no_such_database"}],
+    ids=["nothing listens", "wrong password", "no such database"],
+)
+async def test_health_is_503_when_the_database_does_not_answer(
+    settings: Settings, change: dict[str, Any]
+) -> None:
+    url = make_url(DATABASE_URL).set(**change).render_as_string(hide_password=False)
+    app = create_app(settings.model_copy(update={"database_url": SecretStr(url)}))
+    async with AsyncClient(transport=ASGITransport(app), base_url="http://testserver") as client:
+        response = await client.get("/health")
+    assert (response.status_code, response.json()) == (503, {"status": "unavailable"})

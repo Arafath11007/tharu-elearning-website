@@ -27,11 +27,24 @@ These commands need the API's settings, so run them in its container, from the r
 | Migrate | `docker compose exec api alembic upgrade head` |
 | Add missing demo content, leaving existing rows alone | `docker compose exec api python -m app.seed` |
 
+## Enquiry alerts
+
+Each enquiry sends one email when there is a mail server (the `SMTP_` settings and `MAIL_FROM`) and an address in the admin under Site settings, "Send enquiry alerts to". Otherwise alerts are off.
+
+To try them without sending real email, put the four Mailpit lines from `.env.example` in `.env`, then:
+
+1. Run `docker compose --profile mail up -d`.
+2. In the admin, open Site settings, fill in "Send enquiry alerts to" and save.
+3. Select "Send a test email", and read it at http://localhost:8025.
+
+A failed alert is tried again after 30 seconds and after 5 minutes. If the API stops in between, the next start continues with alerts from the last day and marks older ones "Not sent". A stop at the very moment of sending can lead to a second copy.
+
 ## Layout
 
 - `app/routers.py`, `app/services.py`, `app/repositories.py`: HTTP, rules, queries
 - `app/models.py`, `migrations/`: tables
 - `app/admin/`: the admin. `base.py` turns plain descriptions in `views.py` into SQLAdmin forms
+- `app/alerts.py`: enquiry emails
 - `app/seed/`: demo content
 
 ## Good to know
