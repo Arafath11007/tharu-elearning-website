@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellPitch, matches, readQuery, weekScale, weeksToFinish, writeQuery } from "@/lib/courses";
+import { matches, minutesAxis, readQuery, weekScale, weeksToFinish, writeQuery } from "@/lib/courses";
 import { clockRange, duration, money, numberWord } from "@/lib/format";
 
 const courses = [
@@ -49,12 +49,16 @@ describe("time to finish", () => {
     expect(weeksToFinish({ ...course, delivery: "live" }, 5)).toBe(4);
   });
 
-  it("uses one scale and shrinks the cells past 12 weeks", () => {
+  it("uses one scale for every course", () => {
     expect(weekScale([course, { ...course, total_minutes: 820 }])).toBe(14);
-    expect(cellPitch(12, 288)).toBe(24);
-    expect(cellPitch(14, 288)).toBe(20);
   });
 });
+
+it.each([[40, 10, 40], [32, 10, 40], [41, 15, 45], [75, 15, 75], [60, 15, 60], [76, 30, 90]])(
+  "ends the minutes axis just above a %i minute lesson", (longest, step, top) => {
+    expect(minutesAxis(longest)).toEqual({ step, top });
+  },
+);
 
 it("formats durations, amounts and times", () => {
   expect([45, 60, 135].map(duration)).toEqual(["45 min", "1 h", "2 h 15 min"]);

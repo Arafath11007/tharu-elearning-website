@@ -30,6 +30,7 @@ Choices made where the brief was silent. Newest at the bottom of each section.
 - **The risk disclaimer on course pages sits in the price panel,** beside the price and button, and not again after the form. The Courses list relies on the footer.
 - **No GSAP.** Nothing in the plan is tied to scrolling.
 - **Amounts are set in Bricolage Grotesque.** Instrument Sans has no rupee sign.
+- **Courses keeps its tablet layout up to 1343 px.** From 1024 px the three planned columns leave too little room: "11 weeks" ran into the price.
 
 ## API and data
 

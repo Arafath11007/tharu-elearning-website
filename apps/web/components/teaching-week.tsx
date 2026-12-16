@@ -80,26 +80,32 @@ export function TeachingWeek({ schedule, renderedAt }: Props) {
         </fieldset>
       </div>
 
+      {/* With nothing to draw, a small screen gets the two sentences instead of empty lanes. */}
+      {items.length ? null : (
+        <div className="mt-6 space-y-1 lg:hidden" aria-hidden="true">
+          <p>Indian and US markets are closed on {name}</p>
+          {published ? <p>No hours listed for {name}</p> : null}
+        </div>
+      )}
       <DayDrawing key={weekday} items={items} name={name} published={published} changed={chosen !== null} week={week} weekend={weekday > 5} />
 
-      <div className="cols mt-8 gap-y-6">
-        <div className="lg:col-span-5">
-          <h4 className="type-ui">{name} in order</h4>
+      <div className="cols mt-8 gap-y-4">
+        {/* The drawing's labels already say this to everyone else. */}
+        <div className="sr-only">
+          <h4>{name} in order</h4>
           {items.length ? (
-            <ol className="tabular mt-2">
-              {items.map((item) => <li key={item.id} className="border-t border-rule py-2">{item.name}, <span className="inline-block">{noBreak(item.time)}</span></li>)}
+            <ol>
+              {items.map((item) => <li key={item.id}>{item.name}, {item.time}</li>)}
             </ol>
           ) : null}
-          {weekday > 5 ? <p className="mt-2">Indian and US markets are closed on {name}.</p> : null}
-          {published && !items.some((item) => item.lane === "rajesh") ? <p className="mt-2">No hours listed for {name}.</p> : null}
+          {weekday > 5 ? <p>Indian and US markets are closed on {name}.</p> : null}
+          {published && !items.some((item) => item.lane === "rajesh") ? <p>No hours listed for {name}.</p> : null}
           <p className="sr-only" aria-live="polite">{chosen === null ? "" : `Showing ${name}`}</p>
         </div>
-        <div className="lg:col-start-7 lg:col-span-6">
-          <p className="read">{newYorkNote(date)}</p>
-          <p className="type-small read mt-4 text-ink-muted">
-            Regular session hours, Monday to Friday, excluding exchange holidays and special sessions. All times are IST.
-          </p>
-        </div>
+        <p className="read lg:col-span-6">{newYorkNote(date)}</p>
+        <p className="type-small read text-ink-muted lg:col-start-8 lg:col-span-5">
+          Regular session hours, Monday to Friday, excluding exchange holidays and special sessions. All times are IST.
+        </p>
       </div>
     </>
   );
@@ -130,7 +136,7 @@ function DayDrawing({ items, name, published, changed, weekend, week }: DrawingP
 
   return (
     <div
-      className="day" aria-hidden="true" data-changed={changed ? "" : undefined}
+      className={`day ${items.length ? "" : "max-lg:hidden"}`} aria-hidden="true" data-changed={changed ? "" : undefined}
       style={vars({ "--rows-928": published ? deepest(928) : 0, "--rows-1248": published ? deepest(1248) : 0, "--labels-top": published ? "196px" : "116px" })}
     >
       <div className="day-lane wide-only" data-lane="markets" data-closed={weekend ? "" : undefined} />

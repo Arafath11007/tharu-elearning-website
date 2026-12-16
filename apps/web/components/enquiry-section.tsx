@@ -12,12 +12,12 @@ type Props = { heading: React.ReactNode; courses: { slug: string; title: string 
 /** What happens after sending comes before the form, on Contact and on every course page. */
 export function EnquirySection({ heading, courses, selected, site }: Props) {
   return (
-    <div className="cols">
+    <div className="enquiry cols">
       <div className="md:col-span-8 lg:col-span-4">
         {heading}
         <ol className="read mt-6 space-y-4">
           {STEPS.map((step, index) => (
-            <li key={index} className="flex gap-3">
+            <li key={index} className="enquiry-step">
               <span className="step-number mt-0.5" aria-hidden="true">{index + 1}</span>
               <span>{step}</span>
             </li>

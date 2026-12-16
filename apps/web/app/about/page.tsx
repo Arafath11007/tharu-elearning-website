@@ -8,7 +8,7 @@ import { renderTime } from "@/lib/now";
 
 export const metadata: Metadata = {
   title: "About Rajesh",
-  description: "How Rajesh trades, what you can check about him, and when students can reach him live.",
+  description: "Rajesh's story, experience and method, and when students can reach him live.",
   alternates: { canonical: "/about" },
 };
 
@@ -59,20 +59,6 @@ export default async function About() {
               </li>
             ))}
           </ul>
-        </section>
-      ) : null}
-
-      {profile.markets.length ? (
-        <section className="section page" aria-labelledby="markets-title">
-          <h2 id="markets-title" className="type-section">Markets he covers</h2>
-          <div className="cols mt-8 gap-y-8">
-            {profile.markets.map((market) => (
-              <div key={market.market} className="md:col-span-4 lg:col-span-6">
-                <h3 className="type-item">{market.title}</h3>
-                <p className="read mt-2">{market.body}</p>
-              </div>
-            ))}
-          </div>
         </section>
       ) : null}
 

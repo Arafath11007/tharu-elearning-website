@@ -3,17 +3,19 @@ import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { getProfile } from "@/lib/api/client";
+import preview from "@/link-preview/link-preview.png";
 import { siteUrl } from "@/lib/site";
 import { InstrumentSans, display, heading } from "./fonts";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { site, short_bio } = await getProfile();
+  const { site, short_bio, headline } = await getProfile();
   return {
     metadataBase: new URL(siteUrl()),
     title: { default: `${site.site_name}: ${site.tagline.toLowerCase()}`, template: `%s | ${site.site_name}` },
     description: short_bio,
-    openGraph: { type: "website", locale: "en_IN", siteName: site.site_name },
+    openGraph: { type: "website", locale: "en_IN", siteName: site.site_name, images: [{ url: preview.src, width: preview.width, height: preview.height, alt: headline }] },
+    twitter: { card: "summary_large_image" },
   };
 }
 

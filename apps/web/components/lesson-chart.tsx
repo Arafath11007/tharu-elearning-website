@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useId, useState } from "react";
 import type { Lesson } from "@/lib/api/client";
+import { minutesAxis } from "@/lib/courses";
 import { capitalise, duration, plural } from "@/lib/format";
 import { openWeek } from "@/lib/open-week";
 
@@ -27,7 +28,8 @@ export function LessonChart({ weeks: all }: { weeks: ChartWeek[] }) {
   const weeks = all.filter((week) => week.lessons.length > 0);
   const lessons = weeks.reduce((sum, week) => sum + week.lessons.length, 0);
   const longest = Math.max(...weeks.flatMap((week) => week.lessons.map((lesson) => lesson.duration_minutes)));
-  const steps = Math.floor(longest / 30) + 1;
+  const { step: minutes, top } = minutesAxis(longest);
+  const steps = top / minutes;
   const columns = { gridTemplateColumns: weeks.map((week) => `minmax(0, ${week.lessons.length}fr)`).join(" ") };
   const busiest = weeks.reduce((best, week) => (minutesIn(week) > minutesIn(best) ? week : best));
   const shown = weeks.find((week) => week.slug === on);
@@ -40,10 +42,10 @@ export function LessonChart({ weeks: all }: { weeks: ChartWeek[] }) {
     <div className="lessons-box" style={{ containerType: "inline-size" }}>
       {/* Week buttons turn into plain numbers when a finger could not hit them. */}
       <style>{`@container (width < ${smallest(weeks, lessons, 4, 52)}px){${plain}}@media (width >= 48rem){@container (width < ${smallest(weeks, lessons, 8, 66)}px){${plain}}}`}</style>
-      <div className={`lessons ${box}`} style={{ "--max": steps * 30 } as CSSProperties}>
+      <div className={`lessons ${box}`} style={{ "--max": top } as CSSProperties}>
         <div className="lesson-scale" aria-hidden="true">
           {Array.from({ length: steps }, (_, step) => (
-            <span key={step} style={{ top: `${(step / steps) * 100}%` }}><i>{(steps - step) * 30} min</i></span>
+            <span key={step} style={{ top: `${(step / steps) * 100}%` }}><i>{(steps - step) * minutes} min</i></span>
           ))}
         </div>
         <div className="lesson-weeks" style={columns} aria-hidden="true">
@@ -89,7 +91,7 @@ export function LessonChart({ weeks: all }: { weeks: ChartWeek[] }) {
           </li>
         ))}
       </ul>
-      <p className="tabular mt-3 min-h-13 md:min-h-7">
+      <p className="tabular mt-3 min-h-13 md:min-h-7 lg:pr-40">
         {shown ? `Week ${shown.number}: ${shown.title}, ${facts(shown)}` : `Busiest week: week ${busiest.number}, ${duration(minutesIn(busiest))}.`}
       </p>
     </div>

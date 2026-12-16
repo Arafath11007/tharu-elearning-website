@@ -46,57 +46,63 @@ export default async function CoursePage({ params }: Props) {
             <Price course={course} />
             <a href="#ask" className="button mt-5">Ask about this course</a>
             <p className="type-small mt-2">You pay nothing on this site.</p>
-            <CourseFacts course={course} className="mt-8 hidden border-t border-rule pt-6 lg:block" />
+            <CourseFacts course={course} disclaimer={site.short_disclaimer} className="mt-8 hidden lg:block" />
           </div>
         </aside>
 
         <div className="lg:col-span-9">
-          {taught.length ? (
-            <section className="mt-12 md:mt-18" aria-labelledby="chart-title">
-              <h2 id="chart-title" className="type-section tabular">
-                {plural(course.lesson_count, "lesson")}, {duration(course.total_minutes)}
-              </h2>
-              <p className="mt-3 mb-8">Each bar is one lesson. Its height is how long it takes.</p>
-              <LessonChart
-                weeks={course.modules.map(({ slug: week, week_number, title, lessons }) => ({
-                  slug: week, number: week_number, title,
-                  lessons: lessons.map(({ kind, duration_minutes }) => ({ kind, duration_minutes })),
-                }))}
-              />
+          <section className="mt-12 md:mt-18" aria-labelledby="lessons-title">
+            <h2 id="lessons-title" className="type-section tabular">
+              {taught.length ? `${plural(course.lesson_count, "lesson")}, ${duration(course.total_minutes)}` : "Syllabus"}
+            </h2>
+            {taught.length ? (
+              <>
+                <p className="mt-3 mb-8">Each bar is one lesson. Its height is how long it takes.</p>
+                <LessonChart
+                  weeks={course.modules.map(({ slug: week, week_number, title, lessons }) => ({
+                    slug: week, number: week_number, title,
+                    lessons: lessons.map(({ kind, duration_minutes }) => ({ kind, duration_minutes })),
+                  }))}
+                />
+                <Syllabus
+                  weeks={course.modules.map((week) => ({
+                    slug: week.slug, number: week.week_number, title: week.title,
+                    facts: `${plural(week.lessons.length, "lesson")}, ${duration(week.lessons.reduce((sum, lesson) => sum + lesson.duration_minutes, 0))}`,
+                    panel: <LessonList summary={week.summary} lessons={week.lessons} />,
+                  }))}
+                />
+              </>
+            ) : (
+              <p className="mt-4">The syllabus is being prepared. <a href="#ask">Ask for the outline.</a></p>
+            )}
+          </section>
+          <CourseFacts course={course} disclaimer={site.short_disclaimer} className="mt-12 lg:hidden" across />
+
+          {course.outcomes.length ? (
+            <section className="section" aria-labelledby="outcomes-title">
+              <h2 id="outcomes-title" className="type-section">What you will be able to do</h2>
+              <ul className="mt-8 grid gap-x-6 md:grid-cols-2">
+                {course.outcomes.map((text, index) => <li key={index} className="type-item border-t border-rule pt-4 pb-6">{text}</li>)}
+              </ul>
             </section>
           ) : null}
-          <CourseFacts course={course} className="mt-8 border-y border-rule py-5 lg:hidden" across />
 
           <div className="section grid gap-x-6 gap-y-12 md:grid-cols-2 lg:grid-cols-[4fr_4fr_1fr]">
             <TextList title="Who it is for" items={course.who_for} />
             <TextList title={<span className="highlight">Who it is not for</span>} items={course.who_not_for} />
           </div>
-          <TextList title="What you will be able to do" items={course.outcomes} className="section" />
 
-          <section id="syllabus" className="section" aria-labelledby="syllabus-title">
-            <h2 id="syllabus-title" className="type-section">Syllabus</h2>
-            {course.modules.length ? (
-              <Syllabus
-                weeks={course.modules.map((week) => ({
-                  slug: week.slug, number: week.week_number, title: week.title,
-                  facts: `${plural(week.lessons.length, "lesson")}, ${duration(week.lessons.reduce((sum, lesson) => sum + lesson.duration_minutes, 0))}`,
-                  panel: <LessonList summary={week.summary} lessons={week.lessons} />,
-                }))}
-              />
-            ) : (
-              <p className="mt-4">The syllabus is being prepared. <a href="#ask">Ask for the outline.</a></p>
-            )}
-          </section>
-
-          <section className="section" aria-labelledby="study-title">
-            <h2 id="study-title" className="type-section">How you study</h2>
-            <p className="type-lead mt-4">{course.format}</p>
-            <Bullets items={course.format_details} />
-          </section>
-          <section className="section" aria-labelledby="before-title">
-            <h2 id="before-title" className="type-section">Before you start</h2>
-            <p className="read mt-4">{course.prerequisites}</p>
-          </section>
+          <div className="section grid gap-x-6 gap-y-12 md:grid-cols-2 lg:grid-cols-[5fr_4fr]">
+            <section aria-labelledby="study-title">
+              <h2 id="study-title" className="type-section">How you study</h2>
+              <p className="type-lead mt-4">{course.format}</p>
+              <Bullets items={course.format_details} />
+            </section>
+            <section aria-labelledby="before-title">
+              <h2 id="before-title" className="type-section">Before you start</h2>
+              <p className="read mt-4">{course.prerequisites}</p>
+            </section>
+          </div>
           {course.faqs.length ? (
             <section className="section" aria-labelledby="questions-title">
               <h2 id="questions-title" className="type-section mb-6">Questions about this course</h2>
@@ -112,7 +118,6 @@ export default async function CoursePage({ params }: Props) {
           courses={courses} selected={course.slug} site={site}
         />
       </section>
-      <p className="read mt-12">{site.short_disclaimer}</p>
     </div>
   );
 }
@@ -125,10 +130,10 @@ function Bullets({ items }: { items: string[] }) {
   );
 }
 
-function TextList({ title, items, className = "" }: { title: ReactNode; items: string[]; className?: string }) {
+function TextList({ title, items }: { title: ReactNode; items: string[] }) {
   if (!items.length) return null;
   return (
-    <section className={className}>
+    <section>
       <h2 className="type-section">{title}</h2>
       <Bullets items={items} />
     </section>

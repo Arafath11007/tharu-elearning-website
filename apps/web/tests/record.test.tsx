@@ -15,7 +15,7 @@ const milestone = (over: Partial<Milestone>): Milestone => ({
 });
 const NOW = Date.parse("2026-12-16T09:00Z");
 const show = (over: Partial<Profile>) =>
-  render(<TeacherRecord now={NOW} profile={{ years_trading: 12, milestones: [], credentials: [], ...over } as Profile} />);
+  render(<TeacherRecord now={NOW} profile={{ years_trading: 12, markets: [], milestones: [], credentials: [], ...over } as Profile} />);
 const rowOf = (title: string) => within(screen.getByRole("heading", { name: title }).closest("li")!);
 
 it("shows nothing that was typed into an empty slot", () => {
@@ -28,13 +28,13 @@ it("shows nothing that was typed into an empty slot", () => {
   });
   expect(container.innerHTML).not.toMatch(/leak/i);
   expect(container).not.toHaveTextContent("2014");
-  expect(rowOf("Certificate to be added").getByText("Nothing to check yet")).toBeVisible();
-  expect(screen.getAllByText("This is an empty slot, not a qualification.")).toHaveLength(2);
-  expect(screen.getByText(/Nothing here can be checked yet/)).toBeVisible();
+  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Career history to be added", "Certificate to be added"]);
+  expect(screen.getByText(/Nothing in this box is a qualification/)).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Experience" })).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
 });
 
-it("links an entry that has proof and counts it", () => {
+it("links an entry that has proof, and offers a copy of one that has not", () => {
   show({
     credentials: [
       credential({ issuer: "Test issuer", identifier: "42", issued_on: "2021-03-04", document_url: "/media/a.PDF", verify_url: "https://issuer.example" }),
@@ -47,8 +47,9 @@ it("links an entry that has proof and counts it", () => {
   expect(row.getByText(/issued 4 March 2021/)).toBeVisible();
   expect(row.getByRole("link", { name: "Open the document (PDF): Test certificate" })).toHaveAttribute("href", "/media/a.PDF");
   expect(row.getByRole("link", { name: "Check with the issuer: Test certificate" })).toHaveAttribute("rel", "noopener");
-  expect(rowOf("Unproved").getByText("Rajesh's own statement")).toBeVisible();
-  expect(screen.getByText("You can open or check the proof for 1 of 3 entries below.")).toBeVisible();
+  expect(rowOf("Unproved").getByRole("link", { name: "Ask Rajesh for a copy: Unproved" })).toHaveAttribute("href", "/contact");
+  expect(rowOf("Unproved").queryByText("You can check this")).toBeNull();
+  expect(screen.getByText(/Where there is a paper behind an entry/)).toBeVisible();
 });
 
 it("keeps an expired entry and says so", () => {
@@ -57,10 +58,19 @@ it("keeps an expired entry and says so", () => {
   expect(rowOf("Valid").getByText(/valid until 16 December 2026/)).toBeVisible();
 });
 
-it("keeps the trading statement when every list is empty, and hides empty groups", () => {
-  show({});
-  expect(screen.getByText("He says he has traded for 12 years.")).toBeVisible();
-  expect(screen.queryByRole("heading", { name: "Registrations" })).toBeNull();
+it("shows history without a file as it is, and one slot for each empty kind", () => {
+  show({ milestones: [milestone({}), milestone({ slug: "n", is_placeholder: true }), milestone({ slug: "o", is_placeholder: true })] });
+  expect(rowOf("Test job").queryByRole("link")).toBeNull();
+  expect(screen.getAllByText("Career history to be added")).toHaveLength(1);
+});
+
+it("states the years from the profile, and hides the box and groups with nothing in them", () => {
+  const { unmount } = show({});
+  expect(screen.getByRole("heading", { name: "I have traded Indian and US stocks for 12 years." })).toBeVisible();
+  expect(screen.getAllByRole("heading")).toHaveLength(1);
+  unmount();
+  show({ years_trading: 0 });
+  expect(screen.getByRole("heading", { name: "Experience and certificates" })).toBeVisible();
 });
 
 it("renders no testimonials section without testimonials", () => {

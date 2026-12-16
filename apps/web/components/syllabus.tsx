@@ -7,14 +7,11 @@ import { DisclosureIcon } from "./disclosure";
 export type SyllabusWeek = { slug: string; number: number; title: string; facts: string; panel: ReactNode };
 
 export function Syllabus({ weeks }: { weeks: SyllabusWeek[] }) {
-  const [open, setOpen] = useState<string[]>(() => weeks.slice(0, 1).map((week) => week.slug));
-  // Weeks opened by the visitor fade in. The first one is simply there.
-  const [touched, setTouched] = useState(false);
+  const [open, setOpen] = useState<string[]>([]);
   const all = open.length === weeks.length;
 
   useEffect(() => {
     const show = (slug: string) => {
-      setTouched(true);
       setOpen((now) => (now.includes(slug) ? now : [...now, slug]));
       requestAnimationFrame(() => {
         const button = document.getElementById(`${slug}-button`);
@@ -29,26 +26,22 @@ export function Syllabus({ weeks }: { weeks: SyllabusWeek[] }) {
   }, [weeks]);
 
   function toggle(slug: string) {
-    setTouched(true);
     setOpen((now) => (now.includes(slug) ? now.filter((other) => other !== slug) : [...now, slug]));
   }
 
   return (
     <>
       <button
-        type="button" className="text-button standalone needs-js"
-        onClick={() => {
-          setTouched(true);
-          setOpen(all ? [] : weeks.map((week) => week.slug));
-        }}
+        type="button" className="text-button standalone needs-js lg:-mt-10 lg:ml-auto lg:flex"
+        onClick={() => setOpen(all ? [] : weeks.map((week) => week.slug))}
       >
         {all ? "Close all weeks" : "Open all weeks"}
       </button>
-      <div className="border-b border-rule">
+      <ol aria-label="Syllabus" className="mt-2 border-b border-rule">
         {weeks.map((week) => {
           const isOpen = open.includes(week.slug);
           return (
-            <section key={week.slug} id={week.slug} className="scroll-mt-4 border-t border-rule" aria-labelledby={`${week.slug}-button`}>
+            <li key={week.slug} id={week.slug} className="scroll-mt-4 border-t border-rule">
               <h3>
                 <button
                   type="button" id={`${week.slug}-button`} aria-expanded={isOpen} aria-controls={`${week.slug}-lessons`}
@@ -62,14 +55,14 @@ export function Syllabus({ weeks }: { weeks: SyllabusWeek[] }) {
               </h3>
               <div
                 id={`${week.slug}-lessons`} hidden={!isOpen}
-                className="week-panel fade-open pb-6" data-opened={touched && isOpen ? "" : undefined}
+                className="week-panel fade-open pb-6" data-opened={isOpen ? "" : undefined}
               >
                 {week.panel}
               </div>
-            </section>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </>
   );
 }

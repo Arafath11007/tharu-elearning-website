@@ -1,15 +1,16 @@
 /* The learning path, the record, the lesson chart, time to finish and Rajesh's week. */
 @layer components {
   /* Learning path: 48 px for a week on phones */
-  .path-course { position: relative; display: grid; grid-template-columns: 88px minmax(0, 1fr); border-top: 1.5px solid var(--color-ink); min-height: calc(var(--weeks) * 48px); &:hover { background: var(--color-cobalt-wash); } }
+  .path-course { position: relative; display: grid; grid-template-columns: calc(var(--bar) + 12px) minmax(0, 1fr); --bar: 76px; border-top: 1.5px solid var(--color-ink); min-height: calc(var(--weeks) * 48px); &:hover { background: var(--color-cobalt-wash); } }
   .path-row:last-child .path-course:last-child { border-bottom: 1.5px solid var(--color-ink); }
   .path-bars { display: grid; grid-auto-rows: 48px; align-content: start; border-left: 1.5px solid var(--color-ink); }
-  .path-bar { align-self: center; height: 36px; width: calc(var(--m) / 60 / var(--hours) * 76px); background: var(--color-ink); }
+  .path-bar { align-self: center; height: 36px; width: calc(var(--m) / 60 / var(--hours) * var(--bar)); background: var(--color-ink); }
   .path-course[data-anywhere] .path-bars { border-left-style: dashed; }
   .path-course[data-anywhere] .path-bar { background: none; border: 1.5px solid var(--color-ink); border-left: 0; }
   .path-bar[style$=":0"], .path-bar[style$=": 0"] { border: 0; }
   .path-text { padding: 8px 0 16px 12px; }
   .path-scale { display: none; }
+  @media (width >= 48rem) { .path-course { --bar: 300px; grid-template-columns: 320px minmax(0, 1fr); } }
 
   @media (width >= 64rem) {
     .path-wide {
@@ -30,30 +31,41 @@
     }
   }
 
-  /* The record: claim, line, proof. The line is the state. */
+  /* The record: a claim, and a line to the paper behind it */
   .record-row { display: grid; border-top: 1px solid var(--color-rule); padding-block: 24px; }
-  .record-line { position: relative; height: 24px; margin: 8px 0 8px 16px; width: 0; border-left: 1.5px solid var(--color-cobalt); }
-  .record-row[data-state="statement"] .record-line { border-left-style: dashed; }
-  .record-row[data-state="empty"] .record-line { border-left-color: var(--color-control); height: 12px; margin-bottom: 20px; }
-  .record-row[data-state="proof"] .record-line { margin-bottom: 0; &::after { content: ""; position: absolute; left: -6.25px; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--color-cobalt); } }
-  .record-row[data-state="proof"] .record-proof { background: var(--color-sheet); border: 1.5px solid var(--color-cobalt); padding: 16px; }
-  .record-row[data-state="empty"] .record-proof { border: 1.5px dashed var(--color-control); padding: 16px; }
+  .record-line { position: relative; height: 24px; margin: 8px 0 0 16px; width: 0; border-left: 1.5px solid var(--color-cobalt);
+    &::after { content: ""; position: absolute; left: -6.25px; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--color-cobalt); }
+  }
+  .record-row[data-proof] .record-proof { background: var(--color-sheet); border: 1.5px solid var(--color-cobalt); padding: 16px; }
+  @media (width < 48rem) { .record-row:not([data-proof]) .record-proof { margin-top: 8px; } }
   @media (width >= 48rem) {
-    .record-row { grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); column-gap: 0; align-items: start; }
-    .record-line, .record-row[data-state] .record-line { width: auto; height: 0; border-left: 0; border-top: 1.5px solid var(--color-cobalt); margin: 13px 0 0; }
-    .record-row[data-state="statement"] .record-line { border-top-style: dashed; }
-    .record-row[data-state="empty"] .record-line { border-color: var(--color-control); width: 12px; }
-    .record-row[data-state="proof"] .record-line::after { left: auto; right: 0; bottom: auto; top: -6.25px; }
-    .record-row[data-state="statement"] .record-proof { padding-left: 16px; }
+    .record-row { grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); align-items: start; }
+    .record-row[data-plain] .record-claim { grid-column: 1 / -1; }
+    .record-row .record-proof { grid-column: 3; }
+    .record-line { width: auto; height: 0; border-left: 0; border-top: 1.5px solid var(--color-cobalt); margin: 13px 0 0; &::after { left: auto; right: 0; bottom: auto; top: -6.25px; } }
   }
   @media (width >= 64rem) {
     /* Claim in columns 1 to 5, line in 6 and 7, proof in 8 to 12 */
     .record-row { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; }
     .record-claim { grid-column: 1 / 6; }
-    .record-line { grid-column: 6 / 8; }
-    .record-proof { grid-column: 8 / 13; }
-    .record-row[data-state="empty"] .record-line { width: 48px; }
-    .record-row[data-state="proof"] .record-line { margin-right: -24px; }
+    .record-row[data-plain] .record-claim { grid-column: 1 / 9; }
+    .record-line { grid-column: 6 / 8; margin-right: -24px; }
+    .record-row .record-proof { grid-column: 8 / 13; }
+  }
+  .empty-slots {
+    display: grid; gap: 24px; margin-top: 48px; padding: 16px; border: 1.5px dashed var(--color-control);
+    li { padding-block: 8px; border-top: 1px solid var(--color-rule); color: var(--color-ink-muted); font-weight: 600; font-size: 1rem; line-height: 1.5rem; }
+    @media (width >= 48rem) { padding: 24px; ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-content: start; } }
+    @media (width >= 64rem) { grid-template-columns: 4fr 8fr; column-gap: 48px; ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  }
+
+  /* Who is teaching */
+  .teacher-facts {
+    border-bottom: 1px solid var(--color-rule);
+    > div { border-top: 1px solid var(--color-rule); padding-block: 12px; }
+    dt { color: var(--color-ink-muted); }
+    @media (width >= 48rem) { > div { display: grid; grid-template-columns: 144px minmax(0, 1fr); } ul { margin-block: -8px; } }
+    @media (width >= 64rem) { ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; } }
   }
 
   /* Lesson chart: columns are as wide as their number of lessons */
@@ -83,41 +95,53 @@
     &:hover { background: var(--color-cobalt-wash); color: var(--color-ink); }
   }
   .week-label { display: none; text-align: center; font-size: 0.875rem; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
-  .week-long { display: none; }
 
-  /* Time to finish: one cell is one week */
-  .cells { position: relative; height: 20px; margin-top: 4px; }
-  .cell { position: absolute; top: 0; left: calc(var(--i) * var(--pitch) * 1px); width: calc(var(--pitch) * 1px - 2px); height: 20px; background: var(--color-ink); opacity: 0; transition: opacity 200ms var(--ease-soft); transition-delay: var(--wait, 0ms); &[data-on] { opacity: 1; } @media (forced-colors: active) { &[data-on] { background: CanvasText; } } }
-  .cells-result { position: absolute; top: -4px; left: calc(var(--weeks) * var(--pitch) * 1px + 6px); padding-right: 6px; background: var(--row, var(--color-paper)); white-space: nowrap; z-index: 1; }
-  .course-row { position: relative; &:hover { --row: var(--color-cobalt-wash); background: var(--row); } }
-}
-
-/* Courses table and list */
-@layer components {
-  .courses-table {
-    display: none; width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left;
-    @media (width >= 64rem) { display: table; }
-    th, td { padding: 24px 16px 24px 0; vertical-align: top; font-weight: 400; }
-    @media (width >= 84rem) { th, td { padding-right: 24px; } }
-    th:last-child, td:last-child { padding-right: 0; }
-    thead th { padding-block: 8px; vertical-align: bottom; font-weight: 600; font-size: 1rem; line-height: 1.5rem; }
-    tbody tr { border-top: 1px solid var(--color-rule); }
-    tbody tr:last-child { border-bottom: 1px solid var(--color-rule); }
-    td { font-size: 0.875rem; line-height: 1.25rem; }
-    --pitch: var(--pitch-tight);
-    col { width: var(--tight); }
-    @media (width >= 84rem) { --pitch: var(--pitch-wide); col { width: var(--wide); } td { font-size: 1rem; line-height: 1.5rem; } }
-    tbody th { font-size: 1rem; line-height: 1.5rem; }
+  /* Courses: one list at every width. One cell is one week, on the same scale for every course. */
+  .filter { display: flow-root; legend { float: left; width: 4rem; padding-block: 10px; } @media (width < 48rem) { .segment { padding-inline: 12px; } } }
+  .pace {
+    margin-top: 16px;
+    .segments { width: 100%; margin-top: 16px; grid-template-columns: 1.9fr repeat(4, 1fr); }
+    .segment { min-height: 48px; padding: 0 4px; font: 600 1.125rem/1.5rem var(--font-heading); }
+    @media (width >= 48rem) {
+      .segments { width: auto; grid-template-columns: none; }
+      .segment { min-height: 56px; padding-inline: 24px; font-size: 1.375rem; line-height: 1.75rem; }
+    }
+    @media (width >= 84rem) {
+      display: grid; grid-template-columns: 396px minmax(0, 1fr); column-gap: 24px; align-items: end;
+      .segments { margin-top: 0; justify-self: start; }
+    }
+    legend { float: left; }
   }
-  .week-ticks { position: relative; display: block; height: 20px; font-size: 0.875rem; line-height: 1.25rem; font-weight: 400; color: var(--color-ink-muted); span { position: absolute; left: calc(var(--i) * var(--pitch) * 1px - 1px); transform: translateX(-50%); } }
-  .course-facts {
-    display: grid; column-gap: 24px;
-    @media (width >= 48rem) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); column-gap: 12px; padding-block: 4px; }
-    dt { font-weight: 600; }
+  .course-list { margin-top: 24px; border-bottom: 1.5px solid var(--color-ink); }
+  .course-row {
+    position: relative; display: grid; border-top: 1.5px solid var(--color-ink); padding-block: 24px 32px;
+    &:hover { background: var(--color-cobalt-wash); }
   }
-  .before-list { margin-top: 24px; @media (width >= 64rem) { margin-top: 48px; } }
-  .pace-control { width: 100%; @media (width < 30rem) { .segments { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); width: 100%; } .segment { padding-inline: 4px; } .segment:first-of-type { grid-column: 1 / -1; border-radius: 8px 8px 0 0; } .segment:nth-of-type(2) { margin-left: 0; border-radius: 0 0 0 8px; } .segment:nth-of-type(n + 2) { margin-top: -1px; } .segment:last-of-type { border-radius: 0 0 8px 0; } } }
+  .course-weeks { container-type: inline-size; margin-top: 20px; }
+  .cells, .cells-answer { --pitch: min(48px, var(--room, 100cqw) / var(--scale)); }
+  @supports (width: round(down, 1px, 1px)) { .cells, .cells-answer { --pitch: round(down, min(48px, var(--room, 100cqw) / var(--scale)), 1px); } }
+  .cells { position: relative; padding-top: 28px; }
+  .cell { position: absolute; top: 0; left: calc(var(--i) * var(--pitch)); width: calc(var(--pitch) - 2px); height: 28px; background: var(--color-ink); opacity: 0; transition: opacity 200ms var(--ease-soft); transition-delay: var(--wait, 0ms); &[data-on] { opacity: 1; } @media (forced-colors: active) { &[data-on] { background: CanvasText; } } }
+  .cells-answer { display: block; padding-block: 10px 4px; font: 700 2.125rem/2.25rem var(--font-display); letter-spacing: -0.005em; white-space: nowrap; }
+  .course-price { margin-top: 12px; }
+  .course-answers { margin-top: 12px; display: grid; gap: 12px 24px; dt { font-size: 0.875rem; line-height: 1.25rem; color: var(--color-ink-muted); } dd { font-size: 1rem; line-height: 1.5rem; } }
+  @media (width >= 48rem) {
+    .course-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; }
+    .course-price { grid-area: 1 / 2; margin-top: 0; }
+    .course-weeks, .course-answers { grid-column: 1 / -1; }
+    .course-weeks { --room: 540px; }
+    .cells { height: 40px; padding: 0; margin-bottom: 12px; }
+    .cell { height: 40px; }
+    .cells-answer { position: absolute; top: -4px; left: calc(var(--weeks) * var(--pitch) + 12px); padding: 0; font-size: 3rem; line-height: 3rem; transition: none; }
+    .course-answers { margin-top: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (width >= 84rem) {
+    .course-row { grid-template: auto 1fr / 396px minmax(0, 1fr) 120px; }
+    .course-name { grid-area: 1 / 1 / 3; }
+    .course-weeks { grid-area: 1 / 2; margin-top: 0; --room: 440px; }
+    .course-price { grid-area: 1 / 3; text-align: right; }
+    .course-answers { grid-area: 2 / 2 / auto / 4; grid-template-columns: 168px 144px minmax(0, 1fr); }
+  }
 
   /* Rajesh's week. Below 1024 the day runs down, from 1024 it runs across. */
   .day { position: relative; margin-top: 24px; font-size: 0.875rem; line-height: 1.125rem; }

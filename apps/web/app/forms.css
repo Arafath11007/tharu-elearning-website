@@ -22,6 +22,9 @@
   }
   .form-notice { display: flex; gap: 12px; margin-bottom: 32px; padding: 16px; border: 2px solid var(--color-ink); background: var(--color-marigold-wash); }
   .form-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  /* "You send this form" is done once it is sent. */
+  .enquiry-step { display: flex; gap: 12px; }
+  .enquiry:has(.sent) .enquiry-step:first-child { display: none; }
   .sent { animation: fade-in 200ms var(--ease-soft); }
   .sent-stroke { margin-top: 8px; path { stroke: var(--color-marigold); stroke-width: 8; stroke-dasharray: 1; animation: draw-line 350ms var(--ease-soft) 200ms backwards; } }
 }

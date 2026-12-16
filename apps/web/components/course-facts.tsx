@@ -12,7 +12,9 @@ export function Price({ course }: { course: CourseDetail }) {
   );
 }
 
-export function CourseFacts({ course, className, across = false }: { course: CourseDetail; className: string; across?: boolean }) {
+type Props = { course: CourseDetail; disclaimer: string; className: string; across?: boolean };
+
+export function CourseFacts({ course, disclaimer, className, across = false }: Props) {
   const aWeek = duration(roundTo15(course.total_minutes / course.duration_weeks));
   const facts = [
     ["Suggested pace", `${plural(course.duration_weeks, "week")}, about ${aWeek} a week`],
@@ -21,13 +23,18 @@ export function CourseFacts({ course, className, across = false }: { course: Cou
     ["Market", MARKET_LABEL[course.market]],
   ];
   return (
-    <dl className={`tabular ${across ? "grid gap-x-6 gap-y-4 md:grid-cols-4" : "space-y-4"} ${className}`}>
-      {facts.map(([label, value]) => (
-        <div key={label}>
-          <dt className="type-small text-ink-muted">{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className={className}>
+      <dl className={`tabular ${across ? "grid gap-x-6 gap-y-4 md:grid-cols-4" : "space-y-4 border-t border-rule pt-6"}`}>
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt className="type-small text-ink-muted">{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-6 border-t border-rule pt-4">
+        <p className="type-small read text-ink-muted">{disclaimer}</p>
+      </div>
+    </div>
   );
 }

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CourseComparison } from "@/components/course-comparison";
-import { getCourses, getProfile } from "@/lib/api/client";
+import { getCourses } from "@/lib/api/client";
 
 const INTRO = "Compare what each course covers, how long it takes and what it costs.";
 
 export const metadata: Metadata = { title: "Courses", description: INTRO, alternates: { canonical: "/courses" } };
 
 export default async function Courses() {
-  const [courses, { site }] = await Promise.all([getCourses(), getProfile()]);
+  const courses = await getCourses();
   const heading = (
     <>
       <h1 className="type-title">Courses</h1>
@@ -26,7 +26,6 @@ export default async function Courses() {
           <p><Link href="/contact" className="standalone">Ask a question</Link></p>
         </>
       )}
-      <p className="read mt-8">{site.short_disclaimer}</p>
     </div>
   );
 }

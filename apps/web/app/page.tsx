@@ -7,12 +7,17 @@ import { TeacherPhoto } from "@/components/teacher-photo";
 import { Testimonials } from "@/components/testimonials";
 import { getCourseDetails, getFaqs, getProfile } from "@/lib/api/client";
 import { EXAMPLES } from "@/lib/chart";
-import { paragraphs } from "@/lib/format";
+import { paragraphs, plural } from "@/lib/format";
 
 export const metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
   const [profile, courses, faqs] = await Promise.all([getProfile(), getCourseDetails(), getFaqs()]);
+  const facts = [
+    ["Experience", profile.years_trading ? `${plural(profile.years_trading, "year")} of trading` : null],
+    ["Markets", profile.markets.map((market) => market.title).join(", ")],
+    ["First rule", profile.approach[0]?.title],
+  ];
   return (
     <>
       <div className="graph-paper pb-12">
@@ -33,12 +38,27 @@ export default async function Home() {
 
       <section className="page mt-6 md:mt-12" aria-labelledby="teacher-title">
         <div className="cols">
-          <div className="max-w-60 md:col-span-3 md:max-w-none lg:col-span-4 lg:max-w-[330px]">
-            <TeacherPhoto {...profile} sizes="(min-width: 1024px) 330px, 240px" />
+          <div className="max-w-60 md:col-span-3 md:max-w-none lg:col-span-4">
+            <TeacherPhoto {...profile} sizes="(min-width: 1024px) 408px, (min-width: 768px) 255px, 240px" />
           </div>
-          <div className="mt-8 md:col-start-4 md:col-span-5 md:mt-0 lg:col-start-6 lg:col-span-6">
+          <div className="mt-8 md:col-start-4 md:col-span-5 md:mt-0 lg:col-start-6 lg:col-span-7">
             <h2 id="teacher-title" className="type-section">Who is teaching</h2>
             <p className="type-lead read mt-6">{paragraphs(profile.story)[0]}</p>
+            <dl className="teacher-facts mt-8">
+              {facts.map(([label, value]) => (value ? <div key={label}><dt>{label}</dt><dd className="type-item">{value}</dd></div> : null))}
+              {courses.length ? (
+                <div>
+                  <dt>Teaches</dt>
+                  <dd>
+                    <ul>
+                      {courses.map((course) => (
+                        <li key={course.slug}><Link href={`/courses/${course.slug}`} className="inline-flex min-h-11 items-center">{course.title}</Link></li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
             <p className="mt-4 flex flex-wrap gap-x-8">
               <Link href="/about" className="standalone">Read Rajesh&apos;s story</Link>
               <Link href="/about#record" className="standalone">See his experience and certificates</Link>

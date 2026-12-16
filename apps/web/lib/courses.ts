@@ -68,6 +68,8 @@ export function weeksToFinish(
 export const weekScale = (courses: Parameters<typeof weeksToFinish>[0][]) =>
   Math.max(1, ...courses.flatMap((course) => [course.duration_weeks, weeksToFinish(course, 1)]));
 
-/** One graph cell per week, or less when the scale passes 12 weeks. */
-export const cellPitch = (scale: number, width: number) =>
-  scale > 12 ? Math.floor(width / scale) : 24;
+/** The minutes axis of the lesson chart ends just above the longest lesson. */
+export function minutesAxis(longest: number): { step: number; top: number } {
+  const step = longest <= 40 ? 10 : longest <= 75 ? 15 : 30;
+  return { step, top: Math.ceil(longest / step) * step };
+}

@@ -137,7 +137,10 @@ export function ChartReplay() {
           <span className="replay-swap block" data-leaving={key === shown ? undefined : ""}>{example.title}</span>
         </h2>
         <p className="mt-2 lg:col-span-8 xl:col-span-9">Illustrative example, not a recommendation</p>
-        <p className="tabular mt-2 flex justify-between gap-6 lg:col-start-9 xl:col-start-10">
+        <p id={`${id}help`} className="needs-js font-semibold lg:col-span-8 xl:col-span-9">
+          Drag across the chart to replay it<span className="max-md:hidden">, day by day</span>
+        </p>
+        <p className="tabular mt-2 flex justify-between gap-6 lg:col-start-9 xl:col-start-10 lg:row-start-2">
           <span>Day {day}</span>
           <span>
             Closed at <Money amount={close} currency={example.currency} digits={2} />
@@ -146,7 +149,7 @@ export function ChartReplay() {
       </div>
 
       <div className="replay-swap" data-leaving={key === shown ? undefined : ""}>
-        <div className={`replay-body mt-4 xl:mt-9 ${intro ? "intro" : ""}`}>
+        <div className={`replay-body mt-4 xl:mt-8 ${intro ? "intro" : ""}`}>
           <div className="replay-plot chart-box">
             <div className="relative">
               <Chart example={example} day={day} />
@@ -163,7 +166,6 @@ export function ChartReplay() {
                   aria-valuetext={`Day ${day} of ${DAYS}, closed at ${money(close, example.currency, 2)}.${event < 0 ? "" : ` ${EVENT_NAMES[event]}.`}`}
                 />
               </div>
-              <p id={`${id}help`} className="type-small text-ink-muted">Drag to replay the chart</p>
             </div>
           </div>
 
