@@ -11,28 +11,37 @@ Choices made where the brief was silent. Newest at the bottom of each section.
 
 - **The losing trade is the India example, and it shows first.** Most visitors are in India, and it supports the risk-first message.
 - **The winning example shows no money made.** It gives the planned risk and the planned exit only, so it cannot read as a profit claim. Notes avoid "I bought", since the trades are invented.
-- **"One focal mark per screen" limits all marigold.** The brief allows both highlighter strokes and one focal mark; the stricter reading is simpler.
-- **Solid cobalt marks live time with Rajesh** in the timetable and the lesson chart, so marigold keeps one job.
-- **Form errors use ink, an icon and bold text,** with one highlighted summary. Loss red is for charts only.
 - **Expanding sections open at once and the content fades.** Animating height would break the "transform and opacity only" rule.
 - **The trading day runs from 6 am to 6 am IST,** so the US session is not split at midnight.
 - **The chosen weekday stands for its next date,** which settles New York's clock. This replaces the winter and summer toggle.
 - **The teacher area stays on About,** with anchors. His story and the proof for it answer one question, and a separate page would hold only empty slots for now.
 - **Rajesh's years of experience are stated as a fact, in the first person.** "I have traded Indian and US stocks for 12 years" shows whose words they are without casting doubt. The owner must confirm the number before launch.
-- **A line connects a credential to its proof when there is a document.** Without one, the page offers "Ask Rajesh for a copy". All empty slots share one marked box.
 - **Empty slots ignore what is typed in the admin.** The web app writes their text from the entry's kind, so a half-filled entry cannot look real.
 - **Example hours never produce a next live session.** They appear dashed and labelled.
 - **The stand-in photo has fixed alt text** ("Placeholder portrait, not Rajesh") and its caption sits inside the picture.
 - **Courses asks "How many hours a week do you have?"** Self-paced courses have no fixed length, so this answers the question a fixed number cannot.
 - **Home requests each course's details at build time,** to draw study time per week. This needs no new API field.
-- **Two fixed cuts of Bricolage Grotesque replace the variable file,** loaded with `next/font/local`. They add a condensed headline style and cut the font download from 139 KB to 64 KB.
-- **No menu button on phones.** Three short links fit beside the name at 360 px.
-- **The risk disclaimer on course pages sits in the price panel,** beside the price and button, and not again after the form. The Courses list relies on the footer.
 - **No GSAP.** Nothing in the plan is tied to scrolling.
-- **Amounts are set in Bricolage Grotesque.** Instrument Sans has no rupee sign.
-- **Courses keeps its tablet layout up to 1343 px.** From 1024 px the three planned columns leave too little room: "11 weeks" ran into the price.
 - **With doubled text on a phone, Rajesh's week is a written list.** The drawing has no room at that size, and the list says the same.
 - **The site's security policy allows inline scripts.** Next.js needs them for static pages; blocking them would mean rendering every visit. Scripts from other sites and requests to other sites are still blocked.
+
+## Redesign, 17 December 2026
+
+These replace earlier design choices. Reasons and rejected ideas are in `docs/design.md`, section 14.
+
+- **The idea is the cover sheet.** Rajesh hides the later days of a chart, so the hero does too. It replaces "sitting beside him while he marks up a chart".
+- **Dark ledger red for ink, turmeric as the only accent.** Both come from Indian account books. Cobalt, marigold, green and red are gone.
+- **Candles are hollow for rising and filled for falling.** No colour is needed to read them.
+- **Accent means the sheet, the main button, a planned loss, or live time with Rajesh.** Errors still use ink, an icon and bold text.
+- **Anek Latin and Schibsted Grotesk replace Bricolage Grotesque and Instrument Sans.** Both have the rupee sign, so the extra rupee font goes. Total 52 KB, down from 64.
+- **The chart opens on day 14 and uncovers to day 24.** The old slider covered all 24 days, but days 1 to 13 ask nothing of the visitor. The losing trade still comes first and says so.
+- **The sizing sum becomes an interactive panel on Home.** It is proof of what he teaches and needs no invented numbers about him.
+- **The header button replaces the Contact link.** Both went to the same page. There is still no menu button.
+- **The hero text stays still on load.** The owner asked for a staggered hero reveal. The candles do that; animating the headline would slow the first view on phones.
+- **Only bars enter on scroll.** The owner asked for section entrances. Bars growing show what they measure, and content never waits for scrolling.
+- **No shadcn parts are installed.** Native details, radios, ranges and selects cover every need and work without JavaScript.
+- **The price panel on course pages is no longer sticky.** The lesson chart now uses the full width. The risk disclaimer stays in that panel, beside the price.
+- **A line joins a credential to its proof when there is a document.** It is now ink. Without one, the page offers "Ask Rajesh for a copy".
 
 ## API and data
 

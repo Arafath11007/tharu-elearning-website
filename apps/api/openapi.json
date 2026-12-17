@@ -325,6 +325,46 @@
   },
   "components": {
     "schemas": {
+      "AnnouncementOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Plain text, up to 90 characters."
+          },
+          "link_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Label",
+            "description": "Up to 30 characters. Null without a link."
+          },
+          "link_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Path",
+            "description": "A page on this site, such as /courses."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "link_label",
+          "link_path"
+        ],
+        "title": "AnnouncementOut"
+      },
       "CourseDetail": {
         "properties": {
           "slug": {
@@ -1202,6 +1242,17 @@
             "type": "array",
             "title": "Testimonials"
           },
+          "announcement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnouncementOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when there is no bar to show."
+          },
           "site": {
             "$ref": "#/components/schemas/SiteOut"
           }
@@ -1226,6 +1277,7 @@
           "milestones",
           "credentials",
           "testimonials",
+          "announcement",
           "site"
         ],
         "title": "ProfileOut"

@@ -77,7 +77,13 @@ class UniqueSlug(Content):
 
 class Profile(UniqueSlug, Base):
     __tablename__ = "profiles"
-    __table_args__ = (one_of("status", STATUSES),)
+    __table_args__ = (
+        one_of("status", STATUSES),
+        CheckConstraint(
+            "(announcement_link_label IS NULL) = (announcement_link_path IS NULL)",
+            name="announcement_link",
+        ),
+    )
 
     name: Mapped[str]
     headline: Mapped[str]
@@ -92,6 +98,9 @@ class Profile(UniqueSlug, Base):
     approach: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
     markets: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
     class_steps: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
+    announcement_text: Mapped[str | None]
+    announcement_link_label: Mapped[str | None]
+    announcement_link_path: Mapped[str | None]
 
 
 class SiteSettings(UniqueSlug, Base):

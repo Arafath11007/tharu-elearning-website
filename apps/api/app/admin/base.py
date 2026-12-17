@@ -163,6 +163,8 @@ class ContentView(ModelView):
                 data[name] = value = value.replace("\r\n", "\n").replace("\x00", "").strip()
                 if not value and name in columns and not columns[name].nullable:
                     errors[name] = "Fill this in."
+                if not value and name in columns and columns[name].nullable:
+                    data[name] = None  # only spaces
                 if value and name in self.links and not is_web_link(value):
                     errors[name] = "Enter a full address starting with https://"
             elif isinstance(value, int) and name in columns and name != "sort_order":

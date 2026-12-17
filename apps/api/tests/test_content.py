@@ -30,7 +30,7 @@ DETAIL_KEYS = [
 PROFILE_KEYS = [
     "slug", "name", "headline", "short_bio", "story", "vision", "mission", "years_trading",
     "photo_url", "photo_alt", "photo_is_placeholder", "approach", "markets", "class_steps",
-    "schedule", "milestones", "credentials", "testimonials", "site",
+    "schedule", "milestones", "credentials", "testimonials", "announcement", "site",
 ]  # fmt: skip
 NOT_FOUND = {"code": "not_found", "message": "We could not find that.", "fields": []}
 
@@ -108,6 +108,12 @@ async def test_profile_has_the_contract_shape(client: AsyncClient, seeded: Async
         "document_url", "verify_url", "is_placeholder",
     ]  # fmt: skip
     assert body["testimonials"] == []
+    assert body["announcement"] == {
+        "text": "All four courses are recorded or mostly recorded, "
+        "so you can study at your own pace.",
+        "link_label": "Compare courses",
+        "link_path": "/courses",
+    }
     assert list(body["site"]) == [
         "site_name", "tagline", "contact_email", "contact_phone", "short_disclaimer",
     ]  # fmt: skip

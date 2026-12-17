@@ -58,6 +58,9 @@
       "body": "Some courses include live sessions with Rajesh. The course page tells you which ones do."
     }
   ],
+  "announcement_text": "All four courses are recorded or mostly recorded, so you can study at your own pace.",
+  "announcement_link_label": "Compare courses",
+  "announcement_link_path": "/courses",
   "schedule": [
     {
       "slug": "prep-india",
