@@ -16,3 +16,15 @@ for (const width of [320, 360, 375, 768, 1280, 1440]) {
     }
   });
 }
+
+test("the company list can be read with doubled text on a phone", async ({ page }) => {
+  await page.route(/tradingview/, (route) => route.abort());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const button = page.getByRole("button", { name: /^Company shown/ });
+  test.skip(!(await button.count()), "The market chart is switched off.");
+  await button.click();
+  const last = page.getByRole("option", { name: /^Walmart/ });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
+});

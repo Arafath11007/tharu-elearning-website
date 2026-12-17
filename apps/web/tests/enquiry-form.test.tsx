@@ -29,8 +29,8 @@ it("lists what to fix, moves focus there and clears a field as soon as it is rig
   expect(notice).toHaveFocus();
   expect(fetchMock).not.toHaveBeenCalled();
   const name = screen.getByLabelText("Your name");
-  expect(name).toHaveAccessibleDescription("Enter your name, at least 2 characters.");
-  await userEvent.click(screen.getByRole("link", { name: "Enter your name, at least 2 characters." }));
+  expect(name).toHaveAccessibleDescription("Enter your name, using 2 to 100 characters.");
+  await userEvent.click(screen.getByRole("link", { name: "Enter your name, using 2 to 100 characters." }));
   expect(name).toHaveFocus();
   await userEvent.type(name, "Asha");
   expect(name).not.toHaveAttribute("aria-invalid");

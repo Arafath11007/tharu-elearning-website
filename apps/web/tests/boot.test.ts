@@ -12,6 +12,7 @@ afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
   sessionStorage.clear();
+  delete root.dataset.scripts;
   delete root.dataset.loader;
   delete root.dataset.market;
   delete root.dataset.announcement;
@@ -56,4 +57,29 @@ it.each(["/privacy", "/no/such/page", "/about#week"])("shows %s without the load
   expect(root.dataset.loader).toBeUndefined();
   boot("/");
   expect(root.dataset.loader).toBeUndefined();
+});
+
+it("shows what works without scripts when one of the site's own does not arrive", () => {
+  boot("/");
+  const script = document.head.appendChild(document.createElement("script"));
+  script.src = "https://elsewhere.example/a.js";
+  script.dispatchEvent(new Event("error"));
+  expect(root.dataset.scripts).toBeUndefined();
+  script.src = "/_next/static/a.js";
+  script.dispatchEvent(new Event("error"));
+  expect(root.dataset.scripts).toBe("failed");
+  script.remove();
+});
+
+it("stops waiting after 15 seconds, unless the site has started", () => {
+  vi.useFakeTimers();
+  boot("/");
+  vi.advanceTimersByTime(14_000);
+  expect(root.dataset.scripts).toBeUndefined();
+  vi.advanceTimersByTime(1000);
+  expect(root.dataset.scripts).toBe("failed");
+  root.dataset.scripts = "run";
+  boot("/");
+  vi.advanceTimersByTime(15_000);
+  expect(root.dataset.scripts).toBe("run");
 });

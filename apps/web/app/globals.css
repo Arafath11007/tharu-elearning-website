@@ -123,6 +123,11 @@
 @keyframes draw-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 .only-without-js { display: none; }
+/* The boot script in lib/boot.ts sets this when JavaScript is on but the site's own scripts did not arrive. */
+[data-scripts="failed"] {
+  .only-without-js { display: block; }
+  .needs-js { display: none !important; }
+}
 @media (scripting: none) {
   .only-without-js { display: block; }
   .needs-js { display: none !important; }

@@ -10,6 +10,10 @@ import { useLayoutEffect } from "react";
 export function Arrivals() {
   const path = usePathname();
   useLayoutEffect(() => {
+    // The boot script waits for this before it decides that the site's scripts have failed.
+    document.documentElement.dataset.scripts = "run";
+  }, []);
+  useLayoutEffect(() => {
     if (!("IntersectionObserver" in window) || !matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
     const seen = (drawing: Element) => drawing.setAttribute("data-seen", "");
     const observer = new IntersectionObserver((entries) => {

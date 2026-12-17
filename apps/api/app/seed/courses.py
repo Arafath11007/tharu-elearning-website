@@ -42,7 +42,7 @@ COURSES: list[dict[str, Any]] = [
         ],
         "outcomes": [
             "Explain what a share is and why its price moves.",
-            "Follow an order from your broker to your demat account.",
+            "Follow an order from your broker to your demat account, where your shares are held.",
             "Choose between a market, limit and stop-loss order.",
             "Read a daily candlestick chart with volume.",
             "Work out the full cost of a trade before placing it.",
@@ -50,7 +50,7 @@ COURSES: list[dict[str, Any]] = [
         ],
         "format_details": [
             "Short recorded lessons you can pause and repeat.",
-            "One paper exercise or more each week, with Rajesh's notes to compare.",
+            "At least one paper exercise each week, with Rajesh's notes to compare.",
             "Study at the suggested pace or your own.",
             "No live sessions.",
             "Send questions by email.",
@@ -216,8 +216,8 @@ COURSES: list[dict[str, Any]] = [
     {
         "slug": "reading-price-action",
         "title": "Reading price action",
-        "summary": "Read trends, levels and breakouts from price and volume alone, then turn what you see "
-        "into a written plan.",
+        "summary": "Price action means how a share's price moves. Learn to read it on a chart, along with "
+        "volume, the number of shares traded, and turn what you see into a written plan.",
         "description": "Price action means reading the chart itself instead of relying on indicators. In "
         "this course you mark up historical charts from Indian and US markets, one day at a time, with "
         "the later days hidden.\n\n"
@@ -471,8 +471,8 @@ COURSES: list[dict[str, Any]] = [
     {
         "slug": "risk-and-position-sizing",
         "title": "Risk and position sizing",
-        "summary": "Decide how much you can lose, then let that number set the size of every trade. "
-        "Useful at any level and for either market.",
+        "summary": "Decide how much you could lose on a trade, then work out how many shares that allows. "
+        "This is called position sizing. It works the same way in both markets.",
         "description": "Most trading courses treat risk as the last chapter. This one is only about risk. "
         "You set a limit for a single trade, for a bad week and for everything you hold at once, and you "
         "learn the arithmetic that connects them.\n\n"
@@ -483,11 +483,12 @@ COURSES: list[dict[str, Any]] = [
         "delivery": "recorded_with_live",
         "duration_weeks": 3,
         "format": "Recorded lessons, with one live question session",
-        "prerequisites": "Basic arithmetic and what a stop-loss is. Take it before or after any other course.",
+        "prerequisites": "Basic arithmetic, and knowing that a stop-loss is the price at which you sell "
+        "if a share falls. New to shares? Take Market foundations first.",
         "who_for": [
             "You choose the number of shares by feel.",
             "One bad trade has undone weeks of careful ones.",
-            "You are new and want to learn limits before anything else.",
+            "You know how to buy a share and want to learn limits before you trade.",
         ],
         "who_not_for": [
             "You want to trade with borrowed money to recover a loss.",
@@ -633,8 +634,8 @@ COURSES: list[dict[str, Any]] = [
     {
         "slug": "us-stocks-from-india",
         "title": "US stocks from India",
-        "summary": "How a resident of India can reach US shares, and the remittance, tax and currency "
-        "questions to settle before sending any money.",
+        "summary": "How a person living in India can buy US shares, and the questions to settle first "
+        "about sending money abroad, tax and currency.",
         "description": "Buying a US share from India involves two countries, two currencies and two sets of "
         "rules. This course explains the route at a high level, so you know which questions to ask your "
         "bank, broker and chartered accountant.\n\n"
@@ -646,7 +647,7 @@ COURSES: list[dict[str, Any]] = [
         "delivery": "recorded",
         "duration_weeks": 5,
         "format": "Recorded lessons with checklists and worksheets",
-        "prerequisites": "The basic order types and working out a position size. Market foundations "
+        "prerequisites": "The basic order types, and working out how many shares to buy. Market foundations "
         "and Risk and position sizing cover these.",
         "who_for": [
             "You understand the Indian market and want to see what changes with the US.",

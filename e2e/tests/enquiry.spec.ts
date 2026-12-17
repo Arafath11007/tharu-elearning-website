@@ -91,7 +91,7 @@ test("keeps the answers when the API cannot be reached, then sends them", async 
   await page.route(ENDPOINT, (route) => route.abort());
   await fill(page, email);
   await send(page);
-  await expect(page.getByRole("group", { name: /Your message was not sent/ })).toBeFocused();
+  await expect(page.getByRole("group", { name: "We could not confirm that your message was sent." })).toBeFocused();
   await expect(page.getByLabel("Email")).toHaveValue(email);
   await expect(page.getByRole("checkbox")).toBeChecked();
 
@@ -106,5 +106,5 @@ test("a server error reads as not sent", async ({ page }) => {
   await page.route(ENDPOINT, (route) => route.fulfill({ status: 500, body: "<h1>oops</h1>" }));
   await fill(page, newEmail());
   await send(page);
-  await expect(page.getByRole("group", { name: /Your message was not sent/ })).toBeFocused();
+  await expect(page.getByRole("group", { name: "We could not confirm that your message was sent." })).toBeFocused();
 });

@@ -14,8 +14,8 @@ it("lists companies in alphabetical order, so none looks like a pick", () => {
 it("uses only exchanges that TradingView's free chart draws, and says how old each price is", () => {
   expect(COMPANIES.india.list.every(({ symbol }) => symbol.startsWith("BSE:"))).toBe(true);
   expect(COMPANIES.us.list.every(({ symbol }) => /^(NASDAQ|NYSE):/.test(symbol))).toBe(true);
-  expect(COMPANIES.india.note).toBe("End-of-day prices");
-  expect(COMPANIES.us.note).toBe("Prices delayed by about 15 minutes");
+  expect(COMPANIES.india.age).toBe("End-of-day prices");
+  expect(COMPANIES.us.age).toBe("Delayed about 15 minutes");
 });
 
 it("finds a company by the start of any word, or by its ticker", () => {

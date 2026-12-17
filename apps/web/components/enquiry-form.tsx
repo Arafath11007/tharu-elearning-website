@@ -82,7 +82,7 @@ export function EnquiryForm({ courses, selected = "", contactEmail }: Props) {
   return (
     // POST, so a press before the page is ready can never put personal details in the address.
     <form method="post" noValidate onSubmit={submit} onInput={recheck} className="form">
-      <noscript><p className="form-notice">Sending this form needs JavaScript. Turn it on in your browser, then load the page again.</p></noscript>
+      <p className="form-notice only-without-js">Sending this form needs JavaScript. Turn it on in your browser, then load the page again.</p>
       {outcome && (outcome.state !== "invalid" || wrong.length > 0) ? (
         <div ref={notice} tabIndex={-1} role="group" aria-labelledby="enquiry-notice" aria-describedby={outcome.state === "invalid" ? undefined : "enquiry-advice"} className="form-notice">
           {outcome.state === "invalid" ? (
@@ -106,7 +106,7 @@ export function EnquiryForm({ courses, selected = "", contactEmail }: Props) {
               </>
             ) : (
               <>
-                <p id="enquiry-notice" className="type-item">{limited ? "Too many messages came from your network." : "Your message was not sent."}</p>
+                <p id="enquiry-notice" className="type-item">{limited ? "Too many messages came from your network." : "We could not confirm that your message was sent."}</p>
                 <p id="enquiry-advice" className="mt-2">
                   {limited
                     ? `Wait ${outcome.minutes ? plural(outcome.minutes, "minute") : "a few minutes"}, then send again.`

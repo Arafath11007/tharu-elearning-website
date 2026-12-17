@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { LOADER_END } from "@/lib/boot";
 import { MarketDesk } from "@/components/market-desk";
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "performance"] });
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event("close")); };
@@ -14,6 +15,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   delete document.documentElement.dataset.market;
+  delete document.documentElement.dataset.loader;
 });
 
 const open = (enabled = true) => {
@@ -71,6 +73,41 @@ it("falls back to the practice chart after 15 seconds and can try again", () => 
   expect(screen.getByRole("button", { name: /^Company shown/ })).toHaveFocus();
 });
 
+it("gives up on a chart that loads but gets no prices", () => {
+  open();
+  says("tv-widget-load");
+  act(() => vi.advanceTimersByTime(7000));
+  says("tv-widget-load");
+  expect(plot()).toHaveAttribute("data-state", "loading");
+  act(() => vi.advanceTimersByTime(1000));
+  expect(plot()).toHaveAttribute("data-state", "practice");
+  expect(screen.getByRole("button", { name: "Try the market chart again" })).toBeVisible();
+});
+
+it("waits longer for prices when the chart itself was slow to load", () => {
+  open();
+  act(() => vi.advanceTimersByTime(12_000));
+  says("tv-widget-load");
+  act(() => vi.advanceTimersByTime(15_000));
+  expect(plot()).toHaveAttribute("data-state", "loading");
+  says("quoteUpdate");
+  act(() => vi.advanceTimersByTime(60_000));
+  expect(plot()).toHaveAttribute("data-state", "ready");
+});
+
+it("asks TradingView for nothing until the loader has gone", () => {
+  document.documentElement.dataset.loader = "";
+  open();
+  act(() => vi.advanceTimersByTime(5000));
+  expect(frame()).toBeNull();
+  delete document.documentElement.dataset.loader;
+  act(() => {
+    window.dispatchEvent(new Event(LOADER_END));
+    vi.advanceTimersByTime(300);
+  });
+  expect(frame()).not.toBeNull();
+});
+
 it("does not wait when the visitor is offline", () => {
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
   open();
@@ -88,7 +125,7 @@ it("chooses a company with the keyboard and follows it to its market", () => {
   fireEvent.keyDown(search, { key: "Enter" });
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(settings()).toMatchObject({ symbol: "NASDAQ:MSFT", theme: "dark", timezone: "America/New_York" });
-  expect(screen.getByText("Showing Microsoft. Prices delayed by about 15 minutes.")).toBeInTheDocument();
+  expect(screen.getByText("Showing Microsoft. Delayed about 15 minutes.")).toBeInTheDocument();
   expect(screen.getByRole("radio", { name: "US" })).toBeChecked();
 });
 

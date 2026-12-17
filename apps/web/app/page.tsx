@@ -64,8 +64,8 @@ export default async function Home() {
           <div className="band-head">
             <h2 id="trade-title" className="type-display">{profile.headline}</h2>
             <p className="text-ink-soft">
-              This is the first thing Rajesh teaches. A stop-loss is the price at which you sell if the share falls. Choose one, see how many
-              shares it allows, then uncover what happened.
+              This is the first thing Rajesh teaches. A stop-loss is the price at which you sell if the share falls. Each candle on the
+              chart is one day. Choose a stop-loss, see how many shares it allows, then uncover what happened.
             </p>
           </div>
           <PracticeTrade />

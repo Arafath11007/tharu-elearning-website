@@ -10,6 +10,8 @@ declare global {
 /** The pages that open on a coloured head, which the loader settles into */
 const LOADER_PAGES = /^\/(about|contact|courses(\/[^/]+)?)?$/;
 export const SEEN = "edufex:seen";
+/** Sent to the window when the loader has gone, or at once when there is none */
+export const LOADER_END = "edufex:loader-end";
 export const DISMISSED = "edufex:dismissed-announcement";
 
 const inScript = (value: string) => JSON.stringify(value).replaceAll("<", "\\u003c");
@@ -31,6 +33,10 @@ export const bootScript = (announcement = "") => `(() => {
   try {
     if (localStorage.getItem("${DISMISSED}") === ${inScript(announcement)}) root.dataset.announcement = "dismissed";
   } catch {}
+  // If a script of the site cannot load, or none has started after a while, show what works without them.
+  const noScripts = () => root.dataset.scripts ??= "failed";
+  addEventListener("error", ({ target }) => target instanceof HTMLScriptElement && target.src.startsWith(location.origin) && noScripts(), true);
+  setTimeout(noScripts, 15000);
   let seen = false;
   try {
     seen = !!sessionStorage.getItem("${SEEN}");
@@ -47,13 +53,15 @@ export const LOADER_SCRIPT = `(() => {
   const root = document.documentElement;
   const loader = document.querySelector(".loader");
   const head = document.querySelector("[data-head]");
-  if (!("loader" in root.dataset) || !head) return delete root.dataset.loader;
+  if (!("loader" in root.dataset) || !head) return void delete root.dataset.loader;
   const measure = () => loader.style.setProperty("--k", Math.min(1, head.getBoundingClientRect().bottom / innerHeight).toFixed(4));
   measure();
   document.fonts.ready.then(measure);
   const inputs = ["wheel", "touchstart", "pointerdown", "keydown"];
   const end = () => {
+    if (!("loader" in root.dataset)) return;
     delete root.dataset.loader;
+    dispatchEvent(new Event("${LOADER_END}"));
     for (const input of inputs) removeEventListener(input, skip);
   };
   const skip = () => {

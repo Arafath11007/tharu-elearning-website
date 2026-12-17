@@ -6,11 +6,10 @@ export type Company = { symbol: string; name: string };
  * TradingView's free chart has no NSE symbols, so the Indian ones are from the BSE.
  * Load a new symbol in the chart before adding it here.
  */
-export const COMPANIES: Record<Market, { title: string; age: string; note: string; list: Company[] }> = {
+export const COMPANIES: Record<Market, { title: string; age: string; list: Company[] }> = {
   india: {
     title: "India, BSE",
     age: "End-of-day prices",
-    note: "End-of-day prices",
     list: [
       { symbol: "BSE:ASIANPAINT", name: "Asian Paints" },
       { symbol: "BSE:AXISBANK", name: "Axis Bank" },
@@ -39,7 +38,6 @@ export const COMPANIES: Record<Market, { title: string; age: string; note: strin
   us: {
     title: "US, Nasdaq and NYSE",
     age: "Delayed about 15 minutes",
-    note: "Prices delayed by about 15 minutes",
     list: [
       { symbol: "NASDAQ:GOOGL", name: "Alphabet" },
       { symbol: "NASDAQ:AMZN", name: "Amazon" },

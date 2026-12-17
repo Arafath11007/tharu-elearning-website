@@ -26,7 +26,7 @@ The charts in the site's examples use invented names and synthetic prices. Cours
 
 ### The market chart
 
-The Home page can show a price chart supplied by TradingView. You choose the company. The list is in alphabetical order and is not a recommendation. Prices are delayed and may be wrong. Do not use them to make a trading decision.
+The Home page can show a price chart supplied by TradingView. It opens on the first company in an alphabetical list, and you can choose another. The list is not a recommendation. Prices are delayed and may be wrong. Do not use them to make a trading decision.
 
 ### US markets
 
@@ -44,14 +44,14 @@ EduFex is run by [legal name and address]. For questions about your data, write 
 
 ### What we collect
 
-When you send an enquiry we store:
+When you send a message through the form (an enquiry), we store:
 
 - your name and email address
 - your phone number, if you give it
 - the course you choose, if any
 - your question, if you write one
 - when you agreed to this and when you sent the form
-- a status showing whether we have replied
+- whether we have replied, and whether the email telling Rajesh about it was sent
 
 The form also has a hidden field that people cannot see. If it is filled in, we treat the message as spam and store nothing.
 

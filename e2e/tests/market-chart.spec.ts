@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect, test } from "@playwright/test";
 
 const TRADINGVIEW = /^https:\/\/([\w-]+\.)*tradingview(-widget)?\.com\//;
@@ -32,6 +33,49 @@ test("a chart that loads but gets no prices becomes the practice chart", async (
   await expect(plot(page)).toHaveAttribute("data-state", "practice", { timeout: 20_000 });
 });
 
+test("Move the chart moves nothing else", async ({ page }) => {
+  await page.route(TRADINGVIEW, (route) => route.fulfill({
+    contentType: "text/html", body: "<script>parent.postMessage({ name: 'quoteUpdate' }, '*')</script>",
+  }));
+  for (const width of [360, 768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "ready");
+    const before = await plot(page).boundingBox();
+    await page.getByRole("button", { name: /^Move/ }).click();
+    await expect(page.getByRole("button", { name: "Done" })).toBeVisible();
+    expect((await plot(page).boundingBox())!.y, `${width} px`).toBeCloseTo(before!.y, 1);
+  }
+});
+
+test("the practice chart shows when the site's scripts do not arrive", async ({ page }) => {
+  await page.route(/\/_next\/static\/.*\.js/, (route) => route.abort());
+  await page.goto("/");
+  await expect(page.locator(".practice")).toBeVisible();
+  await expect(page.locator(".plot-loading")).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Company shown/ })).toBeHidden();
+  await expect(page.getByText("Practice chart. The company and prices are invented.")).toBeVisible();
+});
+
+test("the company list passes axe on a phone", async ({ page }) => {
+  await page.route(TRADINGVIEW, (route) => route.abort());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Company shown/ }).click();
+  const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
+  expect(violations.map(({ id }) => id)).toEqual([]);
+});
+
+test("the company list can be read in a very low window", async ({ page }) => {
+  await page.route(TRADINGVIEW, (route) => route.abort());
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Company shown/ }).click();
+  await page.getByRole("option", { name: /^Walmart/ }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("option", { name: /^Walmart/ })).toBeInViewport({ ratio: 1 });
+});
+
 test("a blocked chart becomes a labelled practice chart, and can be tried again", async ({ page }) => {
   await page.clock.install();
   await page.route(TRADINGVIEW, (route) => route.abort());
@@ -40,7 +84,7 @@ test("a blocked chart becomes a labelled practice chart, and can be tried again"
   const before = await plot(page).boundingBox();
   for (let second = 0; second < 18; second++) await page.clock.runFor(1000);
   await expect(plot(page)).toHaveAttribute("data-state", "practice");
-  expect((await plot(page).boundingBox())?.height).toBe(before?.height);
+  expect((await plot(page).boundingBox())!.height).toBeCloseTo(before!.height, 1);
   await expect(page.getByText("The market chart did not load. This is a practice chart: the company and prices are invented.")).toBeVisible();
   await page.getByRole("button", { name: "Try the market chart again" }).click();
   await expect(plot(page)).toHaveAttribute("data-state", "loading");

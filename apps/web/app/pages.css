@@ -122,7 +122,7 @@
   /* Courses: the head follows the market filter, by the opacity of a night layer */
   .finder-head {
     > div { position: relative; isolation: isolate; background: var(--color-turmeric); &::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--color-ink); opacity: 0; transition: opacity 300ms var(--ease-soft); } &.on-ink::before { opacity: 1; } }
-    @media (width < 64rem) { > div { padding-block: 2rem; } }
+    @media (width < 64rem) { > div { padding-block: 2rem 1.25rem; } > :last-child { padding-block: 1.25rem 2rem; } }
     @media (width >= 64rem) { > :last-child { display: flex; align-items: end; } }
   }
   .finder {
@@ -233,7 +233,7 @@
   .day-band {
     position: relative; height: 7.5rem; overflow: clip; border-top: 1.5px solid var(--color-ink);
     background: linear-gradient(90deg, var(--color-turmeric) 50%, var(--color-ink) 0); font-size: 0.875rem; line-height: 1.25rem; white-space: nowrap;
-    span { position: absolute; left: var(--side); top: 0.5rem; + span { left: 50%; padding-left: 0.625rem; color: var(--color-white); } }
+    span { position: absolute; left: 0.75rem; top: 0.5rem; + span { left: 50%; padding-left: 0.625rem; color: var(--color-white); } }
     i { position: absolute; top: 2.25rem; height: 2.25rem; padding-left: 0.625rem; overflow: hidden; background: var(--color-ink); color: var(--color-white); line-height: 2.25rem; font-style: normal; font-weight: 600; + i { background: var(--color-turmeric); color: var(--color-ink); } }
     p { position: absolute; inset: auto 0 0; height: 2rem; padding-left: var(--side); background: var(--color-white); line-height: 2rem; font-weight: 600; }
     @media (width < 16rem) { span + span { display: none; } i { font-size: 0.625rem; } }

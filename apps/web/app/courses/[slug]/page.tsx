@@ -82,7 +82,7 @@ export default async function CoursePage({ params }: Props) {
             <>
               <div className="band-head">
                 <h2 id="lessons-title" className="type-display">{plural(course.lesson_count, "lesson")}, {duration(course.total_minutes)}</h2>
-                <p className="text-ink-soft">Each bar is one lesson, and its height is its length. Choose a week to read its lessons.</p>
+                <p className="text-ink-soft">Each bar is one lesson, and its height is its length. Open a week below to read its lessons.</p>
               </div>
               <LessonChart
                 weeks={taught.map(({ slug: week, week_number, lessons }) => ({

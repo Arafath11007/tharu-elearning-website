@@ -7,7 +7,7 @@ const LINKS = [["/courses", "Courses"], ["/about", "About"]] as const;
 
 export function SiteNav() {
   const path = usePathname();
-  const current = (href: string) => (path === href ? "page" : undefined);
+  const current = (href: string) => (path === href ? "page" : path.startsWith(`${href}/`) ? "true" : undefined);
   return (
     <nav aria-label="Main">
       {LINKS.map(([href, label]) => <Link key={href} href={href} aria-current={current(href)}>{label}</Link>)}

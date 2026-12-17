@@ -14,7 +14,7 @@
       }
       b {
         left: calc((var(--i) + 0.5) * 100% / var(--n) - 1px); width: 2px; transform: translateY(var(--y)) scaleY(calc(var(--h) * 2));
-        animation: loader-wick 240ms calc(var(--i) * 14ms) var(--ease-soft) both;
+        animation: loader-wick 240ms calc(var(--i) * 14ms) var(--ease-soft) both, loader-end 1ms 610ms both;
       }
       &[data-skip] { animation: loader-fade 120ms linear both; }
       @media (width < 48rem) { --n: 7; span:nth-of-type(n + 8) { display: none; } }

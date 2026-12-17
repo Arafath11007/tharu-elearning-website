@@ -65,3 +65,12 @@ test("no page moves while it loads, with the loader", async ({ page, browserName
     expect(shift, path).toBeLessThan(0.02);
   }
 });
+
+test("the headline keeps each market on one line from 1024 px", async ({ page }) => {
+  for (const [width, height] of [[1024, 768], [1280, 800], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const lines = await page.locator(".sky h1").evaluate((h1) => h1.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).lineHeight));
+    expect(Math.round(lines), `${width} px`).toBe(2);
+  }
+});

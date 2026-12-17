@@ -4,7 +4,14 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Company, Market } from "@/lib/companies";
 
 const HOST = "https://www.tradingview-widget.com";
-const GIVE_UP_MS = 15_000;
+
+/*
+ * How long to wait before the practice chart takes over. Measured from the frame's start: on a fast line it answers after
+ * 1 s and has prices after 2 s, on slow 4G after 8 s and 14 s. So the wait for prices grows with the wait for the answer.
+ */
+const ANSWER_MS = 15_000;
+const PRICES_MS = 8_000;
+const LONGEST_MS = 30_000;
 
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
 
@@ -41,27 +48,30 @@ export function MarketChart({ market, company, moving, onReady, onFail }: Props)
   const fail = useEffectEvent(onFail);
 
   useEffect(() => {
-    let drawn: ReturnType<typeof setTimeout> | undefined;
-    const giveUp = setTimeout(() => fail(), navigator.onLine ? GIVE_UP_MS : 0);
-    const ready = () => {
-      clearTimeout(giveUp);
-      drew();
+    const start = performance.now();
+    let answered = false;
+    let timer = setTimeout(() => fail(), navigator.onLine ? ANSWER_MS : 0);
+    const next = (then: () => void, ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(then, ms);
     };
     const onMessage = ({ source, data }: MessageEvent) => {
       if (source !== frame.current?.contentWindow) return;
       const text = typeof data === "string" ? data : JSON.stringify(data);
-      // The first price comes with the candles. Without one, the chart is given time to draw.
+      // The first price comes with the candles. A frame that loads but gets no prices stays empty, so that is a failure.
       if (text.includes("quoteUpdate")) {
         removeEventListener("message", onMessage);
-        clearTimeout(drawn);
-        drawn = setTimeout(ready, 150);
-      } else if (text.includes("tv-widget-load")) drawn ??= setTimeout(ready, 5000);
+        next(() => drew(), 150);
+      } else if (text.includes("tv-widget-load") && !answered) {
+        answered = true;
+        const waited = performance.now() - start;
+        next(() => fail(), Math.min(Math.max(PRICES_MS, waited * 1.5), LONGEST_MS - waited));
+      }
     };
     addEventListener("message", onMessage);
     return () => {
       removeEventListener("message", onMessage);
-      clearTimeout(giveUp);
-      clearTimeout(drawn);
+      clearTimeout(timer);
     };
   }, []);
 

@@ -2,16 +2,18 @@
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { LOADER_END } from "@/lib/boot";
 import { type Company, type Market, COMPANIES } from "@/lib/companies";
 import { CompanyPicker } from "./company-picker";
 import { MarketChart } from "./market-chart";
 
 const MARKETS: { market: Market; label: string }[] = [{ market: "india", label: "India" }, { market: "us", label: "US" }];
 
-/** Runs once the page has loaded and the browser is free, so the chart never competes with the first paint. */
+/** Runs once the page has loaded, the loader has gone and the browser is free, so the chart competes with neither. */
 function whenIdle(start: () => void): () => void {
   let stop = () => {};
   const wait = () => {
+    if ("loader" in document.documentElement.dataset) return addEventListener(LOADER_END, wait, { once: true });
     if ("requestIdleCallback" in window) {
       const id = requestIdleCallback(start, { timeout: 2000 });
       stop = () => cancelIdleCallback(id);
@@ -24,6 +26,7 @@ function whenIdle(start: () => void): () => void {
   else addEventListener("load", wait, { once: true });
   return () => {
     removeEventListener("load", wait);
+    removeEventListener(LOADER_END, wait);
     stop();
   };
 }
@@ -73,7 +76,7 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
   function choose(side: Market, next: Company) {
     setChosen((now) => ({ ...now, [side]: next }));
     show(side);
-    setAnnouncement(`Showing ${next.name}. ${COMPANIES[side].note}.`);
+    setAnnouncement(`Showing ${next.name}. ${COMPANIES[side].age}.`);
   }
 
   function fail() {
@@ -117,10 +120,11 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
               {moving ? "Done" : <>Move<span className="max-md:sr-only">&nbsp;the chart</span></>}
             </button>
             <p className="chart-note needs-js">
-              {MARKETS.map((side) => <span key={side.market} className={`for-${side.market}`}>{COMPANIES[side.market].note}</span>)}. An example to
-              explore, not a recommendation.{" "}
-              <span className="inline-block">Chart by <a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank">TradingView</a>.</span>{" "}
-              <Link href="/privacy#market-chart" className="inline-block">What TradingView receives</Link>
+              {MARKETS.map((side) => <span key={side.market} className={`for-${side.market}`}>{COMPANIES[side.market].age}</span>)}. An example, not a
+              recommendation.{" "}
+              <span className="md:inline-block">Chart by <a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank">TradingView</a>.</span>{" "}
+              {/* A phone has no room for this one. The company list has it too. */}
+              <Link href="/privacy#market-chart" className="inline-block max-md:hidden">What TradingView receives</Link>
             </p>
           </>
         )}

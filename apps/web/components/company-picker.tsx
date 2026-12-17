@@ -82,8 +82,8 @@ export function CompanyPicker({ market, chosen, onChoose, onClose }: Props) {
         />
         <p className="sr-only" role="status">{typed ? count : ""}</p>
       </div>
-      {/* The list scrolls with the arrow keys from the field above, so it does not need a tab stop of its own. */}
-      <div className="company-scroll" tabIndex={-1}>
+      {/* A tab stop of its own, so a keyboard can scroll the list without choosing. */}
+      <div className="company-scroll" role="group" aria-label="List of companies" tabIndex={0}>
         <div id="companies" role="listbox" aria-label="Companies">
           {groups.map(({ side, title, age, found }) => (
             <div key={side} role="group" aria-labelledby={`companies-${side}`}>

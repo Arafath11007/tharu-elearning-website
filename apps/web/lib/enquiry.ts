@@ -7,7 +7,7 @@ export const MESSAGE_LIMIT = 2000;
 
 /** In the order they appear, with what to say when a field is wrong. */
 export const FIELD_ERRORS = {
-  name: "Enter your name, at least 2 characters.",
+  name: "Enter your name, using 2 to 100 characters.",
   email: "Enter an email address like name@example.com.",
   phone: "Enter 7 to 15 digits, or leave this blank.",
   course_slug: "Choose a course from the list.",
