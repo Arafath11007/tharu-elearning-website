@@ -11,6 +11,27 @@ test("the real chart draws and is credited", async ({ page }) => {
   await expect(page.locator(".chart-note").filter({ visible: true })).toContainText("not a recommendation");
 });
 
+test("Move the chart lets the visitor reach the chart, and Done gives the page back", async ({ page }) => {
+  await page.goto("/");
+  await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 25_000 });
+  await plot(page).evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+  const under = () => plot(page).evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.tagName;
+  });
+  expect(await under()).not.toBe("IFRAME");
+  await page.getByRole("button", { name: /^Move/ }).click();
+  await expect.poll(under).toBe("IFRAME");
+  await page.getByRole("button", { name: "Done" }).click();
+  expect(await under()).not.toBe("IFRAME");
+});
+
+test("a chart that loads but gets no prices becomes the practice chart", async ({ page }) => {
+  await page.routeWebSocket(/tradingview/, (socket) => socket.close());
+  await page.goto("/");
+  await expect(plot(page)).toHaveAttribute("data-state", "practice", { timeout: 20_000 });
+});
+
 test("a blocked chart becomes a labelled practice chart, and can be tried again", async ({ page }) => {
   await page.clock.install();
   await page.route(TRADINGVIEW, (route) => route.abort());

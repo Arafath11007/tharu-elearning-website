@@ -1,8 +1,65 @@
 # Design review
 
+**Current decision for the redesign: v2 gate fails (17 December 2026), on five small layout fixes: V1 to V5.** Everything else passes. After those fixes only the checks under "Recheck" are needed. The sign-off of 16 December, further down, is for the earlier design.
+
+## v2 gate
+
+Checked at http://localhost:3000, commit `ac3f7ee`, in Chromium. Fixes marked "tested" were tried as injected CSS on the running site. Nothing in `apps/` was changed.
+
+### Must fix before release
+
+| ID | Page | Width | Problem | Exact fix | Severity |
+|---|---|---|---|---|---|
+| V1 | Every page with the loader | All, worst at 390 | From about 700 to 1000 ms, thin wicks hang below the settling blocks and cross the company name, the note and the links. They look like a drawing fault. **Decision: hide them** | `motion.css`, `.loader b`: `animation: loader-wick 240ms calc(var(--i) * 14ms) var(--ease-soft) both, loader-end 1ms 610ms both;`. At 610 ms the bodies fill the screen, so nothing is seen to vanish. Tested | Should fix |
+| V2 | Home, US practice chart | 1024 to 1440, also phones | "Buying price $168" runs 35 px past the plot at 1440 and into the 165 and 170 axis numbers. Below 1024 the label covers candles | `home.css`: replace the `.for-us .mark-entry span` rule, and put it **after** `.mark-entry span`: `.for-us .mark-entry span { left: auto; right: 0; top: 0.375rem; padding: 0; @media (width < 48rem) { right: -2.25rem; } }`. The label then sits under its own line, inside the plot. Tested at 320 to 1920: no axis number is touched. At 1024, 1200 and on phones it trims the foot of one or two candles, which is acceptable | Should fix |
+| V3 | Home, first screen | About 1510 and up, and 1024 to about 1330 | The headline breaks into three lines and leaves "night." alone. At 1920 x 1080 the chart starts at 637 instead of 482 | `home.css`, `.sky h1` from 64rem: `font-size: min(8.9vw, 17svh, 8.25rem, (100vw - 32.5rem) / 6.95);`. Two lines at 1024, 1200, 1279, 1440 and 1920. Tested | Should fix |
+| V4 | Home, first screen, chart on | 320 and 390 | The note takes four or five lines. The chart starts at 555 (India) and 575 (US) at 390 | Keep the row: Move on the left, note on the right. Below 48rem hide the "What TradingView receives" link in the note, because the company list has the same link: `.chart-note > a[href^="/privacy"] { @media (width < 48rem) { display: none; } }`. Shorten the note to "End-of-day prices. An example, not a recommendation. Chart by TradingView." and, for the US, "Delayed about 15 minutes. An example, not a recommendation. Chart by TradingView." Result: three lines, and the chart starts at **536** in both markets at 390 (622 at 320, from 642 and 661). Data age, "not a recommendation" and credit all stay. Tested. `strategist` to confirm the wording | Should fix |
+| V5 | Contact, hours strip | About 1800 and up | "6 am" follows the page margin but the bars follow the window. At 1920 the Mumbai bar starts at 260 and "6 am" at 304, so Mumbai seems to open before 6 am | `pages.css`, `.day-band`: change `span { left: var(--side)` to `span { left: 0.75rem`. "6 pm" already works this way, and so does the hours section on Home. Not tested | Should fix |
+
+### Can follow release
+
+| ID | Page | Width | Problem | Exact fix | Severity |
+|---|---|---|---|---|---|
+| V6 | Home, chart on | 768 | The note is squeezed into a narrow column of five lines beside the controls | `.chart-note { @media (48rem <= width < 64rem) { flex-basis: 100%; } }`. It costs 17 px for India at 1023 and saves 22 px for the US at 768. Tested | Polish |
+| V7 | Home, India practice chart | 320 to 390 | The end of "Buying price ₹412" touches the 420 axis number | `.mark-entry span` below 64rem: `left: calc(100% - 2rem)`. Clear at 390 and 360. At 320 it still touches, so hide that one number there. Tested | Polish |
+| V8 | Home, loader | 390 and 1440, 4x slower CPU | Frames are late while the page starts: eight or more, the worst 167 ms, some during the settle. The prototype had two or three | Start the TradingView script only after the loader ends (1100 ms, or at once when there is no loader), then measure again. The long tasks at 300 to 740 ms are mostly React starting, so this may help only in part | Polish |
+| V9 | Courses, India or US chosen | Below 1024 | Both head panels have the same colour, so their two paddings make a gap of about 80 px between heading and text | When a market is chosen, set the second panel's `padding-top` to 0 below 64rem | Polish |
+| V10 | Course pages | All | "Courses" has no underline, as it has in the prototype. `design.md` asks for it only on the current page, so this is not a fault | Optional: in `site-nav.tsx` give `/courses` `aria-current="true"` when the path starts with `/courses/`, and style it the same | Polish |
+| V11 | Reading price action | 390 | "Choose a week to read its lessons" stands above plain numbers, because the links hide when a week is narrower than 44 px. The list below works | Say "Open a week below to read its lessons." in every case | Polish |
+| V12 | Home, practice trade | 390 | The focus ring on the stop-loss slider touches the "Your stop-loss" label | Add 0.5rem above the slider | Polish |
+
+**Open, not a layout matter:** TradingView's US chart shows a "Pre" or "Overnight" price beside delayed prices, and its age is not proven. See M2 in `docs/redesign/message-review.md`. The market chart stays off in production until that is settled.
+
+### Motion on the inner pages: pass
+
+At 4x slower CPU, 1440 and 390: scroll frames 17 ms at the 95th percentile and none late, except one 50 ms frame on About at 1440. Layout shift 0 (404 page 0.004). Largest paint 124 to 280 ms, on this computer. While an inner page loads, the worst frame is 100 to 150 ms.
+
+Home with TradingView: 17 ms at 390. At 1440 it is 33 ms, with two or three frames of 50 to 67 ms. Acceptable.
+
+### Passed
+
+- **Layout:** 15 pages at 320, 390, 768, 1024, 1440 and 1920. No sideways scroll, no page error. The pages match the prototypes, apart from the findings above.
+- **Accessibility:** axe finds nothing on the 15 pages at 390 and 1440. Focus is visible on every stop in five pages. All links and buttons on four pages change on hover, except the logo and the current page.
+- **Market chart:** ready in 1.8 to 2.4 s, one frame only. With TradingView blocked, the practice chart and its message appear, and "Try the market chart again" loads the chart and moves focus to the company button.
+- **Company list, practice trade, filters:** keyboard, focus return, no-match text, sums and web address are correct.
+- **Form:** errors, sent, too many, server error and offline, at 1440 and 390. Requests were stopped in the browser, so no enquiry was stored.
+- **Reduced motion:** no loader and no running animation on five pages. **No JavaScript:** practice chart, courses and text are there, and the form says what it needs.
+
+### Not checked
+
+Safari, Firefox, real phones and a screen reader. The site setting that turns the market chart off was not switched; the blocked chart and the page without JavaScript were used instead.
+
+### Recheck
+
+V1 at 390, frames at 700 to 1000 ms. V2 at 390, 1024 and 1440. V3 at 1024, 1440 and 1920. V4 at 390, both markets. V5 at 1440 and 1920. Update `design.md` and `v2-motion.md` with the accepted values.
+
+---
+
+# Earlier design: gate 2
+
 > P5, P6 and P7 were done by the lead in web build `inLTVFCZkwXkDxjg8Jqn0`, after the sign-off, and checked at 375, 1024 and 1440.
 
-**Current decision: Gate 2 passes** (round 2, 16 December 2026). Signed for commit `777098c`, web build `Bg1tFvcs2cSbZ3aQq9qvL`. Round 1 is kept below.
+**Decision for the earlier design: Gate 2 passes** (round 2, 16 December 2026). Signed for commit `777098c`, web build `Bg1tFvcs2cSbZ3aQq9qvL`. Round 1 is kept below.
 
 ## Round 2
 

@@ -1,6 +1,8 @@
 # Legal copy
 
-**Needs legal review.** These are drafts for a lawyer to correct. They are not legal advice and must not go live as they are. `[ ]` marks a blank that only the owner can fill; show blanks on the page as they are, never guess them.
+**Needs legal review.** These are drafts for a lawyer to correct. They are not legal advice and must not go live as they are. `[ ]` marks a blank that only the owner or a lawyer can fill; show blanks on the page as they are, never guess them.
+
+The site shows this text from `apps/web/content/legal.ts`. Change both together. Last matched on 17 December 2026. Wording still to change is in `docs/redesign/message-review.md`.
 
 Each page starts with the box: "Draft text. Needs legal review before this site goes live."
 
@@ -21,6 +23,10 @@ EduFex does not promise returns, income or success. What you decide to do with y
 ### Examples
 
 The charts in the site's examples use invented names and synthetic prices. Courses may use historical prices. Both are for learning only.
+
+### The market chart
+
+The Home page can show a price chart supplied by TradingView. You choose the company. The list is in alphabetical order and is not a recommendation. Prices are delayed and may be wrong. Do not use them to make a trading decision.
 
 ### US markets
 
@@ -57,9 +63,30 @@ We use these details only to answer your enquiry, with your consent. We do not s
 
 To stop the form being flooded, the server keeps your IP address in memory for a short time and counts your attempts. It is not saved with your enquiry. [Hosting provider's own logs: to be confirmed.]
 
-### Cookies
+### The market chart on the Home page
 
-This site sets no advertising or tracking cookies. [Confirm again before launch, and whenever analytics is added.]
+Link target: `#market-chart`
+
+The Home page can show a price chart from TradingView, a separate company. When the chart is on, your browser gets it directly from TradingView. This starts when you open the Home page, before you choose a company.
+
+TradingView then receives:
+
+- your IP address
+- the address of the page you are on
+- the company shown on the chart, including any you choose
+- details that browsers send with every request, such as your browser type
+
+TradingView decides how it uses these details. Its [privacy policy](https://www.tradingview.com/privacy-policy/) explains this. Your details may be handled outside India. [Countries, and TradingView's role under Indian law: lawyer to confirm.]
+
+We do not receive or keep a record of the company you choose. We do not send TradingView anything you write in the enquiry form.
+
+When the chart is off, or your browser blocks it, the page shows a practice chart with invented prices.
+
+### Cookies and storage in your browser
+
+This site sets no advertising or tracking cookies. It may remember in your browser that you closed the announcement or have seen the opening animation. That note stays on your device.
+
+TradingView's chart may set its own cookies or store data in your browser. [List what it stores, after testing the live site. Lawyer to say whether consent is needed first.]
 
 ### Who can see it
 
@@ -120,3 +147,12 @@ Rajesh explains how to pay by email. Ask for the refund terms in writing before 
 ### Refund terms for courses
 
 [Owner to decide: whether refunds are offered, for how long, what happens once lessons have been opened, and how to ask.]
+
+## Other text for the lawyer (needs legal review)
+
+This text is outside the four legal pages.
+
+- **Consent box on the form:** "I agree that EduFex may store these details and use them to answer my message."
+- **Risk note,** in the footer of every page and beside each course price and form. It is edited in the admin: "Trading involves risk, and you can lose money. EduFex teaches how markets and risk work. It does not give investment advice, tips, or buy or sell recommendations, and it promises no returns. Examples are for learning only."
+- **Beside the market chart:** "End-of-day prices." (India) or "Prices delayed by about 15 minutes." (US), then "An example to explore, not a recommendation. Chart by TradingView. What TradingView receives"
+- **Beside the practice chart:** "Practice chart. The company and prices are invented. An example, not a recommendation."
