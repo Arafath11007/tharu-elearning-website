@@ -1,6 +1,6 @@
 # Home, version 2
 
-Prototype: `home-v2.html`. Screenshots: `v2-*.png`. Not approved yet, so `docs/design.md` is unchanged.
+Prototype: `home-v2.html`. Screenshots: `v2-*.png`. Approved. `docs/design.md` is now the specification; this file records how we got there.
 
 ## Direction: day and night
 
@@ -36,11 +36,11 @@ Type: Anek Latin again, now narrower and heavier (width 90, weight 800), because
 
 | Section | Rule |
 |---|---|
-| First screen | Nothing from Rajesh on the market chart. Its data age is always beside it. The chart ignores scrolling until "Explore" or a tap |
+| First screen | Nothing from Rajesh on the market chart. Its data age is always beside it. The chart ignores scrolling until "Move the chart" or a tap |
 | Company list | 22 Indian and 22 US companies, alphabetical. The first name in each list opens. All 44 were loaded and drew |
 | Rajesh | His words are the largest thing. The stand-in photo stays 320 wide and labelled |
 | Practice trade | The visitor places the stop-loss, then uncovers the days. The yellow box is as wide as the shares and as tall as the risk per share |
-| How a course works | One chart, four stages, in order |
+| How a course works | One price line runs through four steps. Before, it was four equal columns with four small charts, which read as a template |
 | Courses | Bar height is minutes, width is weeks, one scale. The chosen course opens its real syllabus |
 | Hours | The day split in two at 6 pm. Times come from `America/New_York` |
 | Close | Night carries on into the footer |
@@ -51,7 +51,7 @@ The practice chart is in the page from the start and shows without JavaScript, w
 
 The page knows the chart has drawn from messages TradingView's frame sends (`tv-widget-load`, `quoteUpdate`). These are **not documented**. If they change, visitors get the practice chart, so a test should watch for it.
 
-## If approved, `docs/design.md` must change
+## What `docs/design.md` had to change (done)
 
 1. Sections 1 and 2: day and night replaces the cover sheet; new tokens. "One accent mark" becomes "turmeric is a ground or a planned loss".
 2. Section 3: the new display file.
