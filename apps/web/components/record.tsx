@@ -8,13 +8,13 @@ type Kind = Milestone["kind"] | Credential["kind"];
 
 /** An empty slot's text comes from its kind. Whatever was typed in the admin is ignored. */
 const EMPTY_SLOT: Record<Kind, string> = {
-  career: "Career history to be added",
-  teaching: "Teaching history to be added",
-  registration: "Registration to be added",
-  certificate: "Certificate to be added",
-  education: "Education to be added",
-  membership: "Membership to be added",
-  record: "Documents to be added",
+  career: "Career history",
+  teaching: "Teaching history",
+  registration: "Registration",
+  certificate: "Certificate",
+  education: "Education",
+  membership: "Membership",
+  record: "Documents",
 };
 const KIND: Record<Kind, string> = {
   career: "Career", teaching: "Teaching", registration: "Registration", certificate: "Certificate",
@@ -90,86 +90,61 @@ export function TeacherRecord({ profile, now }: { profile: Profile; now: number 
   const { years_trading, markets } = profile;
 
   return (
-    <section id="record" className="section page scroll-mt-6" aria-labelledby="record-title">
-      <h2 id="record-title" className={years_trading ? "type-display max-w-[1036px]" : "type-section"}>
+    <section id="record" className="record page" aria-labelledby="record-title">
+      <h2 id="record-title" className="type-display">
         {years_trading ? `I have traded Indian and US stocks for ${plural(years_trading, "year")}.` : "Experience and certificates"}
       </h2>
-      {markets.length ? (
-        <div className="cols mt-8 gap-y-8 md:mt-12">
-          {markets.map((market) => (
-            <div key={market.market} className="md:col-span-4 lg:col-span-6">
-              <h3 className="type-item">{market.title}</h3>
-              <p className="read mt-2">{market.body}</p>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      {real.some((entry) => entry.links.length) ? (
-        <p className="read mt-12">Where there is a paper behind an entry, you can open it here.</p>
-      ) : null}
-      {GROUPS.map((group) => {
-        const rows = real.filter((entry) => group.kinds.includes(entry.kind));
-        return rows.length ? (
-          <section key={group.title}>
-            <h3 className="type-item mt-12 mb-2">{group.title}</h3>
-            <ul>{rows.map((entry) => <RecordRow key={entry.id} entry={entry} />)}</ul>
-          </section>
-        ) : null;
-      })}
-
-      {emptyKinds.length ? (
-        <div className="empty-slots">
-          <div>
+      <div className="space-y-6 lg:space-y-10">
+        {markets.map((market) => (
+          <div key={market.market}>
+            <h3 className="type-item">{market.title}</h3>
+            <p className="mt-2 max-w-[30em] text-mute">{market.body}</p>
+          </div>
+        ))}
+        <p className="type-small max-w-[30em] text-mute">
+          Trading results are not shown. Past results say little about what you would make or lose.
+        </p>
+      </div>
+      <div className="space-y-10">
+        {real.some((entry) => entry.links.length) ? <p>Where there is a paper behind an entry, you can open it here.</p> : null}
+        {GROUPS.map((group) => {
+          const rows = real.filter((entry) => group.kinds.includes(entry.kind));
+          return rows.length ? (
+            <section key={group.title}>
+              <h3 className="type-item mb-3">{group.title}</h3>
+              <ul>{rows.map((entry) => <RecordRow key={entry.id} entry={entry} />)}</ul>
+            </section>
+          ) : null;
+        })}
+        {emptyKinds.length ? (
+          <div className="not-published">
             <h3 className="type-item">Not published yet</h3>
             <p className="mt-2">Rajesh&apos;s history and papers will go here. Nothing in this box is a qualification.</p>
+            <ul>{emptyKinds.map((kind) => <li key={kind}>{EMPTY_SLOT[kind]} <span>to be added</span></li>)}</ul>
           </div>
-          <ul>{emptyKinds.map((kind) => <li key={kind}>{EMPTY_SLOT[kind]}</li>)}</ul>
-        </div>
-      ) : null}
-      <p className="type-small read mt-4 text-mute">
-        Trading results are not shown. Past results say little about what you would make or lose.
-      </p>
+        ) : null}
+      </div>
     </section>
   );
 }
 
 function RecordRow({ entry }: { entry: Entry }) {
-  const proof = entry.links.length > 0;
-  const details = entry.details.filter(Boolean);
+  const of = <span className="sr-only">: {entry.title}</span>;
   return (
-    <li className="record-row" data-proof={proof ? "" : undefined} data-plain={proof || entry.onRequest ? undefined : ""}>
-      <div className="record-claim">
-        <h4 className="type-item">{entry.title}</h4>
-        <p className="mt-1">
-          {details.map((detail, index) => <span key={index}>{index ? ", " : ""}{detail}</span>)}
-        </p>
-        {entry.body ? <p className="read mt-1">{entry.body}</p> : null}
-      </div>
-      {proof ? (
+    <li className="border-t border-line py-4">
+      <h4 className="font-semibold">{entry.title}</h4>
+      <p>{entry.details.filter(Boolean).map((detail, index) => <span key={index}>{index ? ", " : ""}{detail}</span>)}</p>
+      {entry.source ? <p>{entry.source}</p> : null}
+      {entry.body ? <p className="mt-1 text-mute">{entry.body}</p> : null}
+      {entry.links.length ? (
         <>
-          <span className="record-line" aria-hidden="true" />
-          <div className="record-proof">
-            <p className="font-bold">You can check this</p>
-            {entry.source ? <p>{entry.source}</p> : null}
-            <ul>
-              {entry.links.map((link) => (
-                <li key={link.text}>
-                  <a href={link.href} rel="noopener" className="inline-flex min-h-11 items-center">
-                    <span>{link.text}<span className="sr-only">: {entry.title}</span></span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <p className="mt-2 font-semibold">You can check this</p>
+          <ul className="flex flex-wrap gap-x-6">
+            {entry.links.map((link) => <li key={link.text}><a href={link.href} rel="noopener" className="standalone"><span>{link.text}{of}</span></a></li>)}
+          </ul>
         </>
       ) : entry.onRequest ? (
-        <div className="record-proof">
-          {entry.source ? <p>{entry.source}</p> : null}
-          <Link href="/contact" className="inline-flex min-h-11 items-center">
-            <span>Ask Rajesh for a copy<span className="sr-only">: {entry.title}</span></span>
-          </Link>
-        </div>
+        <Link href="/contact" className="standalone"><span>Ask Rajesh for a copy{of}</span></Link>
       ) : null}
     </li>
   );

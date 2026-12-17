@@ -1,13 +1,14 @@
 import type { CSSProperties } from "react";
 import type { Profile } from "@/lib/api/client";
-import { COURSE_AXIS, COURSE_DAYS, DAY_WIDTH, coursePaths, priceTop } from "@/lib/chart";
+import { DAY_WIDTH, candlePaths, priceTop } from "@/lib/chart";
+import { COURSE_AXIS, COURSE_LINE } from "@/lib/lines";
 import { percent } from "./candle-chart";
 
 type View = { from: number; to: number; max: number; min: number };
-const WHOLE: View = { from: 0, to: COURSE_DAYS, ...COURSE_AXIS };
+const WHOLE: View = { from: 0, to: COURSE_LINE.length, ...COURSE_AXIS };
 /**
  * Where each step meets the line. `drop` (rem) hangs its text below the lowest price above it. On a small screen each
- * step has its own piece of the line. A fifth step added in the admin has neither.
+ * step has its own piece of the line. With any other number of steps in the admin, every screen uses the pieces.
  */
 const STEPS: { drop: number; piece: View }[] = [
   { drop: 2.2, piece: { from: 0, to: 24, max: 77.8, min: 61.5 } },
@@ -22,9 +23,9 @@ const QUESTION = { day: 73.5, price: 59.5 };
 
 export function CourseStages({ steps }: { steps: Profile["class_steps"] }) {
   if (!steps.length) return null;
-  const { wicks, rising, falling } = coursePaths();
+  const { wicks, rising, falling } = candlePaths(COURSE_LINE, COURSE_AXIS);
   return (
-    <section className="page band stages" aria-labelledby="stages-title">
+    <section className="page band stages" data-line={steps.length === STEPS.length ? "" : undefined} aria-labelledby="stages-title">
       <h2 id="stages-title" className="type-display">How a course works</h2>
       <div className="stage-line" aria-hidden="true">
         <svg className="absolute" width="0" height="0" focusable="false">
@@ -35,10 +36,11 @@ export function CourseStages({ steps }: { steps: Profile["class_steps"] }) {
           </defs>
         </svg>
         <Line view={WHOLE} covered stop end question />
+        <div className="stage-wipe" />
       </div>
       <ol>
         {steps.map((step, index) => (
-          <li key={step.title} style={{ "--drop": `${STEPS[index]?.drop ?? 2}rem` } as CSSProperties}>
+          <li key={step.title} style={{ "--n": index, "--drop": `${STEPS[index]?.drop ?? 2}rem` } as CSSProperties}>
             {STEPS[index] ? (
               <div className="stage-piece" aria-hidden="true">
                 <Line view={STEPS[index].piece} covered={index === 1} stop={index === 1 || index === 2} end={index === 2} question={index === 3} />

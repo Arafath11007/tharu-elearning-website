@@ -7,7 +7,7 @@ const plot = (page: Page) => page.locator(".plot");
 test("the real chart draws and is credited", async ({ page }) => {
   await page.goto("/");
   await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 25_000 });
-  await expect(page.locator(".chart-note").getByRole("link", { name: "TradingView" })).toBeVisible();
+  await expect(page.locator(".chart-note").getByRole("link", { name: "TradingView", exact: true })).toBeVisible();
   await expect(page.locator(".chart-note").filter({ visible: true })).toContainText("not a recommendation");
 });
 

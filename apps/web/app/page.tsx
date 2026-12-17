@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChartShapes } from "@/components/candle-chart";
+import { Closing } from "@/components/closing";
 import { CourseShelf } from "@/components/course-shelf";
 import { CourseStages } from "@/components/course-stages";
 import { FaqList } from "@/components/faq-list";
@@ -29,7 +30,7 @@ export default async function Home() {
     <>
       <ChartShapes />
       <section className="hero by-market" aria-labelledby="home-title">
-        <div className="sky">
+        <div className="sky" data-head="">
           <div className="page">
             <h1 id="home-title"><span className="headline-india">{HOME_HEADLINE.india}</span> <span className="headline-us">{HOME_HEADLINE.us}</span></h1>
             <div className="pitch">
@@ -76,7 +77,7 @@ export default async function Home() {
       {courses.length ? (
         <CourseShelf courses={courses} />
       ) : (
-        <section id="courses" className="courses band page" aria-labelledby="courses-title">
+        <section id="courses" className="courses on-turmeric band page" aria-labelledby="courses-title">
           <h2 id="courses-title" className="type-display">No courses are open right now.</h2>
           <p className="type-lead mt-5 mb-7">Ask Rajesh what he plans to teach next.</p>
           <Link href="/contact" className="button">Ask a question</Link>
@@ -93,6 +94,7 @@ export default async function Home() {
       ) : null}
 
       <MarketHours renderedAt={renderTime()} />
+      <Closing courses={courses} />
     </>
   );
 }

@@ -240,15 +240,20 @@
     h3 { font: 800 1.75rem/1.05 var(--font-display); letter-spacing: -0.02em; }
     p { max-width: 22rem; margin-top: 0.5rem; color: var(--on-2); }
     @media (width >= 64rem) {
+      &[data-line] { --line: block; --piece: none; }
+    }
+  }
+  .stages[data-line] {
+    @media (width >= 64rem) {
       h2 { max-width: 7em; margin-bottom: 0; }
       ol { position: relative; display: grid; grid-template-columns: 26fr 22fr 19fr 17fr; margin-top: -13rem; }
-      li { position: relative; margin: var(--drop) 1.5rem 0 0; padding-left: 1.25rem; &::before { content: ""; position: absolute; inset: -2.75rem auto 0 0; width: 1.5px; background: var(--on); } }
+      li { position: relative; margin: var(--drop) 1.5rem 0 0; padding-left: 1.25rem; &::before { content: ""; position: absolute; inset: -2.75rem auto 0 0; width: 1.5px; background: var(--on); transform-origin: 50% 0; } }
       li:last-child { margin-right: 0; }
       li + li { margin-top: var(--drop); }
     }
   }
-  .stage-line { display: none; position: relative; @media (width >= 64rem) { display: block; height: 24rem; margin: -2.5rem calc(-1 * var(--side)) 0; } }
-  .stage-piece { position: relative; height: 10rem; margin: 0 calc(-1 * var(--gutter)) 1.25rem; overflow: clip; border-bottom: 1.5px solid var(--on); @media (width >= 64rem) { display: none; } }
+  .stage-line { display: var(--line, none); position: relative; @media (width >= 64rem) { height: 24rem; margin: -2.5rem calc(-1 * var(--side)) 0; } }
+  .stage-piece { position: relative; height: 10rem; margin: 0 calc(-1 * var(--gutter)) 1.25rem; overflow: clip; border-bottom: 1.5px solid var(--on); display: var(--piece, block); }
   .stage-cover { position: absolute; inset-block: 0; background: var(--color-turmeric); .stage-line & { bottom: 21%; } }
   .stage-question {
     position: absolute; width: 5.5rem; height: 5.5rem; margin: -2.75rem; border: 3px solid var(--on); border-radius: 50%;
@@ -256,7 +261,7 @@
   }
 
   /* Courses: a bar is a lesson, as tall as its minutes. A course is as wide as its weeks. */
-  .courses { --edge: var(--color-ink); background: var(--color-turmeric); }
+  .courses { background: var(--ground); }
   .course-choices { display: grid; gap: 0.5rem; }
   .course-choice {
     position: relative; display: block; padding-bottom: 0.75rem;
@@ -288,20 +293,8 @@
     dd { font-weight: 600; }
     @media (width >= 64rem) { grid-template-columns: 5fr 7fr; gap: 6rem; margin-top: 4rem; padding-top: 3rem; }
   }
-  .week {
-    border-bottom: 1px solid var(--color-turmeric-dim);
-    summary { display: grid; grid-template-columns: 4.75rem 1fr auto; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding-block: 0.625rem; line-height: 1.3; font-weight: 600; &:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; } }
-    summary span { font-weight: 400; color: var(--color-turmeric-ink); }
-    b { font-weight: 600; }
-    li { display: grid; grid-template-columns: 3.5rem 1fr; gap: 0.125rem 0.75rem; padding-block: 0.625rem; &:last-child { padding-bottom: 1.5rem; } @media (width >= 48rem) { grid-template-columns: 4.75rem 1fr; } }
-    li > span { font-weight: 600; font-variant-numeric: tabular-nums; }
-    li b { display: block; line-height: 1.35; }
-    li p { font-size: 0.9375rem; line-height: 1.5; color: var(--color-turmeric-ink); }
-    @media (width < 16rem) { summary, li { grid-template-columns: minmax(0, 1fr); } summary svg { display: none; } }
-  }
-
   /* Market hours: the day split in two at 6 pm */
-  .hours { display: grid; @media (width >= 64rem) { grid-template-columns: 1fr 1fr; } }
+  .hours { display: grid; overflow: clip; background: var(--color-turmeric); @media (width >= 64rem) { grid-template-columns: 1fr 1fr; } }
   .half {
     display: flex; flex-direction: column; justify-content: space-between; gap: 3rem; min-height: 24rem; padding: 3.5rem var(--gutter) 0;
     h3 { font: 800 clamp(2.75rem, 1.2rem + 4.6vw, 5.25rem)/0.9 var(--font-display); letter-spacing: -0.03em; @media (width < 16rem) { font-size: 2rem; } }

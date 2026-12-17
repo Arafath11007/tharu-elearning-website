@@ -26,7 +26,7 @@ export function PracticeTrade() {
 
   return (
     <>
-      <div className="trade on-ink-deep">
+      <div className="trade on-ink-deep" data-once="">
         <div className="trade-head">
           <p><b className="block font-semibold">{example.name}, an invented company</b><span>Illustrative example, not a recommendation</span></p>
           <fieldset className="switch needs-js">
@@ -151,6 +151,7 @@ function View({ width, market, stop, open, onPlace }: ViewProps) {
     <div className={`drawing drawing-${width} trade-view`} data-open={open ? "" : undefined}>
       <Candles market={market} lead={lead} />
       <Ticks axis={axis} near={[entry.price, stop]} />
+      <div className="trade-undrawn" style={{ width: `calc(${percent(start)} + 2px)` }} />
       <div className="trade-after" style={{ width: percent(100 - dayLeft(lead, end.day)) }} />
       <div className="cover-clip"><div className="cover" style={{ width: percent(100 - start) }}><p>Days {entry.day} to {DAYS} are covered</p></div></div>
       <div

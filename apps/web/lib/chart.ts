@@ -1,7 +1,7 @@
 import type { Market } from "./companies";
 
 /** Open, high, low, close */
-type Candle = readonly [open: number, high: number, low: number, close: number];
+export type Candle = readonly [open: number, high: number, low: number, close: number];
 
 // Synthetic prices. The 24 days of each example, and the invented 44 days before them.
 export const LEAD_DAYS = 44;
@@ -98,7 +98,7 @@ export const DAY_WIDTH = 10;
 const one = (value: number) => Math.round(value * 10) / 10;
 
 /** Days as path data: 10 units for a day, 1,000 from top to bottom. */
-function candlePaths(days: readonly Candle[], axis: { min: number; max: number }) {
+export function candlePaths(days: readonly Candle[], axis: { min: number; max: number }) {
   const y = (price: number) => one(((axis.max - price) / (axis.max - axis.min)) * 1000);
   const paths = { wicks: "", rising: "", falling: "" };
   days.forEach(([open, high, low, close], index) => {
@@ -119,27 +119,6 @@ export function chartPaths(market: Market) {
   const grid = gridPrices(axis).map((price) => `M0 ${one(priceTop(axis, price) * 10)}H${(LEAD_DAYS + DAYS) * DAY_WIDTH}`).join("");
   return { ...candlePaths([...(market === "india" ? INDIA_BEFORE : US_BEFORE), ...candles], axis), volume, grid };
 }
-
-// One invented price line behind the four steps of "How a course works". It has no axis, because its prices mean nothing.
-const COURSE_LINE: Candle[] = [
-  [64.6, 69, 63.5, 68.2], [68.2, 72.3, 67.7, 70.3], [70.3, 71.3, 66.2, 68.3], [68.3, 72.4, 67.2, 70.6], [70.6, 71.5, 68.6, 70], [70, 72.2, 66.6, 68.7],
-  [68.7, 69.9, 67.6, 69.1], [69.1, 71.4, 66.9, 70.2], [70.2, 76, 68.9, 73.6], [73.6, 75.4, 71, 72], [72, 74.4, 71.2, 72.6], [72.6, 73.1, 70.6, 71.4],
-  [71.4, 72, 70.6, 71.3], [71.3, 73, 66.3, 67.6], [67.6, 68.9, 64.8, 66.5], [66.5, 70.1, 64.2, 67.8], [67.8, 70.1, 65.7, 68.5], [68.5, 69.1, 66.5, 67.8],
-  [67.8, 69.5, 63.3, 64.6], [64.6, 70.1, 63.6, 67.9], [67.9, 69.6, 67.4, 69], [69, 72.8, 68.6, 71.4], [71.4, 72.3, 68.1, 69], [69, 72.5, 67.5, 70.7],
-  [70.7, 72.2, 66.2, 68.1], [68.1, 70, 63.8, 66.2], [66.2, 66.9, 60.2, 61.1], [61.1, 61.8, 59.9, 60.5], [60.5, 62.4, 57.7, 58.5], [58.5, 60.1, 56.3, 57.4],
-  [57.4, 58.9, 54.6, 56.8], [56.8, 60.6, 56, 58.5], [58.5, 60.1, 53.3, 55.6], [55.6, 56.2, 52.6, 53.6], [53.6, 54.8, 50.8, 53.2], [53.2, 55.3, 50.9, 54.6],
-  [54.6, 57.4, 54.1, 56.5], [56.5, 60, 55.5, 57.6], [57.6, 59.1, 56.2, 57.3], [57.3, 58.5, 55, 55.5], [55.5, 57.3, 53.5, 56.2], [56.2, 57.1, 55.2, 56.4],
-  [56.4, 58.2, 55.4, 56.4], [56.4, 57.8, 55.1, 56.4], [56.4, 57.4, 49.7, 51.2], [51.2, 52.8, 47.3, 48.6], [48.6, 50.4, 48, 48.9], [48.9, 50.9, 46.2, 47.1],
-  [47.1, 48.8, 43.4, 43.9], [43.9, 45.5, 40.4, 41.3], [41.3, 43.2, 38.7, 41.1], [41.1, 44.5, 39.4, 43.3], [43.3, 44.5, 39.6, 41.8], [41.8, 42.4, 39.6, 41.6],
-  [41.6, 42.7, 40.8, 41.8], [41.8, 46.6, 41.3, 45.5], [45.5, 47.7, 44, 46.2], [46.2, 48.5, 44.8, 46.5], [46.5, 49.9, 44.5, 48.5], [48.5, 50, 46.9, 49.1],
-  [49.1, 52.7, 48.1, 51], [51, 52.7, 48.3, 50], [50, 56.3, 49.2, 54.3], [54.3, 57.8, 53.4, 57.1], [57.1, 58.1, 55.6, 56.1], [56.1, 56.7, 52.5, 53.9],
-  [53.9, 55.2, 52.2, 53.6], [53.6, 59.2, 52.2, 57.9], [57.9, 61.6, 55.8, 59.2], [59.2, 61.6, 57.5, 59.3], [59.3, 64.3, 57.5, 62.6], [62.6, 63.9, 61.4, 63.2],
-  [63.2, 64.8, 61.3, 62.1], [62.1, 63.5, 58.5, 59.5], [59.5, 60.8, 55.5, 56], [56, 57.8, 50.6, 52.8], [52.8, 53.8, 51.4, 52.5], [52.5, 53.5, 51.1, 51.7],
-  [51.7, 57.3, 50.3, 55.2], [55.2, 55.8, 52.6, 53.6], [53.6, 57.7, 52.8, 56.5], [56.5, 58.2, 54.5, 57.6], [57.6, 59.8, 55.4, 56.4], [56.4, 57.9, 53.4, 54.5],
-];
-export const COURSE_DAYS = COURSE_LINE.length;
-export const COURSE_AXIS = { min: 30, max: 84 };
-export const coursePaths = () => candlePaths(COURSE_LINE, COURSE_AXIS);
 
 /** How many shares the risk limit allows with this stop-loss. The account must also be able to pay for them. */
 export const sharesFor = ({ riskLimit, account, entry }: Example, stop: number) =>

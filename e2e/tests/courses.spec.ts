@@ -1,7 +1,7 @@
 import { type Page, expect, test } from "@playwright/test";
 import { API } from "../stack";
 
-const names = (page: Page) => page.locator(".course-list h3");
+const names = (page: Page) => page.locator(".course-list h2");
 
 /** The page filters in the browser. The API has the same rules, so each checks the other. */
 async function fromApi(query = ""): Promise<string[]> {
@@ -23,7 +23,7 @@ test("filters by market and level, keeps the choice in the link and clears it", 
   const both = await fromApi("?market=us&level=beginner");
   await expect(names(page)).toHaveText(both);
   await expect(page).toHaveURL(/\?market=us&level=beginner$/);
-  await expect(page.locator("[aria-live=polite]").first()).toHaveText(`${both.length} course${both.length === 1 ? "" : "s"}`);
+  await expect(page.getByRole("status")).toHaveText(`${both.length} course${both.length === 1 ? "" : "s"}`);
 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(names(page)).toHaveText(await fromApi());
@@ -31,28 +31,28 @@ test("filters by market and level, keeps the choice in the link and clears it", 
 });
 
 test("opens filtered from a shared link and ignores values it does not know", async ({ page }) => {
-  await page.goto("/courses?market=india&level=intermediate&pace=2");
+  await page.goto("/courses?market=india&level=intermediate&hours=2");
   await expect(names(page)).toHaveText(await fromApi("?market=india&level=intermediate"));
   await expect(page.getByRole("radio", { name: "India" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Intermediate" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "2 hours" })).toBeChecked();
 
-  await page.goto("/courses?market=moon&level=%3Cscript%3E&pace=99");
+  await page.goto("/courses?market=moon&level=%3Cscript%3E&hours=99");
   await expect(names(page)).toHaveText(await fromApi());
 });
 
 test("the weekly hours change how long each course takes", async ({ page }) => {
   await page.goto("/courses");
-  const weeks = page.locator(".course-list .cells-answer");
-  await expect(weeks).toHaveText(["4 weeks", "6 weeks", "3 weeks", "5 weeks"]);
-  const minutes = await page.locator(".course-weeks > p:first-of-type").allTextContents();
-  const total = (text: string) => Number(/(\d+) h/.exec(text)?.[1] ?? 0) * 60 + Number(/(\d+) min/.exec(text)?.[1] ?? 0);
-
-  for (const hours of [1, 2, 3, 5]) {
-    await page.locator("fieldset.pace").getByText(String(hours), { exact: true }).click();
-    const expected = minutes.map((text) => Math.ceil(total(text) / 60 / hours)).map((n) => `${n} week${n === 1 ? "" : "s"}`);
-    await expect(weeks).toHaveText(expected);
-    await expect(page).toHaveURL(new RegExp(`pace=${hours}$`));
+  const weeks = page.locator(".course-pace b");
+  await expect(weeks).toHaveText([/^4 weeks, about/, /^6 weeks, about/, /^3 weeks, about/, /^5 weeks, about/]);
+  const { items } = (await (await fetch(`${API}/api/v1/courses`)).json()) as { items: { total_minutes: number }[] };
+  for (const hours of [1, 2, 3, 4]) {
+    await page.getByRole("group", { name: "How many hours a week do you have?" }).getByText(String(hours), { exact: true }).click();
+    await expect(weeks).toHaveText(items.map((course) => {
+      const count = Math.ceil(course.total_minutes / 60 / hours);
+      return new RegExp(`^${count} week${count === 1 ? "" : "s"} at ${hours} hour`);
+    }));
+    await expect(page).toHaveURL(new RegExp(`hours=${hours}$`));
   }
 });
 
@@ -65,7 +65,7 @@ test("filters and weekly hours work with the keyboard", async ({ page }) => {
   await expect(names(page)).toHaveText(await fromApi("?market=us"));
   await page.getByRole("radio", { name: "Suggested pace" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page).toHaveURL(/market=us&pace=1$/);
+  await expect(page).toHaveURL(/market=us&hours=1$/);
 });
 
 test("a course in the list opens its page", async ({ page }) => {
@@ -76,8 +76,10 @@ test("a course in the list opens its page", async ({ page }) => {
 
 test("a week in the lesson chart opens that week of the syllabus", async ({ page }) => {
   await page.goto("/courses/market-foundations");
-  const week = page.getByRole("button", { name: /Week 2/ }).last();
-  await expect(week).toHaveAttribute("aria-expanded", "false");
+  const week = page.getByRole("link", { name: /^Week 2/ }).or(page.locator("#syllabus summary").nth(1)).filter({ visible: true }).first();
+  const details = page.locator("#syllabus details").nth(1);
+  await expect(details).not.toHaveAttribute("open");
   await week.click();
-  await expect(week).toHaveAttribute("aria-expanded", "true");
+  await expect(details).toHaveAttribute("open");
+  await expect(details.locator("summary")).toBeFocused();
 });

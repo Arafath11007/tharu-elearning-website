@@ -7,6 +7,9 @@ declare global {
   }
 }
 
+/** The pages that open on a coloured head, which the loader settles into */
+const LOADER_PAGES = /^\/(about|contact|courses(\/[^/]+)?)?$/;
+export const SEEN = "edufex:seen";
 export const DISMISSED = "edufex:dismissed-announcement";
 
 const inScript = (value: string) => JSON.stringify(value).replaceAll("<", "\\u003c");
@@ -24,7 +27,39 @@ export const bootScript = (announcement = "") => `(() => {
     return hour >= 19 || hour < 6 ? "us" : "india";
   };
   if (location.pathname === "/") root.dataset.market = openingMarket();
+  if (location.pathname === "/courses" && location.search) root.dataset.filtered = "";
   try {
     if (localStorage.getItem("${DISMISSED}") === ${inScript(announcement)}) root.dataset.announcement = "dismissed";
   } catch {}
+  let seen = false;
+  try {
+    seen = !!sessionStorage.getItem("${SEEN}");
+    sessionStorage.setItem("${SEEN}", "1");
+  } catch {}
+  if (!seen && !location.hash && ${LOADER_PAGES}.test(location.pathname)) root.dataset.loader = "";
+})()`;
+
+/**
+ * Runs once the page's head is in the document. The loader ends by itself in CSS. This tells it where the coloured
+ * head ends, lets any input skip it, and tidies up.
+ */
+export const LOADER_SCRIPT = `(() => {
+  const root = document.documentElement;
+  const loader = document.querySelector(".loader");
+  const head = document.querySelector("[data-head]");
+  if (!("loader" in root.dataset) || !head) return delete root.dataset.loader;
+  const measure = () => loader.style.setProperty("--k", Math.min(1, head.getBoundingClientRect().bottom / innerHeight).toFixed(4));
+  measure();
+  document.fonts.ready.then(measure);
+  const inputs = ["wheel", "touchstart", "pointerdown", "keydown"];
+  const end = () => {
+    delete root.dataset.loader;
+    for (const input of inputs) removeEventListener(input, skip);
+  };
+  const skip = () => {
+    loader.dataset.skip = "";
+    setTimeout(end, 140);
+  };
+  for (const input of inputs) addEventListener(input, skip, { passive: true, once: true });
+  setTimeout(end, 1300);
 })()`;

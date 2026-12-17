@@ -1,68 +1,42 @@
-"use client";
-
-import { type ReactNode, useEffect, useState } from "react";
-import { onOpenWeek } from "@/lib/open-week";
+import type { CourseModule, Lesson } from "@/lib/api/client";
+import { minutesIn } from "@/lib/courses";
+import { capitalise, duration, plural } from "@/lib/format";
 import { DisclosureIcon } from "./disclosure";
+import { OpenAllWeeks } from "./week-controls";
 
-export type SyllabusWeek = { slug: string; number: number; title: string; facts: string; panel: ReactNode };
-
-export function Syllabus({ weeks }: { weeks: SyllabusWeek[] }) {
-  const [open, setOpen] = useState<string[]>([]);
-  const all = open.length === weeks.length;
-
-  useEffect(() => {
-    const show = (slug: string) => {
-      setOpen((now) => (now.includes(slug) ? now : [...now, slug]));
-      requestAnimationFrame(() => {
-        const button = document.getElementById(`${slug}-button`);
-        const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        button?.focus({ preventScroll: true });
-        document.getElementById(slug)?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
-      });
-    };
-    const linked = location.hash.slice(1);
-    if (weeks.some((week) => week.slug === linked)) show(linked);
-    return onOpenWeek(show);
-  }, [weeks]);
-
-  function toggle(slug: string) {
-    setOpen((now) => (now.includes(slug) ? now.filter((other) => other !== slug) : [...now, slug]));
-  }
-
+/** Every week as a native disclosure, so it works without JavaScript. */
+export function Syllabus({ weeks }: { weeks: CourseModule[] }) {
   return (
     <>
-      <button
-        type="button" className="text-button standalone needs-js lg:-mt-10 lg:ml-auto lg:flex"
-        onClick={() => setOpen(all ? [] : weeks.map((week) => week.slug))}
-      >
-        {all ? "Close all weeks" : "Open all weeks"}
-      </button>
-      <ol aria-label="Syllabus" className="mt-2 border-b border-line">
-        {weeks.map((week) => {
-          const isOpen = open.includes(week.slug);
-          return (
-            <li key={week.slug} id={week.slug} className="scroll-mt-4 border-t border-line">
-              <h3>
-                <button
-                  type="button" id={`${week.slug}-button`} aria-expanded={isOpen} aria-controls={`${week.slug}-lessons`}
-                  className="grid w-full grid-cols-[16px_minmax(0,1fr)] gap-x-4 py-4 text-left hover:bg-wash md:grid-cols-[16px_minmax(0,1fr)_auto]"
-                  onClick={() => toggle(week.slug)}
-                >
-                  <span className="pt-1.5"><DisclosureIcon /></span>
-                  <span className="type-item"><span className="text-mute">Week {week.number}</span> {week.title}</span>
-                  <span className="col-start-2 md:col-start-3">{week.facts}</span>
-                </button>
-              </h3>
-              <div
-                id={`${week.slug}-lessons`} hidden={!isOpen}
-                className="week-panel fade-open pb-6" data-opened={isOpen ? "" : undefined}
-              >
-                {week.panel}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      <div id="syllabus" className="syllabus">
+        {weeks.map((week) => (
+          <details key={week.slug} id={week.slug} className="week">
+            <summary>
+              <span>Week {week.week_number}</span><b>{week.title}</b>
+              <span className="week-facts">{plural(week.lessons.length, "lesson")}, {duration(minutesIn(week))}</span>
+              <DisclosureIcon />
+            </summary>
+            <div className="fade-open">
+              {week.summary ? <p className="week-summary">{week.summary}</p> : null}
+              <ol>{week.lessons.map((lesson) => <LessonRow key={lesson.slug} lesson={lesson} />)}</ol>
+            </div>
+          </details>
+        ))}
+      </div>
+      <OpenAllWeeks list="syllabus" />
     </>
+  );
+}
+
+function LessonRow({ lesson }: { lesson: Lesson }) {
+  return (
+    <li>
+      <span>{duration(lesson.duration_minutes)}</span>
+      <div>
+        <b>{lesson.title}</b>
+        <p>{capitalise(lesson.kind)}. {lesson.summary}{lesson.kind === "live" ? " Rajesh confirms the date by email." : ""}</p>
+        {lesson.note ? <p className="week-check"><strong>Check first:</strong> {lesson.note}</p> : null}
+      </div>
+    </li>
   );
 }

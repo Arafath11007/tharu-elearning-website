@@ -24,7 +24,8 @@ for (const path of PAGES) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
-    page.on("console", (message) => { if (message.type() === "error") problems.push(message.text()); });
+    page.on("console", (message) => { // TradingView's page in the frame logs errors of its own.
+      if (message.type() === "error" && !/tradingview/i.test(message.location().url + message.text())) problems.push(message.text()); });
     const response = await page.goto(path);
     // The market chart on Home streams prices, so that page never goes quiet.
     if (path === "/") await expect(page.locator(".plot")).toHaveAttribute("data-state", /ready|practice/, { timeout: 25_000 });
@@ -51,7 +52,7 @@ test("open sections, form errors and a filtered list pass axe", async ({ page })
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByRole("group", { name: /^Fix/ })).toBeVisible();
   expect(await violations(page)).toEqual([]);
-  await page.goto("/courses?market=us&level=beginner&pace=1");
+  await page.goto("/courses?market=us&level=beginner&hours=1");
   await expect(page.getByRole("button", { name: "Clear filters" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
@@ -59,7 +60,7 @@ test("open sections, form errors and a filtered list pass axe", async ({ page })
 for (const slug of COURSES) {
   test(`${slug} shows the risk notice beside the price`, async ({ page }) => {
     await page.goto(`/courses/${slug}`);
-    await expect(page.getByRole("main").getByText("you can lose money").filter({ visible: true })).toHaveCount(1);
+    await expect(page.getByRole("complementary", { name: "Price and course facts" }).getByText("you can lose money")).toBeVisible();
   });
 }
 

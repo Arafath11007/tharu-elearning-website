@@ -11,6 +11,8 @@ const boot = (path: string, announcement?: string) => {
 afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
+  sessionStorage.clear();
+  delete root.dataset.loader;
   delete root.dataset.market;
   delete root.dataset.announcement;
 });
@@ -39,4 +41,19 @@ it("hides the announcement that was dismissed, and shows a new one", () => {
 
 it("cannot be closed early by text from the admin", () => {
   expect(bootScript('</script><script>alert("x")')).not.toContain("</script");
+});
+
+it.each(["/", "/about", "/contact", "/courses", "/courses/some-course"])("plays the loader once, on %s", (path) => {
+  boot(path);
+  expect(root.dataset.loader).toBe("");
+  delete root.dataset.loader;
+  boot("/");
+  expect(root.dataset.loader).toBeUndefined();
+});
+
+it.each(["/privacy", "/no/such/page", "/about#week"])("shows %s without the loader, and counts it as the first page", (path) => {
+  boot(path);
+  expect(root.dataset.loader).toBeUndefined();
+  boot("/");
+  expect(root.dataset.loader).toBeUndefined();
 });

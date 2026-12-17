@@ -15,7 +15,7 @@ export function TeacherPhoto({ photo_url, photo_alt, photo_is_placeholder, sizes
     );
   }
   return (
-    <div className="relative isolate aspect-4/5 overflow-hidden bg-turmeric">
+    <div className="photo">
       <Image
         src={photo_url}
         alt={photo_is_placeholder ? "Placeholder portrait, not Rajesh" : (photo_alt ?? "")}

@@ -1,4 +1,4 @@
-/* The only place with palette values. docs/redesign/v2-notes.md says what each one is for. */
+/* The only place with palette values. docs/design.md, section 3, says what each one is for. */
 @theme {
   --color-*: initial;
   --color-turmeric: #f7b718;
@@ -16,7 +16,6 @@
   --color-line: #e3dcde;
   --color-edge: #8b7b80;
   /* The ground of a row under the pointer, and of a field that cannot be edited */
-  --color-wash: color-mix(in srgb, var(--color-line) 40%, var(--color-white));
 
   --font-*: initial;
   --font-display: var(--font-anek);
@@ -25,7 +24,6 @@
   --breakpoint-*: initial;
   --breakpoint-md: 48rem;
   --breakpoint-lg: 64rem;
-  --breakpoint-xl: 86rem;
 
   --radius-*: initial;
   --radius-press: 6px;
@@ -46,7 +44,8 @@
     --action-press: var(--color-ink-up);
     --on-action: var(--color-white);
   }
-  .on-ink, [data-market="us"] .by-market {
+  /* A market from the visitor (Home) is on <html>. On other pages `night-head` marks a head that is all night. */
+  .on-ink, .on-ink-deep, html:is([data-market="us"], :has(.night-head)) .by-market {
     --on: var(--color-white);
     --on-2: var(--color-ink-soft);
     --focus: var(--color-turmeric);
@@ -54,23 +53,26 @@
     --action-press: var(--color-turmeric-press);
     --on-action: var(--color-ink);
   }
+  .on-turmeric { --ground: var(--color-turmeric); --on-2: var(--color-turmeric-ink); --rule: var(--color-turmeric-dim); --edge: var(--color-ink); }
   .on-ink { --ground: var(--color-ink); --rule: var(--color-ink-line); }
-  .on-ink-deep, [data-market="us"] .by-market { --ground: var(--color-ink-deep); --rule: var(--color-ink-grid); }
+  .on-ink-deep, html:is([data-market="us"], :has(.night-head)) .by-market { --ground: var(--color-ink-deep); --rule: var(--color-ink-grid); }
 
   /* Day and night: the header and the first screen follow the market the visitor chose. */
   .by-market {
     --sky: var(--color-turmeric);
+    --other-sky: var(--color-ink);
     --on-sky: var(--color-ink);
     --unlit: var(--color-turmeric-dim);
     --bar: var(--color-ink);
     --logo-fill: var(--color-white);
     --logo-edge: currentColor;
   }
-  [data-market="us"] .by-market {
+  html:is([data-market="us"], :has(.night-head)) .by-market {
+    --other-sky: var(--color-turmeric);
     --sky: var(--color-ink);
     --on-sky: var(--color-white);
     --unlit: var(--color-edge);
     --bar: var(--color-ink-deep);
   }
-  .on-ink, [data-market="us"] .by-market { --logo-fill: var(--color-turmeric); --logo-edge: var(--color-turmeric); }
+  .on-ink, html:is([data-market="us"], :has(.night-head)) .by-market { --logo-fill: var(--color-turmeric); --logo-edge: var(--color-turmeric); }
 }

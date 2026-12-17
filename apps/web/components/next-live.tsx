@@ -14,8 +14,9 @@ export function NextLive({ schedule }: { schedule: ScheduleBlock[] }) {
     <div className="next-live needs-js">
       {text ? (
         <>
-          <p className="next-live-time"><span className="highlight">{noBreak(text.large)}</span></p>
-          <p className="type-lead mt-3">{noBreak(text.below)}</p>
+          <p>Next live session</p>
+          <p className="next-live-time">{noBreak(text.large)}</p>
+          <p>{noBreak(text.below)}</p>
         </>
       ) : null}
     </div>

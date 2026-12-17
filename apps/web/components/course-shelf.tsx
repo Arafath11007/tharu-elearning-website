@@ -12,6 +12,8 @@ const FEWEST_WEEKS = 3;
 
 const weeksOf = (course: CourseDetail) => Math.max(course.duration_weeks, course.modules.length, 1);
 
+const lessonsBefore = (course: CourseDetail, week: number) => course.modules.slice(0, week).reduce((sum, { lessons }) => sum + lessons.length, 0);
+
 /** Native radio buttons, with the panels shown by CSS, so this works without JavaScript. */
 export function CourseShelf({ courses }: { courses: CourseDetail[] }) {
   const weeks = courses.map(weeksOf);
@@ -21,7 +23,7 @@ export function CourseShelf({ courses }: { courses: CourseDetail[] }) {
   const one = courses.length === 1;
 
   return (
-    <section id="courses" className="courses band" aria-labelledby="courses-title">
+    <section id="courses" className="courses on-turmeric band" aria-labelledby="courses-title">
       <style>{`${courses.map((_, index) => `.courses:has(#course-${index}:checked) #course-panel-${index}`).join(",")}{display:grid}`}</style>
       <div className="page">
         <div className="band-head">
@@ -32,14 +34,14 @@ export function CourseShelf({ courses }: { courses: CourseDetail[] }) {
         </div>
         <fieldset>
           <legend className="sr-only">Course to show</legend>
-          <div className="course-choices" data-across={across ? "" : undefined} style={{ "--columns": weeks.map((count) => `minmax(0, ${count}fr)`).join(" ") } as CSSProperties}>
+          <div className="course-choices" data-once="" data-across={across ? "" : undefined} style={{ "--columns": weeks.map((count) => `minmax(0, ${count}fr)`).join(" ") } as CSSProperties}>
             {courses.map((course, index) => (
               <label key={course.slug} className="course-choice">
                 <input type="radio" name="course" id={`course-${index}`} defaultChecked={index === 0} />
                 <span className="lesson-bars" aria-hidden="true" style={{ "--share": weeks[index] / Math.max(...weeks) } as CSSProperties}>
                   {Array.from({ length: weeks[index] }, (_, week) => (
                     <span key={week}>
-                      {course.modules[week]?.lessons.map((lesson) => <i key={lesson.slug} style={{ "--m": +(lesson.duration_minutes / longest).toFixed(3) } as CSSProperties} />)}
+                      {course.modules[week]?.lessons.map((lesson, at) => <i key={lesson.slug} style={{ "--n": lessonsBefore(course, week) + at, "--m": +(lesson.duration_minutes / longest).toFixed(3) } as CSSProperties} />)}
                     </span>
                   ))}
                 </span>

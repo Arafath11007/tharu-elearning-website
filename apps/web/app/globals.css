@@ -2,8 +2,9 @@
 @import "./tokens.css";
 @import "./site.css";
 @import "./home.css";
-@import "./drawings.css";
+@import "./pages.css";
 @import "./forms.css";
+@import "./motion.css";
 
 /* The big headings. Everything else in the display face is smaller and tighter set. */
 @utility type-display {
@@ -12,9 +13,15 @@
   text-wrap-style: balance;
   @media (width < 16rem) { font-size: 2rem; }
 }
-@utility type-title {
-  font: 800 clamp(2.5rem, 1.4rem + 3.6vw, 4.5rem)/0.95 var(--font-display);
-  letter-spacing: -0.03em;
+@utility type-page {
+  font: 800 clamp(3rem, 1.1rem + 7.4vw, 8rem)/0.88 var(--font-display);
+  letter-spacing: -0.035em;
+  text-wrap-style: balance;
+  @media (width < 16rem) { font-size: 2rem; }
+}
+@utility type-page-long {
+  font: 800 clamp(3rem, 1.4rem + 5.6vw, 6.75rem)/0.88 var(--font-display);
+  letter-spacing: -0.035em;
   text-wrap-style: balance;
   @media (width < 16rem) { font-size: 2rem; }
 }
@@ -25,19 +32,20 @@
   @media (width < 16rem) { font-size: 1.75rem; }
 }
 @utility type-item {
+  font: 800 1.75rem/1.05 var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap-style: balance;
+  @media (width < 16rem) { font-size: 1.5rem; }
+}
+@utility type-question {
   font: 800 1.375rem/1.15 var(--font-display);
   letter-spacing: -0.015em;
   text-wrap-style: balance;
   @media (width >= 48rem) { font-size: 1.5rem; }
 }
-@utility type-opening {
-  font-size: 1.25rem;
-  line-height: 1.5;
-  @media (width >= 48rem) { font-size: 1.5rem; }
-}
 @utility type-lead {
-  font-size: 1.125rem;
-  line-height: 1.6;
+  font-size: 1.1875rem;
+  line-height: 1.5;
 }
 @utility type-ui {
   font-size: 1rem;
@@ -79,25 +87,14 @@
   button, a, summary, label { touch-action: manipulation; }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
   [tabindex="-1"]:focus-visible { outline-offset: 6px; }
-  /* Without JavaScript every week of the syllabus is open. Tailwind hides [hidden] in this layer. */
-  @media (scripting: none) { .week-panel[hidden] { display: block !important; } }
   ::selection { background: var(--color-ink); color: var(--color-white); }
 }
 
 @layer components {
   .page { padding-inline: var(--side); }
   .on-ink { background: var(--color-ink); color: var(--color-white); }
-  .cols {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    column-gap: 1rem;
-    @media (width >= 48rem) { grid-template-columns: repeat(8, minmax(0, 1fr)); column-gap: 1.5rem; }
-    @media (width >= 64rem) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  }
-  :where(.cols) > :where(*) { grid-column: 1 / -1; min-width: 0; }
-  .section { margin-top: 4.5rem; @media (width >= 48rem) { margin-top: 6rem; } }
-  .read { max-width: 65ch; }
-
+  /* A ground with everything on it in the right colours */
+  .panel { background: var(--ground); color: var(--on); }
   .button {
     display: inline-flex; align-items: center; justify-content: center;
     min-height: 3rem; padding: 0.625rem 1.375rem; border-radius: var(--radius-press);
@@ -112,61 +109,12 @@
   .text-button { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; &:hover { text-decoration-thickness: 2px; } }
   /* A text link that stands alone gets the full touch height. */
   .standalone { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }
+  .photo { position: relative; isolation: isolate; aspect-ratio: 4 / 5; overflow: clip; &::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--color-turmeric); } }
   .figure { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 
-  .highlight {
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
-    margin-inline: -0.1em;
-    padding-inline: 0.1em;
-    background: linear-gradient(transparent 40%, var(--color-turmeric) 40%, var(--color-turmeric) 94%, transparent 94%);
-  }
-
-  /* Joined segments made from native radio groups */
-  .segments {
-    display: inline-grid;
-    grid-auto-flow: column;
-    grid-auto-columns: auto;
-    max-width: 100%;
-  }
-  .segment {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 8px 14px;
-    border: 1px solid var(--color-edge);
-    margin-left: -1px;
-    background: var(--color-white);
-    font-size: 1rem;
-    line-height: 1.5rem;
-    white-space: nowrap;
-    &:first-of-type { margin-left: 0; border-radius: var(--radius-press) 0 0 var(--radius-press); }
-    &:last-of-type { border-radius: 0 var(--radius-press) var(--radius-press) 0; }
-    &:hover { background: var(--color-wash); }
-    &:has(:checked) { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-white); font-weight: 600; z-index: 1; }
-    &:has(:focus-visible) { outline: 3px solid var(--color-ink); outline-offset: 3px; z-index: 2; }
-    input { position: absolute; inset: 0; margin: 0; opacity: 0; }
-    @media (forced-colors: active) { &:has(:checked) { outline: 2px solid Highlight; outline-offset: -4px; } }
-  }
-  /* Only a phone with enlarged text is this narrow in rem. Joined segments wrap into rows. */
-  @media (width < 20rem) {
-    .segments { display: grid; grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); padding: 1px 0 0 1px; }
-    .segment, .segment:first-of-type, .segment:last-of-type { margin: -1px 0 0 -1px; border-radius: 0; white-space: normal; text-align: center; }
-  }
-
-  .step-number {
-    display: inline-grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%;
-    background: var(--color-ink); color: var(--color-white); font-size: 0.875rem; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums;
-    @media (forced-colors: active) { border: 1px solid CanvasText; }
-  }
-
   .disclosure-icon line:last-child { transform-origin: center; transform-box: view-box; transition: transform 200ms var(--ease-soft); }
-  [aria-expanded="true"] .disclosure-icon line:last-child,
   details[open] > summary .disclosure-icon line:last-child { transform: rotate(90deg); }
-  details[open] > .fade-open, .fade-open[data-opened] { animation: fade-in 200ms var(--ease-soft); }
+  details[open] > .fade-open { animation: fade-in 200ms var(--ease-soft); }
   summary::-webkit-details-marker { display: none; }
   summary { list-style: none; }
 }

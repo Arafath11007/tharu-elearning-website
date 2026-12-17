@@ -61,11 +61,8 @@ export function EnquiryForm({ courses, selected = "", contactEmail }: Props) {
   if (outcome?.state === "sent") {
     return (
       <div className="sent">
-        <h2 ref={sent} tabIndex={-1} className="type-section">Message sent</h2>
-        <svg className="sent-stroke" width="72" height="8" viewBox="0 0 72 8" aria-hidden="true" focusable="false">
-          <path d="M0 4H72" pathLength={1} />
-        </svg>
-        <p className="read mt-6">
+        <h2 ref={sent} tabIndex={-1} className="type-item">Message sent</h2>
+        <p className="mt-3">
           Rajesh will reply to the email address you gave. If you do not see his reply, check your spam folder.
         </p>
         <Link href="/courses" className="standalone mt-2">Back to courses</Link>
@@ -73,6 +70,7 @@ export function EnquiryForm({ courses, selected = "", contactEmail }: Props) {
     );
   }
 
+  const limited = outcome?.state === "limited";
   const field = (name: Field, help?: string) => ({
     id: idOf(name), name,
     readOnly: sending,
@@ -84,18 +82,17 @@ export function EnquiryForm({ courses, selected = "", contactEmail }: Props) {
   return (
     // POST, so a press before the page is ready can never put personal details in the address.
     <form method="post" noValidate onSubmit={submit} onInput={recheck} className="form">
+      <noscript><p className="form-notice">Sending this form needs JavaScript. Turn it on in your browser, then load the page again.</p></noscript>
       {outcome && (outcome.state !== "invalid" || wrong.length > 0) ? (
-        <div ref={notice} tabIndex={-1} role="group" aria-labelledby="enquiry-notice" className="form-notice">
-          <Warning />
-          <div>
-            {outcome.state === "invalid" ? (
+        <div ref={notice} tabIndex={-1} role="group" aria-labelledby="enquiry-notice" aria-describedby={outcome.state === "invalid" ? undefined : "enquiry-advice"} className="form-notice">
+          {outcome.state === "invalid" ? (
               <>
-                <p id="enquiry-notice" className="font-bold">Fix {plural(wrong.length, "thing")} to send your message</p>
+                <p id="enquiry-notice" className="type-item">Fix {plural(wrong.length, "thing")} to send your message</p>
                 <ul className="mt-1 space-y-1">
                   {FIELDS.filter((name) => wrong.includes(name)).map((name) => (
                     <li key={name}>
                       <a
-                        href={`#${idOf(name)}`} className="inline-flex min-h-11 items-center text-ink hover:text-ink"
+                        href={`#${idOf(name)}`} className="inline-flex min-h-11 items-center"
                         onClick={(event) => {
                           event.preventDefault();
                           document.getElementById(idOf(name))?.focus();
@@ -108,16 +105,17 @@ export function EnquiryForm({ courses, selected = "", contactEmail }: Props) {
                 </ul>
               </>
             ) : (
-              <p id="enquiry-notice" className="font-bold">
-                {outcome.state === "limited"
-                  ? `Too many messages came from your network. Wait ${outcome.minutes ? plural(outcome.minutes, "minute") : "a few minutes"}, then send again. Your answers are still here.`
-                  : "Your message was not sent. Check your connection and try again. Your answers are still here."}
-                {outcome.state === "failed" && contactEmail ? (
-                  <> Or write to <a href={`mailto:${contactEmail}`} className="text-ink hover:text-ink">{contactEmail}</a>.</>
-                ) : null}
-              </p>
+              <>
+                <p id="enquiry-notice" className="type-item">{limited ? "Too many messages came from your network." : "Your message was not sent."}</p>
+                <p id="enquiry-advice" className="mt-2">
+                  {limited
+                    ? `Wait ${outcome.minutes ? plural(outcome.minutes, "minute") : "a few minutes"}, then send again.`
+                    : "Check your connection and try again."}{" "}
+                  Your answers are still here.
+                  {outcome.state === "failed" && contactEmail ? <> Or write to <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.</> : null}
+                </p>
+              </>
             )}
-          </div>
         </div>
       ) : null}
 
@@ -156,16 +154,15 @@ export function EnquiryForm({ courses, selected = "", contactEmail }: Props) {
           <span>I agree that EduFex may store these details and use them to answer my message.</span>
         </label>
         <FieldError name="consent" wrong={wrong} />
-        <p className="pl-9"><Link href="/privacy" className="inline-flex min-h-11 items-center">Read the privacy policy</Link></p>
+        <p className="pl-9 max-[16rem]:pl-0"><Link href="/privacy" className="inline-flex min-h-11 items-center">Read the privacy policy</Link></p>
       </div>
       <div className="form-trap" aria-hidden="true">
         <label htmlFor="enquiry-website">Website</label>
         <input id="enquiry-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
       </div>
-      <button type="submit" className="button" aria-disabled={sending || undefined}>
+      <button type="submit" className="button w-full md:w-auto" aria-disabled={sending || undefined}>
         {sending ? "Sending message" : "Send message"}
       </button>
-      <noscript><p className="mt-4 font-bold">Sending this form needs JavaScript. Turn it on in your browser, then load the page again.</p></noscript>
     </form>
   );
 }

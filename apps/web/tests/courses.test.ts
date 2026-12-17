@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matches, minutesAxis, readQuery, weekScale, weeksToFinish, writeQuery } from "@/lib/courses";
+import { matches, minutesAxis, readQuery, weekBlocks, writeQuery } from "@/lib/courses";
 import { clockRange, duration, money, numberWord } from "@/lib/format";
 
 const courses = [
@@ -27,31 +27,25 @@ describe("course filter", () => {
   });
 
   it("reads the URL, ignores unknown values and writes it back", () => {
-    expect(readQuery("?market=us&level=expert&pace=4")).toEqual({ market: "us", level: null, pace: null });
+    expect(readQuery("?market=us&level=expert&hours=5")).toEqual({ market: "us", level: null, pace: null });
     const state = { market: "india", level: "beginner", pace: 2 } as const;
-    expect(writeQuery(state)).toBe("?market=india&level=beginner&pace=2");
+    expect(writeQuery(state)).toBe("?market=india&level=beginner&hours=2");
     expect(readQuery(writeQuery(state))).toEqual(state);
     expect(writeQuery({ market: null, level: null, pace: null })).toBe("");
   });
 });
 
 describe("time to finish", () => {
-  const course = { delivery: "recorded", duration_weeks: 4, total_minutes: 540 } as const;
+  const course = { delivery: "recorded", weeks: [90, 150, 60] } as const;
+  const blocks = (pace: 1 | 2 | 4 | null, delivery: "recorded" | "live" = course.delivery) => weekBlocks({ delivery, weeks: [...course.weeks] }, pace);
 
-  it("divides the study time by the weekly hours", () => {
-    expect(weeksToFinish(course, null)).toBe(4);
-    expect(weeksToFinish(course, 1)).toBe(9);
-    expect(weeksToFinish(course, 2)).toBe(5);
-    expect(weeksToFinish({ ...course, total_minutes: 30 }, 5)).toBe(1);
+  it("fills each week to the hours the visitor has", () => {
+    expect(blocks(null)).toEqual([90, 150, 60]);
+    expect(blocks(2)).toEqual([120, 120, 60]);
+    expect(blocks(4)).toEqual([240, 60]);
   });
 
-  it("keeps the dates of a live course", () => {
-    expect(weeksToFinish({ ...course, delivery: "live" }, 5)).toBe(4);
-  });
-
-  it("uses one scale for every course", () => {
-    expect(weekScale([course, { ...course, total_minutes: 820 }])).toBe(14);
-  });
+  it("keeps the dates of a live course", () => expect(blocks(4, "live")).toEqual([90, 150, 60]));
 });
 
 it.each([[40, 10, 40], [32, 10, 40], [41, 15, 45], [75, 15, 75], [60, 15, 60], [76, 30, 90]])(

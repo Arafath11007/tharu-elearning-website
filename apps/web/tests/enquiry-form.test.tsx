@@ -75,7 +75,7 @@ it("keeps the answers when the request fails, and offers the email address", asy
   await fill();
   fetchMock.mockRejectedValueOnce(new TypeError("offline"));
   await send();
-  expect(await screen.findByText(/Your message was not sent/)).toHaveTextContent("Or write to help@example.com.");
+  expect(await screen.findByText(/Check your connection/)).toHaveTextContent("Or write to help@example.com.");
   expect(screen.getByLabelText("Email")).toHaveValue("asha@example.com");
   expect(screen.getByRole("button", { name: "Send message" })).not.toHaveAttribute("aria-disabled");
 });

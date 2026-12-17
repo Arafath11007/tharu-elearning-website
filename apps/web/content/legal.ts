@@ -1,4 +1,4 @@
-// The text of docs/legal-copy.md, word for word. [ ] marks a blank that only the owner or a lawyer can fill.
+// The text of docs/legal-copy.md, with the market chart and storage parts from docs/redesign/copy-v2.md, sections 7 and 8. [ ] marks a blank that only the owner or a lawyer can fill.
 
 export type LegalText = { title: string; sections: { heading: string; id?: string; blocks: (string | string[])[] }[] };
 
@@ -28,6 +28,12 @@ export const LEGAL = {
         heading: "Examples",
         blocks: [
           "The charts in the site's examples use invented names and synthetic prices. Courses may use historical prices. Both are for learning only.",
+        ],
+      },
+      {
+        heading: "The market chart",
+        blocks: [
+          "The Home page can show a price chart supplied by TradingView. You choose the company. The list is in alphabetical order and is not a recommendation. Prices are delayed and may be wrong. Do not use them to make a trading decision.",
         ],
       },
       {

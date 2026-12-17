@@ -61,7 +61,7 @@ it("keeps an expired entry and says so", () => {
 it("shows history without a file as it is, and one slot for each empty kind", () => {
   show({ milestones: [milestone({}), milestone({ slug: "n", is_placeholder: true }), milestone({ slug: "o", is_placeholder: true })] });
   expect(rowOf("Test job").queryByRole("link")).toBeNull();
-  expect(screen.getAllByText("Career history to be added")).toHaveLength(1);
+  expect(screen.getAllByText("Career history")).toHaveLength(1);
 });
 
 it("states the years from the profile, and hides the box and groups with nothing in them", () => {
