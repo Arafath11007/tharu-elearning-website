@@ -1,10 +1,181 @@
 # EduFex delivery plan
 
-Turns `docs/brief.md` into work someone can check. Section 10 of the brief wins. Progress is in [status.md](status.md).
+Turns `docs/brief.md` into work someone can check. The latest numbered section of the brief wins. Progress is in [status.md](status.md).
 
 A ticket is done when the project manager has checked its evidence, not when its owner reports it. Fixes found in review go back to the ticket's owner and are tracked in the review file, not as new tickets here.
 
+- [Milestone 2: redesign](#milestone-2-redesign) is the current work.
+- [Milestone 1: first version](#milestone-1-first-version) is built and tested. Its acceptance criteria still apply wherever milestone 2 does not replace them.
+
+# Milestone 2: redesign
+
+Covers brief sections 11 to 13, on branch `redesign`. Compliance (section 7) and section 10 still apply in full.
+
+**Which design to follow:** `docs/redesign/home-v2.html` for Home. Until UX-2 is done, `docs/design.md` describes the replaced "cover sheet" version, so do not build from it.
+
 ## Order and gates
+
+```
+UX-1 motion ─────────┬─> UX-2 design.md ──┐
+COPY-1 copy ─┬─> UX-3, UX-4 prototypes ───┴─> GATE A ─> WEB-11 to WEB-15 ─┐
+             └─> API-9 seed copy                                          │
+CON-1 headline fields ─> API-9 ─> WEB-10                                  │
+WEB-8 foundation ─> WEB-9 first screen, WEB-10 rest of Home ──────────────┤
+                                                                          v
+MRG-1 merge <─ owner <─ ACC-1 <─ GATE C <─ TST-4 to TST-6 <─ GATE B <─ REV-3, REV-4
+```
+
+| Gate | Passes when | Who decides |
+|---|---|---|
+| **A. Ready to build motion and inner pages** | UX-1 to UX-4 and COPY-1 are checked, and agree with each other and with `api.md` | Project manager checks, lead accepts |
+| **B. Design sign-off** | REV-3 and REV-4 are signed for one named build, with no open blocker or should-fix finding | UI/UX engineer and strategist |
+| **C. Release check** | Tester recommends it, and no blocker or major finding is open | Lead |
+
+After Gate B, any visible change goes back to both reviewers. Merging needs the owner's yes. Launching is separate: see "Blocks launch" in [status.md](status.md).
+
+## Tickets
+
+| ID | Owner | Depends on | Ticket |
+|---|---|---|---|
+| CON-1 | lead | none | Add the new Home headline to `api.md` |
+| OPS-3 | lead | none | Remove outdated design rules; settle the loose root files |
+| API-8 | backend | none | Market chart switch and shorter announcement |
+| API-9 | backend | CON-1, COPY-1 | Headline fields and new copy in the seed |
+| COPY-1 | strategist | none | Copy for every page |
+| COPY-2 | strategist | none | Privacy text for TradingView |
+| UX-1 | UI/UX | none | Loader, scroll motion and "How a course works", in the Home prototype |
+| UX-2 | UI/UX | UX-1 | Rewrite `design.md` for the approved design |
+| UX-3 | UI/UX | COPY-1 | Prototypes: About and Contact |
+| UX-4 | UI/UX | COPY-1 | Prototypes: Courses and course page |
+| WEB-8 | frontend | none | Foundation: tokens, fonts, header, announcement bar, closing call, footer |
+| WEB-9 | frontend | WEB-8, API-8 | Home: first screen and chart |
+| WEB-10 | frontend | WEB-8, API-9 | Home: the other sections |
+| WEB-11 | frontend | Gate A, WEB-9, WEB-10 | Loader |
+| WEB-12 | frontend | Gate A, WEB-9, WEB-10 | Scroll motion and "How a course works" |
+| WEB-13 | frontend | Gate A, WEB-8, API-9 | About |
+| WEB-14 | frontend | Gate A, WEB-8, API-9 | Courses and course page |
+| WEB-15 | frontend | Gate A, WEB-8, COPY-2 | Contact, legal pages, 404, error page, shared-link picture |
+| REV-3 | UI/UX | all WEB | Audit of the real pages: look and use |
+| REV-4 | strategist | all WEB | Review of the real pages: message and compliance |
+| TST-4 | tester | Gate B | Function and regression tests |
+| TST-5 | tester | Gate B | Accessibility, layout and performance |
+| TST-6 | tester | Gate B | Compliance, privacy and security |
+| ACC-1 | project manager | Gate C | Final acceptance against the table below |
+| MRG-1 | lead | ACC-1, owner's approval | Merge into `main` |
+
+## Done when
+
+### Contract and API
+
+**CON-1:** `api.md` and `data-model.md` name fields for both lines of "Mumbai by day. New York by night.", so each can light up with its market. They say what `headline` is for now: the practice trade.
+
+**OPS-3:** `CLAUDE.md`, `frontend-developer.md` and `strategist.md` no longer mention marigold or gain and loss colours. `decisions.md` marks the choices that section 13 replaces, including "The hero text stays still on load" and "Only bars enter on scroll". The root `package.json`, its lock file and `.mcp.json` are either committed for a stated reason or removed.
+
+**API-8:** the switch can be changed in the admin, is off in a new database and in the seed, and reaches `/profile` at once after saving. Its help text says to wait for the lawyer. The way to turn it on in development is written down. The seeded announcement fits one line at 390 px. Migration goes up, down and up. API checks pass.
+
+**API-9:** the CON-1 fields are in the model, admin, API, schema and web types, and admin help text says where each headline appears. Database text matches `copy-v2.md`. Because the seed never overwrites existing rows, the ticket also says how an existing development database gets the new text, without touching rows Rajesh has edited.
+
+### Copy
+
+**COPY-1:** `docs/redesign/copy-v2.md` covers Home, About, Courses, course pages, Contact, legal page headings, 404, error page, chart and form states, and page titles and descriptions. Each text is marked "database" (with its field) or "interface". It makes no profit claim, invents no proof and creates no false urgency. Anything Rajesh must confirm is listed.
+
+**COPY-2:** the Privacy draft says that with the market chart on, TradingView receives the visitor's IP address, page address and chosen company. It is true with the switch on and off. The cookie sentence is checked against what the chart frame really stores. It stays marked "needs legal review".
+
+### Design
+
+**UX-1:** in `home-v2.html`:
+- The loader is made of candles, with no rising pattern and no red or green. It follows every limit in WEB-11.
+- A motion list gives each movement's trigger, property, duration and reduced-motion version. It includes the staggered hero reveal, section entrances, hover states and in-page links.
+- "How a course works" is clearly stronger than in `v2-full-1440.png`, with before and after screenshots and a stated reason.
+- Screenshots or a recording show the loader at start, middle and end, at 1440 x 900 and 390 x 844.
+
+**UX-2:** `design.md` makes all eight changes listed in `v2-notes.md` and includes the UX-1 motion list. It specifies legal pages, 404 and error page, which get no prototype. It defines the complete first screen with the market chart off, and says which shadcn parts are used or why none are, including for the company list. No rule from the cover sheet version remains. Contrast ratios are calculated by script.
+
+**UX-3 and UX-4:** each page has a working prototype using `copy-v2.md` and only fields in `api.md`, with screenshots at 1440 x 900 and 390 x 844 and no sideways scroll at 320 px.
+- UX-3: teacher area with empty and real entries, labelled stand-in photo, weekly timetable, every form state.
+- UX-4: filter, no results, comparison, syllabus, and recorded, live and mixed courses.
+
+### Build
+
+**WEB-8:**
+- Colours exist only in the token file and match the prototype. Large headings track at about -0.03em. Section padding is 96 to 128 px on desktop.
+- The announcement bar shows the API text, is absent with no gap when blank, and stays dismissed until the text changes.
+- The header is sticky, with two links and one main button. The footer has the closing call, columns and risk disclaimer, and no newsletter.
+
+**WEB-9:**
+- Switch on: the visitor chooses from the Indian and US lists by mouse, touch and keyboard. Data age, "not a recommendation" and TradingView's credit are always visible. Nothing from Rajesh appears on the chart.
+- Switch off: the first screen is complete with the practice chart, and the browser makes **no request** to TradingView.
+- Blocked or failed chart, no JavaScript, and slow network each end with the practice chart, not a blank.
+- The security policy allows frames from TradingView's widget address and nothing else new.
+- The page shows the right side from 7 pm to 6 am IST without a visible flash of the other one.
+
+**WEB-10:** the sections match the prototype at both sizes. Profile, course, lesson and FAQ text comes from the API. The practice trade works by mouse, touch and keyboard, shows the same sums as its unit tests, and is labelled as invented. US hours pass the clock-change tests. The course count and lesson count are calculated.
+
+**WEB-11:** tested on Home and on one inner page as the first page opened:
+- Shows once per browser session, about 1.2 s at most, and does not wait for TradingView.
+- Never shows with reduced motion or without JavaScript.
+- Goes away by itself when the site's scripts are blocked.
+- Animates only transform, opacity or SVG stroke.
+
+**WEB-12:** movement matches the motion list. No script listens to the wheel or touch to move the page, and no smooth-scroll library is installed. With scripts blocked, or after jumping to the end of the page, all content is visible. Reduced motion removes the movement and instant links replace smooth ones. "How a course works" matches UX-1.
+
+**WEB-13, WEB-14 and WEB-15:** each page matches its prototype or its `design.md` section, and still meets the milestone 1 criteria for that page (WEB-3 to WEB-7). The shared-link picture and site icon use the new design.
+
+All WEB tickets: types, lint and web tests pass.
+
+### Review and release
+
+**REV-3 and REV-4:** findings are recorded in `docs/design-review.md` with page, width, problem, fix and severity, for a named production build. Evidence is first-screen and full-page shots of every page at 1440 x 900 and 390 x 844, checked also at 320, 768 and 1920. Home is reviewed on both sides, with the chart on, off and failed. REV-3 also covers the loader and scrolling in use, and compares the result with the TradingView reference for quality without copying it.
+
+**TST-4:** old tests for the replaced design are updated or removed with a reason. All API, web and browser suites pass. New browser tests cover the switch both ways, chart failure, company list, every WEB-11 limit, WEB-12 with scripts blocked, and the announcement bar. One check reports if TradingView's undocumented "chart has drawn" messages stop arriving.
+
+**TST-5:** Lighthouse mobile on every page **as a first visit, with the loader running**, and Home with the switch on and off: performance 90+, accessibility 95+, SEO 95+. No sideways scroll at 320 to 1920 px or with text at 200%. Keyboard, focus, contrast and reduced motion pass on both sides.
+
+**TST-6:** no profit claims, invented proof, opinions on the market chart, or fake controls. Prices are never called live. Placeholders look like placeholders. Privacy text matches recorded network requests with the switch on and off. Test enquiries are deleted.
+
+**ACC-1:** every row below has evidence the project manager opened or ran.
+
+**MRG-1:** the owner has seen the final screenshots **with the market chart on and off**, and said yes. After merging, a clean clone of `main` starts and shows the redesign with the switch off.
+
+## Every request and its proof
+
+"Shots" are the REV-3 screenshots.
+
+| Owner's request | Ticket | Evidence |
+|---|---|---|
+| **11.1** One neutral ramp, one ink, one accent, no neon or multi-colour icons | UX-2, WEB-8 | Token file; search for colours elsewhere; shots |
+| 11.1 Display and body fonts, tight headings, generous body text | WEB-8 | Computed styles; shots |
+| 11.1 Section padding of 96 to 128 px | WEB-8 | Measured on desktop |
+| 11.1 Asymmetric layouts, no repeated three-column icon grids | UX-3, UX-4, REV-3 | Shots and sign-off |
+| **11.2** Slim, dismissible announcement bar, set in the admin, absent when blank | API-8, WEB-8 | Admin test; browser test |
+| 11.2 Sticky glass header, minimal links, one main button | WEB-8 | Shots while scrolled |
+| 11.2 Hero with promise, subheading, two actions and interactive centrepiece | CON-1, WEB-9 | Shots; browser test, switch on and off |
+| 11.2 Feature and proof sections with real interactions, no invented proof | WEB-10, TST-6 | Practice trade test; compliance record |
+| 11.2 Multi-column footer with closing call, no newsletter | WEB-8 | Shots |
+| **11.3** shadcn where it fits | UX-2 | Decision in `design.md` |
+| 11.3 Staggered hero reveal, section entrances, hover states, 150 to 400 ms ease-out | UX-1, WEB-12 | Motion list against code; recording |
+| 11.3 Reduced motion respected | WEB-11, WEB-12, TST-5 | Browser tests |
+| **11.4** Critical check at 1440 x 900 and 390 x 844 | REV-3, REV-4 | Findings and sign-off in `design-review.md` |
+| **12.1** First screen opens on a market chart with the banner text | WEB-9 | Shots, switch on |
+| 12.1 Visitor chooses the stock | WEB-9, TST-4 | Browser test, both markets |
+| 12 Chart neutral, data age stated, TradingView credited | WEB-9, TST-6 | Shots; compliance record |
+| 12 Complete first screen without the market chart | WEB-9, TST-4 | Shots and network record, switch off |
+| **12.2** TradingView as reference for quality, not copied | REV-3 | Written comparison in the audit |
+| **12.3** A UI/UX engineer designs and checks | UX-1 to UX-4, REV-3 | `.claude/agents/ui-ux-engineer.md` exists; signed audit |
+| **13** Approved design across the whole site | WEB-8 to WEB-15 | Shots of every page against prototypes |
+| 13 Headline "Mumbai by day. New York by night." | CON-1, API-9, WEB-9 | API answer; shots of both sides |
+| **13.1** Candle loading animation on the first visit | UX-1, WEB-11 | Recording; browser test |
+| 13 Loader limits: once, about 1.2 s, never stuck, no rising market | WEB-11, TST-4, TST-5 | Browser tests; first-visit Lighthouse |
+| **13.2** Smooth animation while scrolling | UX-1, WEB-12 | Recording; sign-off |
+| 13 Native scrolling, content readable without animation | WEB-12, TST-4 | Code search; scripts-blocked test |
+| 13 Market chart switch, off by default, on in development | API-8, TST-4 | API test; new database shows `false`; written development step |
+| Lead's work order, not in the brief: stronger "How a course works" | UX-1, WEB-12 | Before and after shots |
+
+# Milestone 1: first version
+
+Built and tested. Evidence is in [docs/review.md](../review.md). Its gates below are closed; milestone 2 has its own.
+
+## First version: order and gates
 
 ```
 DSN-1 design revision ──> GATE 1 ──> WEB foundation ──> static pages ──> interactions

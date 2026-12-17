@@ -57,3 +57,9 @@ These replace earlier design choices. Reasons and rejected ideas are in `docs/de
 - **The timetable is weekly.** The owner asked for the teacher's live times to be set from the backend. Weekly blocks with a type cover both his working day and when students can reach him live.
 - **Track record excludes returns.** It shows history and documents that can be checked, in line with section 7.
 - **Third-party skills:** installed and official ones only. Unreviewed skills from the internet can carry instructions or code, so any new one is read before use.
+
+## Redesign delivery, 17 December 2026
+
+- **Home headline stays in the code.** "Mumbai by day. New York by night." is two lines tied to the market switch and its colours, so it is part of the design, not editable content. The database `headline` leads the practice trade.
+- **Old hero motion rule dropped.** The rule that the hero stays still and only bars enter on scroll belonged to the cover sheet design. Motion now follows `docs/redesign/v2-motion.md`.
+- **Chart switch:** off in the seed. Each developer turns it on once in the admin, as the README explains.

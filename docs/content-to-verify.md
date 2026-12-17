@@ -38,3 +38,9 @@ The seeded courses mention these subjects without giving rates or limits, becaus
 - Whether his teaching needs a SEBI registration, or limits how recent the market data in lessons may be. This needs legal advice.
 - The risk disclaimer is a draft and needs legal review.
 - The bracketed gaps on the legal pages, including the email and hosting providers that handle enquiries, need real answers.
+
+## Market chart on Home, before it is switched on in production
+
+- **Lawyer:** may a trading teacher who is not registered with SEBI show a neutral chart of recent prices on his website? See the circular of 8 May 2026 in `docs/brief.md`, section 12.
+- **TradingView, in writing:** may a site that sells courses use the free Advanced Chart widget? Its terms, read on 17 December 2026, say "we do not permit commercial usage of any of our services or APIs" without a separate agreement, while its widget pages offer the widgets free for other websites.
+- Until both answers are yes, the switch stays off and visitors see the practice chart.
