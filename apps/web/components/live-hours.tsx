@@ -23,7 +23,7 @@ export function LiveHours({ schedule, renderedAt }: { schedule: ScheduleBlock[];
               <>
                 <h3 className="type-item">Next live session</h3>
                 <NextLive schedule={real} />
-                <p className="tabular mt-4">Every week: {noBreak(weeklyLine(real))}.</p>
+                <p className="mt-4">Every week: {noBreak(weeklyLine(real))}.</p>
               </>
             ) : (
               <>

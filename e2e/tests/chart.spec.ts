@@ -1,46 +1,40 @@
 import { expect, test } from "@playwright/test";
 
-test("the chart can be replayed with the keyboard alone", async ({ page }) => {
-  await page.goto("/");
-  const slider = page.getByRole("slider", { name: "Day in the example" });
-  await expect(slider).toHaveAttribute("aria-valuetext", /^Day 24 of 24, closed at ₹388\.00/);
-  await slider.focus();
-  await page.keyboard.press("Home");
-  await expect(slider).toHaveAttribute("aria-valuetext", /^Day 1 of 24/);
-  await expect(page.getByText("No order yet.").first()).toBeVisible();
+const LABEL = "Illustrative example, not a recommendation";
 
-  for (const [day, name] of [[9, "Stop-loss"], [10, "Entry"], [15, "Exit"]] as const) {
-    await page.keyboard.press("PageUp");
-    await expect(slider).toHaveValue(String(day));
-    await expect(slider).toHaveAttribute("aria-valuetext", new RegExp(`${name}\\.$`));
-    await expect(page.locator(".replay-note[data-active]")).toContainText(`${name}, day ${day}`);
-  }
-  await page.keyboard.press("ArrowLeft");
-  await expect(slider).toHaveValue("14");
+test("the practice trade works with the keyboard alone", async ({ page }) => {
+  await page.goto("/");
+  const trade = page.locator(".trade");
+  const slider = trade.getByRole("slider", { name: "Your stop-loss" });
+  await expect(slider).toHaveValue("402");
+  await slider.focus();
   await page.keyboard.press("End");
-  await expect(slider).toHaveValue("24");
+  await page.keyboard.press("ArrowLeft");
+  const stop = Number(await slider.inputValue());
+  expect(stop).toBeGreaterThan(402);
+  await expect(slider).toHaveAttribute("aria-valuetext", `₹${stop}, ₹${412 - stop} below the buying price`);
+  await expect(trade.getByRole("definition").first()).toHaveText(String(Math.floor(2000 / (412 - stop))));
+
+  await trade.getByRole("button", { name: "Uncover the next 15 days" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(slider).toBeDisabled();
+  await expect(trade.getByText(`Sold at ₹${stop} on day`).filter({ visible: true })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(slider).toBeEnabled();
 });
 
 test("the example switches with the arrow keys and stays labelled", async ({ page }) => {
   await page.goto("/");
-  const chart = page.locator("figure.replay");
-  await expect(chart.getByText("Illustrative example, not a recommendation")).toBeVisible();
-  await chart.getByRole("radio", { name: "India example" }).focus();
+  const trade = page.locator(".trade");
+  await expect(trade.getByText(LABEL)).toBeVisible();
+  await trade.getByRole("radio", { name: "India" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(chart.getByRole("heading")).toContainText("Quilmere Tools");
-  await expect(chart.getByText("Illustrative example, not a recommendation")).toBeVisible();
+  await expect(trade.getByText("Quilmere Tools, an invented company")).toBeVisible();
+  await expect(trade.getByText(LABEL)).toBeVisible();
+  await expect(page.getByText("Invented prices.", { exact: false }).first()).toBeVisible();
 });
 
-test("the text version holds every price and note", async ({ page }) => {
-  await page.goto("/");
-  await page.getByText("Read this trade as text").click();
-  const table = page.getByRole("table", { name: /Synthetic prices of TILVARA/ });
-  await expect(table.getByRole("row")).toHaveCount(25);
-  await expect(table.getByRole("row").nth(15)).toContainText("15, exit");
-  await expect(page.getByText("200 × 412 = ₹82,400")).toBeVisible();
-});
-
-test("reduced motion shows the finished chart at once", async ({ page }) => {
+test("reduced motion shows every drawing at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const moving = await page.evaluate(() =>
@@ -49,4 +43,23 @@ test("reduced motion shows the finished chart at once", async ({ page }) => {
       return Number(duration) + (delay ?? 0) > 1;
     }).length);
   expect(moving).toBe(0);
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the plan and what happened are there as text, and no dead control shows", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => asked.push(request.url()));
+    await page.goto("/");
+    await expect(page.locator(".trade")).toContainText("The plan: buy at ₹412.");
+    await expect(page.getByText("Sold at ₹402 on day 15. ₹2,000 lost, as planned.")).toBeVisible();
+    await expect(page.getByText("Practice chart. The company and prices are invented.")).toBeVisible();
+    for (const role of ["button", "slider"] as const) await expect(page.getByRole(role)).toHaveCount(0);
+    // The course choice is plain HTML and CSS, so it stays and has to work.
+    await expect(page.getByRole("radio")).toHaveCount(4);
+    await page.getByRole("radio", { name: /Reading price action/ }).check({ force: true });
+    await expect(page.getByRole("heading", { name: "Reading price action" })).toBeVisible();
+    expect(asked.filter((url) => url.includes("tradingview"))).toEqual([]);
+  });
 });

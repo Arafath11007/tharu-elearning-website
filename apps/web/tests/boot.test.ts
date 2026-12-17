@@ -1,0 +1,42 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { DISMISSED, bootScript } from "@/lib/boot";
+
+const root = document.documentElement;
+const boot = (path: string, announcement?: string) => {
+  history.replaceState(null, "", path);
+  // The same text the page puts in its <script>.
+  new Function(bootScript(announcement))();
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+  localStorage.clear();
+  delete root.dataset.market;
+  delete root.dataset.announcement;
+});
+
+it.each([["18:59", "india"], ["19:00", "us"], ["23:30", "us"], ["05:59", "us"], ["06:00", "india"]])("opens Home at %s in India on %s", (time, market) => {
+  vi.useFakeTimers({ now: Date.parse(`2026-12-16T${time}+05:30`) });
+  boot("/");
+  expect(root.dataset.market).toBe(market);
+});
+
+it("lets the link choose, and leaves other pages alone", () => {
+  boot("/?market=us");
+  expect(root.dataset.market).toBe("us");
+  delete root.dataset.market;
+  boot("/courses?market=us");
+  expect(root.dataset.market).toBeUndefined();
+});
+
+it("hides the announcement that was dismissed, and shows a new one", () => {
+  localStorage.setItem(DISMISSED, "Old </script> news");
+  boot("/", "New news");
+  expect(root.dataset.announcement).toBeUndefined();
+  boot("/", "Old </script> news");
+  expect(root.dataset.announcement).toBe("dismissed");
+});
+
+it("cannot be closed early by text from the admin", () => {
+  expect(bootScript('</script><script>alert("x")')).not.toContain("</script");
+});

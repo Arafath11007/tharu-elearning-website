@@ -11,13 +11,13 @@ export function MissingCandle() {
         const x = (index * 2 + 1) * CELL;
         const body = { x: x - 11, width: 22, y: Math.min(open, close) * CELL, height: Math.abs(open - close) * CELL };
         if (index === 4) {
-          return <rect key={index} x={x - 18} y={high * CELL - 12} width={36} height={(low - high) * CELL + 24} className="fill-paper stroke-marigold" strokeWidth={3} />;
+          return <rect key={index} x={x - 18} y={high * CELL - 12} width={36} height={(low - high) * CELL + 24} className="fill-white stroke-turmeric" strokeWidth={3} />;
         }
         const rising = close < open;
         return (
-          <g key={index} className={rising ? "stroke-gain" : "stroke-loss"} strokeWidth={1.5}>
+          <g key={index} className="stroke-ink" strokeWidth={1.5}>
             <line x1={x} x2={x} y1={high * CELL} y2={low * CELL} />
-            <rect {...body} className={rising ? "fill-paper" : "fill-loss"} />
+            <rect {...body} className={rising ? "fill-white" : "fill-ink"} />
           </g>
         );
       })}

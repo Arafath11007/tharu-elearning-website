@@ -14,6 +14,7 @@ npm run test:quick                 # Chromium only
 - The tests delete what they create (`e2e-test…`), so they can be run again at once.
 - **They restart the API container**, because the enquiry limit is kept in its memory. Do not run them against a live site.
 - If email alerts are set up, the test enquiries trigger them, so leave them off while testing.
+- `market-chart.spec.ts` and the Home page test load the real TradingView chart, so they need the internet.
 - WebKit on Linux may need `sudo npx playwright install-deps webkit`.
 - Without root, WebKit can borrow the one library it misses on Ubuntu 24.04 (`libevent-2.1.so.7`). This is how the runs in `docs/review.md` were made. The download folder can be anywhere:
 

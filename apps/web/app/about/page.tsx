@@ -33,7 +33,7 @@ export default async function About() {
             <p className="type-opening">{opening}</p>
             <div className="lg:mr-[calc(100%/7)]">
               <div className="read mt-6 space-y-5">{story.map((text, index) => <p key={index}>{text}</p>)}</div>
-              <nav aria-labelledby="on-page" className="mt-8 border-t border-rule pt-4">
+              <nav aria-labelledby="on-page" className="mt-8 border-t border-line pt-4">
                 <h2 id="on-page" className="type-ui">On this page</h2>
                 <ul className="flex flex-wrap gap-x-8">
                   {sections.map(([href, label]) => (

@@ -91,7 +91,7 @@ export function LessonChart({ weeks: all }: { weeks: ChartWeek[] }) {
           </li>
         ))}
       </ul>
-      <p className="tabular mt-3 min-h-13 md:min-h-7 lg:pr-40">
+      <p className="mt-3 min-h-13 md:min-h-7 lg:pr-40">
         {shown ? `Week ${shown.number}: ${shown.title}, ${facts(shown)}` : `Busiest week: week ${busiest.number}, ${duration(minutesIn(busiest))}.`}
       </p>
     </div>

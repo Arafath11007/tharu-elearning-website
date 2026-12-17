@@ -54,7 +54,7 @@ export default async function CoursePage({ params }: Props) {
 
         <div className="lg:col-span-9">
           <section className="mt-12 md:mt-18" aria-labelledby="lessons-title">
-            <h2 id="lessons-title" className="type-section tabular">
+            <h2 id="lessons-title" className="type-section">
               {taught.length ? `${plural(course.lesson_count, "lesson")}, ${duration(course.total_minutes)}` : "Syllabus"}
             </h2>
             {taught.length ? (
@@ -84,7 +84,7 @@ export default async function CoursePage({ params }: Props) {
             <section className="section" aria-labelledby="outcomes-title">
               <h2 id="outcomes-title" className="type-section">What you will be able to do</h2>
               <ul className="mt-8 grid gap-x-6 md:grid-cols-2">
-                {course.outcomes.map((text, index) => <li key={index} className="type-item border-t border-rule pt-4 pb-6">{text}</li>)}
+                {course.outcomes.map((text, index) => <li key={index} className="type-item border-t border-line pt-4 pb-6">{text}</li>)}
               </ul>
             </section>
           ) : null}
@@ -114,7 +114,7 @@ export default async function CoursePage({ params }: Props) {
         </div>
       </div>
 
-      <section id="ask" className="section scroll-mt-6 border-t border-rule pt-12" aria-label="Ask about this course">
+      <section id="ask" className="section scroll-mt-6 border-t border-line pt-12" aria-label="Ask about this course">
         <EnquirySection
           heading={<h2 className="type-section">Ask about this course</h2>}
           courses={courses} selected={course.slug} site={site}

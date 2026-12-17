@@ -1,6 +1,21 @@
+import type { Market } from "./companies";
+
+/** Open, high, low, close */
 type Candle = readonly [open: number, high: number, low: number, close: number];
 
-// Synthetic prices. docs/design.md section 6 explains how the numbers fit together.
+// Synthetic prices. The 24 days of each example, and the invented 44 days before them.
+export const LEAD_DAYS = 44;
+const INDIA_BEFORE: Candle[] = [
+  [420, 425.5, 418, 424.5], [424.5, 429, 421.5, 426], [426, 430, 423.5, 427.5], [427.5, 428.5, 426, 428], [428, 429, 425.5, 426],
+  [426, 430, 424.5, 428], [428, 430.5, 422, 424.5], [424.5, 425.5, 419.5, 422.5], [422.5, 423, 419.5, 420.5], [420.5, 427, 418, 424],
+  [424, 425.5, 422, 423.5], [423.5, 426.5, 421.5, 425], [425, 427, 421.5, 423], [423, 425.5, 419.5, 421.5], [421.5, 423.5, 415.5, 416.5],
+  [416.5, 418, 411.5, 413], [413, 415, 412, 414.5], [414.5, 417.5, 407.5, 410.5], [410.5, 413, 409, 409.5], [409.5, 412, 408, 410],
+  [410, 415.5, 409, 412.5], [412.5, 416.5, 410, 413.5], [413.5, 414.5, 408, 411], [411, 412, 408, 409.5], [409.5, 412, 404, 406.5],
+  [406.5, 408.5, 405.5, 406.5], [406.5, 411, 405.5, 410], [410, 415.5, 408.5, 413], [413, 415.5, 407.5, 409.5], [409.5, 412, 406.5, 409.5],
+  [409.5, 412.5, 408, 411], [411, 411.5, 409.5, 411], [411, 417.5, 409, 415.5], [415.5, 417.5, 413.5, 416.5], [416.5, 419, 414, 416],
+  [416, 417.5, 415.5, 417], [417, 417.5, 413.5, 414.5], [414.5, 416.5, 412, 413], [413, 419, 411, 418], [418, 421, 416.5, 419],
+  [419, 424, 417.5, 422.5], [422.5, 424, 421.5, 423.5], [423.5, 426, 422, 423.5], [423.5, 426.5, 408, 409],
+];
 const INDIA: Candle[] = [
   [409, 411, 406.5, 407.5], [407.5, 409, 404.5, 405], [405, 407, 403.5, 406.5], [406.5, 411, 406, 410],
   [410, 413.5, 409, 412.5], [412.5, 413, 408, 408.5], [408.5, 409.5, 404, 405.5], [405.5, 409.5, 405, 409],
@@ -8,6 +23,17 @@ const INDIA: Candle[] = [
   [412, 414, 409, 410], [410, 411.5, 405.5, 406.5], [406, 406.5, 400.5, 401], [401, 403.5, 398.5, 399],
   [399, 402.5, 397.5, 401.5], [401.5, 402, 396, 396.5], [396.5, 398, 392.5, 393.5], [393.5, 397, 392.5, 396],
   [396, 396.5, 390, 390.5], [390.5, 391.5, 386, 387], [387, 391, 386.5, 390], [390, 391, 387, 388],
+];
+const US_BEFORE: Candle[] = [
+  [170, 171, 168.5, 170], [170, 172.5, 169, 170.5], [170.5, 173, 168, 172], [172, 178, 170, 176], [176, 180.5, 175, 179],
+  [179, 182.5, 177.5, 181], [181, 183.5, 176.5, 178], [178, 181.5, 176.5, 180.5], [180.5, 182.5, 178.5, 180.5], [180.5, 185, 178, 182.5],
+  [182.5, 183.5, 180, 182.5], [182.5, 186.5, 182, 185], [185, 190.5, 183.5, 188], [188, 190, 186.5, 188.5], [188.5, 190.5, 185.5, 187.5],
+  [187.5, 191.5, 186, 189], [189, 192.5, 187.5, 191.5], [191.5, 193, 189, 191], [191, 192, 190, 190.5], [190.5, 193, 185.5, 187.5],
+  [187.5, 190, 184, 185.5], [185.5, 187.5, 184.5, 186.5], [186.5, 187, 181.5, 183.5], [183.5, 184.5, 181, 182.5], [182.5, 186, 181.5, 184],
+  [184, 185, 178, 180], [180, 181, 177.5, 178.5], [178.5, 179, 176, 177], [177, 179.5, 173, 174.5], [174.5, 175.5, 170.5, 172],
+  [172, 174.5, 170, 171.5], [171.5, 173, 169.5, 170.5], [170.5, 171, 167.5, 169], [169, 169.5, 165.5, 167], [167, 173, 166, 171],
+  [171, 171.5, 168, 169.5], [169.5, 174, 168.5, 172.5], [172.5, 174.5, 170, 172], [172, 173, 168, 170], [170, 172, 167.5, 168],
+  [168, 171.5, 166, 170], [170, 172, 167.5, 170.5], [170.5, 173, 168.5, 170.5], [170.5, 180, 169.5, 178],
 ];
 const US: Candle[] = [
   [178, 179, 175.5, 176], [176, 177, 173.5, 174], [174, 175.5, 172.5, 175], [175, 175.5, 170.5, 171],
@@ -18,111 +44,114 @@ const US: Candle[] = [
   [177.5, 179.5, 176.5, 179], [179, 179.5, 176, 176.5], [176.5, 178, 174, 174.5], [174.5, 176.5, 173.5, 176],
 ];
 
-const BEFORE = "No order yet. First, find where the idea would be wrong.";
+/** Bar heights for all 68 days, in thousandths of the chart's height */
+const VOLUME: Record<Market, number[]> = {
+  india: [
+    66, 111, 77, 109, 51, 105, 67, 51, 51, 130, 115, 70, 66, 71, 91, 103, 94, 73, 63, 99, 63, 64, 54, 91,
+    107, 52, 60, 128, 58, 58, 64, 43, 63, 75, 89, 47, 80, 113, 69, 73, 66, 54, 62, 113, 56, 55, 106, 87,
+    64, 134, 73, 60, 58, 117, 77, 80, 53, 72, 67, 51, 89, 108, 57, 76, 108, 117, 66, 64,
+  ],
+  us: [
+    48, 117, 80, 83, 93, 101, 75, 71, 65, 75, 48, 83, 107, 57, 105, 77, 74, 96, 111, 78, 65, 54, 75, 54,
+    92, 110, 99, 113, 72, 68, 84, 60, 71, 86, 75, 87, 74, 53, 69, 68, 69, 110, 74, 78, 63, 77, 53, 96,
+    77, 140, 68, 102, 68, 66, 96, 116, 68, 78, 83, 72, 75, 83, 68, 92, 66, 72, 68, 62,
+  ],
+};
 
 export const EXAMPLES = {
   india: {
-    option: "India example",
-    title: "A losing trade: Tilvara Textiles",
-    symbol: "TILVARA",
+    name: "Tilvara Textiles",
     currency: "INR",
     candles: INDIA,
-    axis: { min: 380, max: 420, step: 10 },
+    axis: { min: 380, max: 436, step: 10 },
     account: 200_000,
     riskLimit: 2_000,
-    shares: 200,
-    stop: { day: 9, price: 402 },
     entry: { day: 10, price: 412 },
-    exit: { day: 15, price: 402 },
+    stop: { day: 9, price: 402, low: 388, high: 407 },
     target: null,
-    riskLabel: "Risk: ₹10 a share",
-    before: BEFORE,
-    notes: [
-      "This comes first. Price turned up near ₹404 twice, so a fall to ₹402 would mean the idea is wrong. The stop-loss goes there.",
-      "200 shares at ₹412. Each share risks ₹10, so the planned loss is at most ₹2,000: 1% of a ₹2,00,000 example account.",
-      "Price fell to the stop-loss and the shares were sold at ₹402. The trade lost ₹2,000, the amount planned before the order.",
-    ],
-    after:
-      "What limited the loss: the stop-loss and the number of shares, both chosen before buying. Held to day 24, the same shares would have lost ₹4,800.",
-    sums: [
-      ["Risk limit", "1% of ₹2,00,000 = ₹2,000"],
-      ["Risk per share", "412 − 402 = ₹10"],
-      ["Shares", "2,000 ÷ 10 = 200"],
-      ["Position", "200 × 412 = ₹82,400"],
-      ["Loss at the stop-loss", "200 × 10 = ₹2,000"],
-    ],
   },
   us: {
-    option: "US example",
-    title: "A trade that reached its exit: Quilmere Tools",
-    symbol: "QUILMR",
+    name: "Quilmere Tools",
     currency: "USD",
     candles: US,
-    axis: { min: 160, max: 180, step: 5 },
+    axis: { min: 156, max: 196, step: 5 },
     account: 5_000,
     riskLimit: 50,
-    shares: 10,
-    stop: { day: 10, price: 163 },
     entry: { day: 11, price: 168 },
-    exit: { day: 20, price: 178 },
+    stop: { day: 10, price: 163, low: 158, high: 166 },
     target: 178,
-    riskLabel: "Risk: $5 a share",
-    before: BEFORE,
-    notes: [
-      "This comes first. Price held at $164 three days in a row, so a fall to $163 would mean the idea is wrong. The stop-loss goes there.",
-      "10 shares at $168. Each share risks $5, so the planned loss is at most $50: 1% of a $5,000 example account. The exit is also set now, at $178.",
-      "Sold at $178, the price set on day 11. The plan decided this, not a feeling about how far it might go.",
-    ],
-    after:
-      "Same method as the losing trade: stop-loss first, then size. This one worked and the next may not. One trade proves nothing.",
-    sums: [
-      ["Risk limit", "1% of $5,000 = $50"],
-      ["Risk per share", "168 − 163 = $5"],
-      ["Shares", "50 ÷ 5 = 10"],
-      ["Position", "10 × 168 = $1,680"],
-    ],
   },
 } as const;
 
-export type ExampleKey = keyof typeof EXAMPLES;
-export type Example = (typeof EXAMPLES)[ExampleKey];
-export const EVENT_NAMES = ["Stop-loss", "Entry", "Exit"] as const;
+export type Example = (typeof EXAMPLES)[Market];
 export const DAYS = 24;
-export const SMALL_PRINT =
-  "Synthetic prices. Charges and tax are left out. In a fast market a stop-loss can fill at a worse price than planned, and the loss can be larger.";
 
-export const eventDays = (example: Example): number[] => [
-  example.stop.day,
-  example.entry.day,
-  example.exit.day,
-];
-
-/** Index of the latest event reached by this day, or -1. */
-export const latestEvent = (example: Example, day: number) =>
-  eventDays(example).findLastIndex((eventDay) => eventDay <= day);
-
-export const FRAMES = {
-  wide: { width: 930, height: 424, plotWidth: 864, plotHeight: 384, top: 16, slot: 36, body: 22, marker: 11, lift: 18 },
-  narrow: { width: 328, height: 280, plotWidth: 276, plotHeight: 240, top: 16, slot: 11.5, body: 7, marker: 9, lift: 14 },
-} as const;
-export type Frame = (typeof FRAMES)[keyof typeof FRAMES];
-
-export const dayX = (frame: Frame, day: number) => frame.slot * (day - 0.5);
-
-export const priceY = (frame: Frame, { min, max }: Example["axis"], price: number) =>
-  frame.top + ((max - price) / (max - min)) * frame.plotHeight;
+/** Where a price sits, as a percentage from the top of the chart */
+export const priceTop = ({ min, max }: { min: number; max: number }, price: number) => ((max - price) / (max - min)) * 100;
 
 export function gridPrices({ min, max, step }: Example["axis"]): number[] {
-  return Array.from({ length: (max - min) / step + 1 }, (_, i) => max - i * step);
+  const first = Math.ceil(min / step) * step;
+  return Array.from({ length: Math.ceil((max - first) / step) }, (_, index) => first + index * step);
 }
 
-/** Centres of the three numbered markers, in the order of events. */
-export function markers(frame: Frame, example: Example) {
-  const above = (day: number) =>
-    priceY(frame, example.axis, example.candles[day - 1][1]) - frame.lift;
-  return [
-    { x: dayX(frame, example.stop.day), y: priceY(frame, example.axis, example.stop.price) },
-    { x: dayX(frame, example.entry.day), y: above(example.entry.day) },
-    { x: dayX(frame, example.exit.day), y: above(example.exit.day) },
-  ];
+export const DAY_WIDTH = 10;
+const one = (value: number) => Math.round(value * 10) / 10;
+
+/** Days as path data: 10 units for a day, 1,000 from top to bottom. */
+function candlePaths(days: readonly Candle[], axis: { min: number; max: number }) {
+  const y = (price: number) => one(((axis.max - price) / (axis.max - axis.min)) * 1000);
+  const paths = { wicks: "", rising: "", falling: "" };
+  days.forEach(([open, high, low, close], index) => {
+    const left = index * DAY_WIDTH + 2;
+    const top = y(Math.max(open, close));
+    // A day that closed where it opened still needs a visible body.
+    const bottom = one(Math.max(y(Math.min(open, close)), top + 3));
+    paths.wicks += `M${left + 3} ${y(high)}V${top}M${left + 3} ${bottom}V${y(low)}`;
+    paths[close >= open ? "rising" : "falling"] += `M${left} ${top}h6V${bottom}h-6z`;
+  });
+  return paths;
+}
+
+/** All 68 days of an example */
+export function chartPaths(market: Market) {
+  const { axis, candles } = EXAMPLES[market];
+  const volume = VOLUME[market].map((height, index) => `M${index * DAY_WIDTH + 2} 1000v-${height}h6V1000z`).join("");
+  const grid = gridPrices(axis).map((price) => `M0 ${one(priceTop(axis, price) * 10)}H${(LEAD_DAYS + DAYS) * DAY_WIDTH}`).join("");
+  return { ...candlePaths([...(market === "india" ? INDIA_BEFORE : US_BEFORE), ...candles], axis), volume, grid };
+}
+
+// One invented price line behind the four steps of "How a course works". It has no axis, because its prices mean nothing.
+const COURSE_LINE: Candle[] = [
+  [64.6, 69, 63.5, 68.2], [68.2, 72.3, 67.7, 70.3], [70.3, 71.3, 66.2, 68.3], [68.3, 72.4, 67.2, 70.6], [70.6, 71.5, 68.6, 70], [70, 72.2, 66.6, 68.7],
+  [68.7, 69.9, 67.6, 69.1], [69.1, 71.4, 66.9, 70.2], [70.2, 76, 68.9, 73.6], [73.6, 75.4, 71, 72], [72, 74.4, 71.2, 72.6], [72.6, 73.1, 70.6, 71.4],
+  [71.4, 72, 70.6, 71.3], [71.3, 73, 66.3, 67.6], [67.6, 68.9, 64.8, 66.5], [66.5, 70.1, 64.2, 67.8], [67.8, 70.1, 65.7, 68.5], [68.5, 69.1, 66.5, 67.8],
+  [67.8, 69.5, 63.3, 64.6], [64.6, 70.1, 63.6, 67.9], [67.9, 69.6, 67.4, 69], [69, 72.8, 68.6, 71.4], [71.4, 72.3, 68.1, 69], [69, 72.5, 67.5, 70.7],
+  [70.7, 72.2, 66.2, 68.1], [68.1, 70, 63.8, 66.2], [66.2, 66.9, 60.2, 61.1], [61.1, 61.8, 59.9, 60.5], [60.5, 62.4, 57.7, 58.5], [58.5, 60.1, 56.3, 57.4],
+  [57.4, 58.9, 54.6, 56.8], [56.8, 60.6, 56, 58.5], [58.5, 60.1, 53.3, 55.6], [55.6, 56.2, 52.6, 53.6], [53.6, 54.8, 50.8, 53.2], [53.2, 55.3, 50.9, 54.6],
+  [54.6, 57.4, 54.1, 56.5], [56.5, 60, 55.5, 57.6], [57.6, 59.1, 56.2, 57.3], [57.3, 58.5, 55, 55.5], [55.5, 57.3, 53.5, 56.2], [56.2, 57.1, 55.2, 56.4],
+  [56.4, 58.2, 55.4, 56.4], [56.4, 57.8, 55.1, 56.4], [56.4, 57.4, 49.7, 51.2], [51.2, 52.8, 47.3, 48.6], [48.6, 50.4, 48, 48.9], [48.9, 50.9, 46.2, 47.1],
+  [47.1, 48.8, 43.4, 43.9], [43.9, 45.5, 40.4, 41.3], [41.3, 43.2, 38.7, 41.1], [41.1, 44.5, 39.4, 43.3], [43.3, 44.5, 39.6, 41.8], [41.8, 42.4, 39.6, 41.6],
+  [41.6, 42.7, 40.8, 41.8], [41.8, 46.6, 41.3, 45.5], [45.5, 47.7, 44, 46.2], [46.2, 48.5, 44.8, 46.5], [46.5, 49.9, 44.5, 48.5], [48.5, 50, 46.9, 49.1],
+  [49.1, 52.7, 48.1, 51], [51, 52.7, 48.3, 50], [50, 56.3, 49.2, 54.3], [54.3, 57.8, 53.4, 57.1], [57.1, 58.1, 55.6, 56.1], [56.1, 56.7, 52.5, 53.9],
+  [53.9, 55.2, 52.2, 53.6], [53.6, 59.2, 52.2, 57.9], [57.9, 61.6, 55.8, 59.2], [59.2, 61.6, 57.5, 59.3], [59.3, 64.3, 57.5, 62.6], [62.6, 63.9, 61.4, 63.2],
+  [63.2, 64.8, 61.3, 62.1], [62.1, 63.5, 58.5, 59.5], [59.5, 60.8, 55.5, 56], [56, 57.8, 50.6, 52.8], [52.8, 53.8, 51.4, 52.5], [52.5, 53.5, 51.1, 51.7],
+  [51.7, 57.3, 50.3, 55.2], [55.2, 55.8, 52.6, 53.6], [53.6, 57.7, 52.8, 56.5], [56.5, 58.2, 54.5, 57.6], [57.6, 59.8, 55.4, 56.4], [56.4, 57.9, 53.4, 54.5],
+];
+export const COURSE_DAYS = COURSE_LINE.length;
+export const COURSE_AXIS = { min: 30, max: 84 };
+export const coursePaths = () => candlePaths(COURSE_LINE, COURSE_AXIS);
+
+/** How many shares the risk limit allows with this stop-loss. The account must also be able to pay for them. */
+export const sharesFor = ({ riskLimit, account, entry }: Example, stop: number) =>
+  Math.min(Math.floor(riskLimit / (entry.price - stop)), Math.floor(account / entry.price));
+
+/** How the trade ended: at the stop-loss, at the planned exit, or still open on the last day. */
+export function outcome(example: Example, stop: number): { day: number; price: number; by: "stop" | "target" | "end" } {
+  const { candles, entry, target } = example;
+  for (let day = entry.day; day <= DAYS; day++) {
+    const [open, high, low] = candles[day - 1];
+    if (low <= stop) return { day, price: Math.min(open, stop), by: "stop" };
+    if (target !== null && high >= target) return { day, price: target, by: "target" };
+  }
+  return { day: DAYS, price: candles[DAYS - 1][3], by: "end" };
 }

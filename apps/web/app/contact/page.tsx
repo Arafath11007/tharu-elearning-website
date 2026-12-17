@@ -12,7 +12,10 @@ export default async function Contact() {
   const [courses, { site }] = await Promise.all([getCourses(), getProfile()]);
   return (
     <div className="page pt-10 pb-18 md:pt-18 md:pb-24">
-      <EnquirySection heading={<h1 className="type-title">Ask Rajesh a question</h1>} courses={courses} site={site} />
+      <EnquirySection
+        heading={<h1 className="type-title">Ask Rajesh a question</h1>}
+        lead="Write at any hour. Tell Rajesh what you already know and what confuses you. He replies by email." courses={courses} site={site}
+      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // The text of docs/legal-copy.md, word for word. [ ] marks a blank that only the owner or a lawyer can fill.
 
-export type LegalText = { title: string; sections: { heading: string; blocks: (string | string[])[] }[] };
+export type LegalText = { title: string; sections: { heading: string; id?: string; blocks: (string | string[])[] }[] };
 
 export const LEGAL = {
   disclaimer: {
@@ -74,9 +74,22 @@ export const LEGAL = {
         ],
       },
       {
-        heading: "Cookies",
+        heading: "The market chart on the Home page",
+        id: "market-chart",
         blocks: [
-          "This site sets no advertising or tracking cookies. [Confirm again before launch, and whenever analytics is added.]",
+          "The Home page can show a price chart from TradingView, a separate company. When the chart is on, your browser gets it directly from TradingView. This starts when you open the Home page, before you choose a company.",
+          "TradingView then receives:",
+          ["your IP address", "the address of the page you are on", "the company shown on the chart, including any you choose", "details that browsers send with every request, such as your browser type"],
+          "TradingView decides how it uses these details. Its [privacy policy](https://www.tradingview.com/privacy-policy/) explains this. Your details may be handled outside India. [Countries, and TradingView's role under Indian law: lawyer to confirm.]",
+          "We do not receive or keep a record of the company you choose. We do not send TradingView anything you write in the enquiry form.",
+          "When the chart is off, or your browser blocks it, the page shows a practice chart with invented prices.",
+        ],
+      },
+      {
+        heading: "Cookies and storage in your browser",
+        blocks: [
+          "This site sets no advertising or tracking cookies. It may remember in your browser that you closed the announcement or have seen the opening animation. That note stays on your device.",
+          "TradingView's chart may set its own cookies or store data in your browser. [List what it stores, after testing the live site. Lawyer to say whether consent is needed first.]",
         ],
       },
       {

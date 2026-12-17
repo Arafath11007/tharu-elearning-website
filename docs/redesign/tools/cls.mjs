@@ -1,0 +1,12 @@
+import { createRequire } from 'node:module';
+const here = new URL('..', import.meta.url).pathname;
+const { chromium } = createRequire(here + '../../e2e/')('playwright');
+const b = await chromium.launch({ channel: 'chromium' });
+const p = await (await b.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false })).newPage();
+await p.goto('file://' + here + 'home-v2.html');
+const at = () => p.evaluate(() => [scrollY, getComputedStyle(document.querySelector('.less .wipe')).transform, getComputedStyle(document.querySelector('.half.n')).transform, document.querySelector('.hrs').getBoundingClientRect().top]);
+for (let i = 0; i < 90; i++) await p.mouse.wheel(0, 120);
+await p.waitForTimeout(500); console.log(await at());
+await p.locator('.hrs').scrollIntoViewIfNeeded(); await p.waitForTimeout(700); console.log(await at());
+await p.screenshot({ path: '/tmp/claude-1001/nojs.png' });
+await b.close();

@@ -9,7 +9,7 @@ export const MESSAGE_LIMIT = 2000;
 export const FIELD_ERRORS = {
   name: "Enter your name, at least 2 characters.",
   email: "Enter an email address like name@example.com.",
-  phone: "Enter 7 to 15 digits.",
+  phone: "Enter 7 to 15 digits, or leave this blank.",
   course_slug: "Choose a course from the list.",
   message: "Shorten this to 2,000 characters.",
   consent: "Tick the box so EduFex can keep your details and reply.",

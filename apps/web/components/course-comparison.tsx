@@ -71,7 +71,7 @@ export function CourseComparison({ courses, heading }: { courses: CourseSummary[
               <Segments className="filter" legend="Level" name="level" options={LEVEL_OPTIONS} value={level} onChange={(value) => change({ level: value })} />
             </div>
             <div className="mt-4 flex min-h-12 items-center gap-6">
-              <p className="tabular font-semibold">{plural(shown.length, "course")}</p>
+              <p className="font-semibold">{plural(shown.length, "course")}</p>
               {market || level ? (
                 <button type="button" className="text-button standalone" onClick={() => change({ market: null, level: null })}>
                   Clear filters
@@ -101,7 +101,7 @@ export function CourseComparison({ courses, heading }: { courses: CourseSummary[
             <p className="read mt-6">Weeks count lesson time only. Practice on your own charts takes longer.</p>
           </>
         ) : (
-          <div className="mt-6 border-y border-rule py-12">
+          <div className="mt-6 border-y border-line py-12">
             <h2 className="type-item">No course matches both choices.</h2>
             <p className="mt-2">Try a different level, or ask Rajesh what he would suggest.</p>
             <p className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -151,7 +151,7 @@ function TimeToFinish({ course, scale, pace }: CourseProps) {
   const last = Math.min(steps.from, steps.to);
 
   return (
-    <div className="course-weeks tabular" style={{ "--scale": scale, "--weeks": weeks } as CSSProperties}>
+    <div className="course-weeks" style={{ "--scale": scale, "--weeks": weeks } as CSSProperties}>
       <div className="cells">
         {Array.from({ length: scale }, (_, index) => (
           <span

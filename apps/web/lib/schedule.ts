@@ -179,6 +179,20 @@ export function dayItems(schedule: ScheduleBlock[], date: string): DayItem[] {
   return items.sort((a, b) => a.start - b.start);
 }
 
+/** The exchange hours Home draws. At a weekend they are Monday's. Positions are minutes after 6 am in India. */
+export function marketDay(now: number) {
+  const at = (wallClock(now, IST) / MINUTE - DAY_START) % DAY;
+  // Before 6 am the night still belongs to the day before.
+  const today = dateIn(now - DAY_START * MINUTE, IST);
+  const closed = weekdayOf(today) > 5;
+  const items = dayItems([], closed ? addDays(today, 8 - weekdayOf(today)) : today);
+  const hours = (lane: DayItem["lane"]) => {
+    const { start, end } = items.find((item) => item.lane === lane)!;
+    return { start, end, opens: clock(start + DAY_START), text: clockRange(start + DAY_START, end + DAY_START) };
+  };
+  return { at, closed, clock: clock(at + DAY_START), india: hours("india"), us: hours("us") };
+}
+
 // New York's clock
 
 /** Explains the next change of New York's clocks after this date. */

@@ -1,30 +1,61 @@
 import Link from "next/link";
-import type { Profile } from "@/lib/api/client";
+import type { CourseSummary, Profile } from "@/lib/api/client";
+import { matches } from "@/lib/courses";
+import { hasRecord } from "@/lib/record";
+import { LogoMark } from "./icons";
 
-const LINKS = [
-  ["/courses", "Courses"], ["/about", "About"], ["/contact", "Contact"],
-  ["/disclaimer", "Disclaimer"], ["/privacy", "Privacy"], ["/terms", "Terms"], ["/refunds", "Refunds"],
+const PATHS = [
+  { query: "?level=beginner", filter: { level: "beginner", market: null }, title: "I am starting from zero", to: "Beginner courses" },
+  { query: "?level=intermediate", filter: { level: "intermediate", market: null }, title: "I can already read a chart", to: "Intermediate courses" },
+  { query: "?market=us", filter: { level: null, market: "us" }, title: "I want to learn about US stocks", to: "US market courses" },
 ] as const;
 
-export function SiteFooter({ site }: { site: Profile["site"] }) {
+export function SiteFooter({ profile, courses }: { profile: Profile; courses: CourseSummary[] }) {
+  const { site } = profile;
+  const paths = PATHS.filter(({ filter }) => courses.some((course) => matches(course, filter)));
+  const columns = [
+    { title: "Courses", links: courses.map((course) => [`/courses/${course.slug}`, course.title]) },
+    {
+      title: profile.name,
+      links: [
+        ["/about", "About"],
+        ...(hasRecord(profile) ? [["/about#record", "Experience and certificates"]] : []),
+        ["/about#timetable", `${profile.name}'s week`],
+        ["/contact", "Ask a question"],
+      ],
+    },
+    { title: "Legal", links: [["/disclaimer", "Disclaimer"], ["/privacy", "Privacy"], ["/terms", "Terms"], ["/refunds", "Refunds"]] },
+  ].filter(({ links }) => links.length);
+
   return (
-    <footer className="on-ink bg-ink text-paper">
-      <div className="page pt-12 pb-8 lg:pt-18">
-        <p className="font-display text-2xl font-bold">{site.site_name}</p>
-        <p className="mt-1 text-ink-muted-inv">{site.tagline}</p>
-        <p className="read mt-8">{site.short_disclaimer}</p>
-        <nav aria-label="Footer" className="mt-8 border-t border-rule-inv pt-4">
-          <ul className="grid grid-cols-2 max-[20rem]:grid-cols-[auto_auto] max-[20rem]:justify-between lg:flex lg:gap-8">
-            {LINKS.map(([href, label]) => (
-              <li key={href}>
-                <Link href={href} className="type-ui inline-flex min-h-11 items-center text-link-inv hover:text-paper">
-                  {label}
-                </Link>
-              </li>
+    <footer className="on-ink">
+      <section className="closing page" aria-labelledby="closing-title">
+        <div>
+          <h2 id="closing-title" className="type-display">Not sure where to start?</h2>
+          <p className="type-lead mt-5 mb-7 max-w-[26em] text-ink-soft">Tell Rajesh what you already know and what confuses you. He replies by email.</p>
+          <Link href="/contact" className="button">Ask Rajesh a question</Link>
+        </div>
+        {paths.length ? (
+          <ul className="paths">
+            {paths.map(({ query, title, to }) => (
+              <li key={query}><Link href={`/courses${query}`}><b>{title}</b><span>{to}</span></Link></li>
             ))}
           </ul>
-        </nav>
-        <p className="type-small mt-4 text-ink-muted-inv">© {new Date().getFullYear()} {site.site_name}</p>
+        ) : null}
+      </section>
+      <div className="footer-columns page">
+        <div className="footer-brand">
+          <Link href="/" className="logo"><LogoMark />{site.site_name}</Link>
+          <p className="text-ink-soft">{site.tagline}</p>
+        </div>
+        {columns.map(({ title, links }) => (
+          <nav key={title} aria-label={title}>
+            <h2>{title}</h2>
+            {links.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
+          </nav>
+        ))}
+        <p className="footer-risk">{site.short_disclaimer}</p>
+        <p className="footer-year text-ink-soft">© {new Date().getFullYear()} {site.site_name}</p>
       </div>
     </footer>
   );

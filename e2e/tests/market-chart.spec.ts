@@ -1,0 +1,75 @@
+import { type Page, expect, test } from "@playwright/test";
+
+const TRADINGVIEW = /^https:\/\/([\w-]+\.)*tradingview(-widget)?\.com\//;
+const plot = (page: Page) => page.locator(".plot");
+
+// Needs the internet. If this alone fails, TradingView has changed the messages that components/market-chart.tsx listens for.
+test("the real chart draws and is credited", async ({ page }) => {
+  await page.goto("/");
+  await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 25_000 });
+  await expect(page.locator(".chart-note").getByRole("link", { name: "TradingView" })).toBeVisible();
+  await expect(page.locator(".chart-note").filter({ visible: true })).toContainText("not a recommendation");
+});
+
+test("a blocked chart becomes a labelled practice chart, and can be tried again", async ({ page }) => {
+  await page.clock.install();
+  await page.route(TRADINGVIEW, (route) => route.abort());
+  await page.goto("/");
+  await expect(plot(page)).toHaveAttribute("data-state", /loading|idle/);
+  const before = await plot(page).boundingBox();
+  for (let second = 0; second < 18; second++) await page.clock.runFor(1000);
+  await expect(plot(page)).toHaveAttribute("data-state", "practice");
+  expect((await plot(page).boundingBox())?.height).toBe(before?.height);
+  await expect(page.getByText("The market chart did not load. This is a practice chart: the company and prices are invented.")).toBeVisible();
+  await page.getByRole("button", { name: "Try the market chart again" }).click();
+  await expect(plot(page)).toHaveAttribute("data-state", "loading");
+});
+
+test("a company is chosen with the keyboard, and its market sets the page's colours", async ({ page }) => {
+  await page.route(TRADINGVIEW, (route) => route.abort());
+  await page.goto("/");
+  const button = page.getByRole("button", { name: /^Company shown/ });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const list = page.getByRole("dialog", { name: "Choose a company" });
+  await expect(list.getByRole("option")).toHaveCount(44);
+  await list.getByRole("combobox").focus();
+  await page.keyboard.type("nvid");
+  await expect(list.getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(list).toBeHidden();
+  await expect(button).toBeFocused();
+  await expect(button).toContainText("Nvidia");
+  await expect(page.locator("html")).toHaveAttribute("data-market", "us");
+  await expect(page.getByTitle("Nvidia, daily price chart by TradingView")).toBeAttached();
+});
+
+test("Escape closes the list and gives the focus back", async ({ page }) => {
+  await page.route(TRADINGVIEW, (route) => route.abort());
+  await page.goto("/");
+  const button = page.getByRole("button", { name: /^Company shown/ });
+  await button.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(button).toBeFocused();
+});
+
+test("only Home asks TradingView for anything", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => { if (TRADINGVIEW.test(request.url())) asked.push(request.url()); });
+  for (const path of ["/about", "/courses", "/courses/market-foundations", "/contact"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+  }
+  expect(asked).toEqual([]);
+});
+
+test("a dismissed announcement stays away", async ({ page }) => {
+  await page.goto("/about");
+  const bar = page.getByRole("region", { name: "Announcement" });
+  await bar.getByRole("button", { name: "Dismiss announcement" }).click();
+  await expect(bar).toBeHidden();
+  await page.goto("/courses");
+  await expect(bar).toBeHidden();
+});

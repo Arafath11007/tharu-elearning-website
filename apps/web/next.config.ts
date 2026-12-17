@@ -13,6 +13,8 @@ const contentSecurityPolicy = [
   "img-src 'self'",
   "font-src 'self'",
   `connect-src 'self' ${api}`.trim(),
+  // The market chart on Home. Its scripts and data stay inside the frame, under TradingView's own rules.
+  "frame-src https://www.tradingview-widget.com",
   "form-action 'self'",
   "base-uri 'none'",
   "frame-ancestors 'none'",

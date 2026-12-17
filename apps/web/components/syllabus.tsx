@@ -37,20 +37,20 @@ export function Syllabus({ weeks }: { weeks: SyllabusWeek[] }) {
       >
         {all ? "Close all weeks" : "Open all weeks"}
       </button>
-      <ol aria-label="Syllabus" className="mt-2 border-b border-rule">
+      <ol aria-label="Syllabus" className="mt-2 border-b border-line">
         {weeks.map((week) => {
           const isOpen = open.includes(week.slug);
           return (
-            <li key={week.slug} id={week.slug} className="scroll-mt-4 border-t border-rule">
+            <li key={week.slug} id={week.slug} className="scroll-mt-4 border-t border-line">
               <h3>
                 <button
                   type="button" id={`${week.slug}-button`} aria-expanded={isOpen} aria-controls={`${week.slug}-lessons`}
-                  className="grid w-full grid-cols-[16px_minmax(0,1fr)] gap-x-4 py-4 text-left hover:bg-cobalt-wash md:grid-cols-[16px_minmax(0,1fr)_auto]"
+                  className="grid w-full grid-cols-[16px_minmax(0,1fr)] gap-x-4 py-4 text-left hover:bg-wash md:grid-cols-[16px_minmax(0,1fr)_auto]"
                   onClick={() => toggle(week.slug)}
                 >
                   <span className="pt-1.5"><DisclosureIcon /></span>
-                  <span className="type-item"><span className="text-ink-muted">Week {week.number}</span> {week.title}</span>
-                  <span className="tabular col-start-2 md:col-start-3">{week.facts}</span>
+                  <span className="type-item"><span className="text-mute">Week {week.number}</span> {week.title}</span>
+                  <span className="col-start-2 md:col-start-3">{week.facts}</span>
                 </button>
               </h3>
               <div

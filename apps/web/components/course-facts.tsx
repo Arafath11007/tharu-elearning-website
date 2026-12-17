@@ -6,7 +6,7 @@ import { Money } from "./money";
 export function Price({ course }: { course: CourseDetail }) {
   return (
     <p>
-      <span className="type-item"><Money amount={course.price_amount} currency={course.price_currency} /></span>{" "}
+      <span className="figure text-3xl"><Money amount={course.price_amount} currency={course.price_currency} /></span>{" "}
       <span className="lg:block">for the full course</span>
     </p>
   );
@@ -24,16 +24,16 @@ export function CourseFacts({ course, disclaimer, className, across = false }: P
   ];
   return (
     <div className={className}>
-      <dl className={`tabular ${across ? "grid gap-x-6 gap-y-4 md:grid-cols-4" : "space-y-4 border-t border-rule pt-6"}`}>
+      <dl className={`${across ? "grid gap-x-6 gap-y-4 md:grid-cols-4" : "space-y-4 border-t border-line pt-6"}`}>
         {facts.map(([label, value]) => (
           <div key={label}>
-            <dt className="type-small text-ink-muted">{label}</dt>
+            <dt className="type-small text-mute">{label}</dt>
             <dd>{value}</dd>
           </div>
         ))}
       </dl>
-      <div className="mt-6 border-t border-rule pt-4">
-        <p className="type-small read text-ink-muted">{disclaimer}</p>
+      <div className="mt-6 border-t border-line pt-4">
+        <p className="type-small read text-mute">{disclaimer}</p>
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ export function LegalPage({ text }: { text: LegalText }) {
         <p className="border-2 border-ink p-4 font-semibold">Draft text. Needs legal review before this site goes live.</p>
         <h1 className="type-title mt-10">{text.title}</h1>
         {text.sections.map((section) => (
-          <section key={section.heading}>
+          <section key={section.heading} id={section.id}>
             <h2 className="type-section mt-12 mb-4">{section.heading}</h2>
             {section.blocks.map((block, index) =>
               typeof block === "string" ? (
@@ -24,10 +24,10 @@ export function LegalPage({ text }: { text: LegalText }) {
   );
 }
 
-/** The only markup in the text is a link: [Disclaimer](/disclaimer) */
+/** The only markup in the text is a link, to a page here or on another site: [Disclaimer](/disclaimer) */
 function withLink(text: string) {
-  const match = text.match(/^(.*)\[([^\]]+)\]\((\/[a-z]+)\)(.*)$/);
+  const match = text.match(/^(.*)\[([^\]]+)\]\((\/[a-z]+|https:[^)]+)\)(.*)$/);
   if (!match) return text;
   const [, before, label, href, after] = match;
-  return <>{before}<Link href={href}>{label}</Link>{after}</>;
+  return <>{before}{href.startsWith("/") ? <Link href={href}>{label}</Link> : <a href={href} rel="noopener">{label}</a>}{after}</>;
 }

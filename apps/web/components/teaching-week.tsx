@@ -61,7 +61,7 @@ export function TeachingWeek({ schedule, renderedAt }: Props) {
       <div className="mt-12 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
           <h3 className="type-item">{published ? "Rajesh's week" : "Market hours"}</h3>
-          <p className="tabular">{name} {longDate(date)}</p>
+          <p>{name} {longDate(date)}</p>
         </div>
         <fieldset className="needs-js w-full md:w-auto">
           <legend className="sr-only">Show hours for</legend>
@@ -105,7 +105,7 @@ export function TeachingWeek({ schedule, renderedAt }: Props) {
           <p className="sr-only" aria-live="polite">{chosen === null ? "" : `Showing ${name}`}</p>
         </div>
         <p className="read lg:col-span-6">{newYorkNote(date)}</p>
-        <p className="type-small read text-ink-muted lg:col-start-8 lg:col-span-5">
+        <p className="type-small read text-mute lg:col-start-8 lg:col-span-5">
           Regular session hours, Monday to Friday, excluding exchange holidays and special sessions. All times are IST.
         </p>
       </div>
@@ -182,7 +182,7 @@ function DayDrawing({ items, name, published, changed, weekend, week }: DrawingP
           data-live={item.live ? "" : undefined} data-example={item.example ? "" : undefined}
           style={vars({ "--start": item.start, "--end": item.end })}
         >
-          {item.lane === "rajesh" ? null : <><p className="day-name">{item.name}</p><p className="tabular">{noBreak(item.time)}</p></>}
+          {item.lane === "rajesh" ? null : <><p className="day-name">{item.name}</p><p>{noBreak(item.time)}</p></>}
         </div>
       ))}
 
@@ -219,11 +219,11 @@ function Leaders({ labels, tops }: { labels: { id: string; start: number; lane: 
 /** Every day in words. It works without JavaScript. */
 export function WeekAsText({ schedule, renderedAt }: Props) {
   return (
-    <dl className="tabular">
+    <dl>
       {WEEKDAYS.map((name, index) => {
         const items = dayItems(schedule, nextDate(index + 1, renderedAt));
         return (
-          <div key={name} className="border-t border-rule py-3 md:grid md:grid-cols-[8rem_minmax(0,1fr)]">
+          <div key={name} className="border-t border-line py-3 md:grid md:grid-cols-[8rem_minmax(0,1fr)]">
             <dt className="font-semibold">{name}</dt>
             <dd>
               {index > 4 ? <p>Indian and US markets are closed.</p> : null}

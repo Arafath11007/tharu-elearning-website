@@ -127,7 +127,7 @@ export function TeacherRecord({ profile, now }: { profile: Profile; now: number 
           <ul>{emptyKinds.map((kind) => <li key={kind}>{EMPTY_SLOT[kind]}</li>)}</ul>
         </div>
       ) : null}
-      <p className="type-small read mt-4 text-ink-muted">
+      <p className="type-small read mt-4 text-mute">
         Trading results are not shown. Past results say little about what you would make or lose.
       </p>
     </section>
