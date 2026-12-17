@@ -26,9 +26,11 @@ Every **content** table (`profiles`, `site_settings`, `courses`, `modules`, `les
 
 ## `profiles`
 
-`name`, `headline`, `short_bio`, `story`, `vision`, `mission` (`text`), `years_trading` (`smallint`), `photo_url`, `photo_alt` (`text`, nullable), `photo_is_placeholder` (`boolean`), `approach`, `markets`, `class_steps` (`jsonb`), `announcement_text`, `announcement_link_label`, `announcement_link_path` (`text`, nullable; check: label and path are both set or both null).
+`name`, `headline`, `short_bio`, `story`, `vision`, `mission` (`text`), `years_trading` (`smallint`), `photo_url`, `photo_alt` (`text`, nullable), `photo_is_placeholder` (`boolean`), `approach`, `markets`, `class_steps` (`jsonb`), `announcement_text`, `announcement_link_label`, `announcement_link_path` (`text`, nullable; check: label and path are both set or both null), `market_chart_enabled` (`boolean`, default `false`).
 
 A blank `announcement_text` hides the bar and keeps the link for next time. The admin checks the lengths and the path.
+
+`market_chart_enabled` stays `false` in production until the lawyer clears the market chart. The seed leaves it `false` too.
 
 The `jsonb` lists are short, always read together with the profile and never queried alone. Pydantic checks their shape on read. The API serves the first published profile.
 

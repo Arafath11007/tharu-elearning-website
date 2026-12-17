@@ -401,6 +401,38 @@ async def test_announcement_is_saved_and_refreshes_the_site(
     assert refreshes == [True]
 
 
+async def test_market_chart_switch_works_both_ways_and_refreshes_the_site(
+    app: FastAPI,
+    admin: AsyncClient,
+    client: AsyncClient,
+    seeded: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    refreshes: list[bool] = []
+    monkeypatch.setattr(app.state.revalidator, "trigger", lambda: refreshes.append(True))
+    page = (await admin.get("/admin/profile/edit/1")).text
+    assert "Market chart on Home" in page
+    assert "Practice trade heading" in page
+    assert "until your lawyer has confirmed" in page
+    values = form_values(page)
+    assert "market_chart_enabled" not in values  # off until someone ticks it
+
+    ticked = values | {"market_chart_enabled": ["y"]}
+    assert (await admin.post("/admin/profile/edit/1", data=ticked)).status_code == 302
+    assert (await client.get("/api/v1/profile")).json()["market_chart_enabled"] is True
+    assert "market_chart_enabled" in form_values((await admin.get("/admin/profile/edit/1")).text)
+
+    assert (await admin.post("/admin/profile/edit/1", data=values)).status_code == 302
+    assert (await client.get("/api/v1/profile")).json()["market_chart_enabled"] is False
+    assert refreshes == [True, True]
+
+
+async def test_menu_names_the_announcement_and_chart(
+    admin: AsyncClient, seeded: AsyncSession
+) -> None:
+    assert "Profile, photo, announcement, chart" in (await admin.get("/admin/")).text
+
+
 BAD_PATH = "Enter a page of this site, starting with one /"
 
 

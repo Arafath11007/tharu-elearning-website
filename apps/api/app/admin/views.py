@@ -91,8 +91,8 @@ STATUS_FILTER = StaticValuesFilter("status", list(STATUS_CHOICES.items()), title
 
 
 class ProfileAdmin(ContentView, model=Profile):
-    name = "Profile and photo"
-    name_plural = "Profile and photo"
+    name = "Profile, photo, announcement, chart"
+    name_plural = "Profile, photo, announcement, chart"
     category = "About the teacher"
     icon = "fa-solid fa-user"
     can_create = False
@@ -109,10 +109,11 @@ class ProfileAdmin(ContentView, model=Profile):
             "announcement_link_label",
             "announcement_link_path",
         ],
+        "Market chart on Home": ["market_chart_enabled"],
     }
     labels = {
         "name": "Name",
-        "headline": "Headline",
+        "headline": "Practice trade heading",
         "short_bio": "Short introduction",
         "story": "Your story",
         "years_trading": "Years of trading experience",
@@ -127,9 +128,10 @@ class ProfileAdmin(ContentView, model=Profile):
         "announcement_text": "Announcement",
         "announcement_link_label": "Link words",
         "announcement_link_path": "Link page",
+        "market_chart_enabled": "Show the market chart",
     }
     help = {
-        "headline": "The large sentence at the top of the home page.",
+        "headline": "The large sentence above the practice trade on the home page.",
         "short_bio": f"One or two sentences on the home page. {NO_YEARS}",
         "story": f"Shown on the About page. {PARAGRAPHS} {NO_YEARS}",
         "years_trading": "Change it here and the whole site follows.",
@@ -142,9 +144,12 @@ class ProfileAdmin(ContentView, model=Profile):
         "announcement_text": "One short line at the top of every page, up to 90 characters. "
         "Leave it empty to hide the bar. State a fact: no profit claims and no false hurry.",
         "announcement_link_label": "The words visitors select, up to 30 characters, "
-        "for example: Compare courses. Leave both link boxes empty for no link.",
+        "for example: See the courses. Leave both link boxes empty for no link.",
         "announcement_link_path": "The page it opens: the part after the site's name, "
         "for example: /courses or /contact.",
+        "market_chart_enabled": "Ticked: the home page shows recent share prices from TradingView. "
+        "Keep this off until your lawyer has confirmed that it is allowed. "
+        "Not ticked: a practice chart with invented prices shows instead.",
     }
     long_text = {"short_bio": 3, "story": 12, "vision": 2, "mission": 3}
     numbers = {"years_trading": (0, 80)}

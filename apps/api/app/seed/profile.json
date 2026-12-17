@@ -2,7 +2,7 @@
   "slug": "rajesh",
   "name": "Rajesh",
   "headline": "Know what you can lose before you place the order.",
-  "short_bio": "I'm Rajesh. I trade Indian and US stocks, and I teach recorded courses on reading charts and controlling risk.",
+  "short_bio": "I'm Rajesh. I trade Indian and US stocks, and I teach mostly recorded courses on reading charts and planning your risk.",
   "story": "Before I buy a share, I decide the price at which I will admit I was wrong. Everything else I do comes after that decision, and it is the first thing I teach.\n\nMost beginners start with the entry: which stock, and when. I ask them to start at the other end. How much can you lose on this idea without it hurting? Where on the chart would the idea stop making sense? Those two answers tell you how many shares to buy, and sometimes they tell you not to buy at all.\n\nI record my lessons on historical charts, so we can stop on any day, make a plan and then see what happened. You can go back over a lesson as often as you need. Some of the examples lose money. I keep them in, because a loss that stays small is the skill I want you to learn.",
   "vision": "Every new trader in India understands the risk before placing the order.",
   "mission": "To teach market reading and risk discipline through patient, practical lessons on historical charts, with no tips and no promises.",
@@ -12,7 +12,7 @@
   "photo_is_placeholder": true,
   "approach": [
     {
-      "title": "Start with the loss",
+      "title": "Decide the loss first",
       "body": "I choose the stop-loss first. If I cannot say where the idea is wrong, there is no trade."
     },
     {
@@ -47,7 +47,7 @@
     },
     {
       "title": "Mark up the chart yourself",
-      "body": "You get a chart with the later days hidden. Choose a stop-loss and work out the number of shares before anything else."
+      "body": "In the chart exercises, the later days are hidden. Choose a stop-loss and work out the number of shares before you look."
     },
     {
       "title": "Uncover the rest",
@@ -58,9 +58,10 @@
       "body": "Some courses include live sessions with Rajesh. The course page tells you which ones do."
     }
   ],
-  "announcement_text": "All four courses are recorded or mostly recorded, so you can study at your own pace.",
-  "announcement_link_label": "Compare courses",
+  "announcement_text": "Every syllabus is open to read.",
+  "announcement_link_label": "See the courses",
   "announcement_link_path": "/courses",
+  "market_chart_enabled": false,
   "schedule": [
     {
       "slug": "prep-india",

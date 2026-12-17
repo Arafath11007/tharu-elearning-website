@@ -113,6 +113,9 @@ class ProfileOut(Out):
     credentials: list[CredentialOut]
     testimonials: list[TestimonialOut]
     announcement: AnnouncementOut | None = Field(description="Null when there is no bar to show.")
+    market_chart_enabled: bool = Field(
+        description="False shows the practice chart on Home instead of the market chart."
+    )
     site: SiteOut
 
 

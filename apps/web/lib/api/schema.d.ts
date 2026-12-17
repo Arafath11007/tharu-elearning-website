@@ -456,6 +456,11 @@ export interface components {
             testimonials: components["schemas"]["TestimonialOut"][];
             /** @description Null when there is no bar to show. */
             announcement: components["schemas"]["AnnouncementOut"] | null;
+            /**
+             * Market Chart Enabled
+             * @description False shows the practice chart on Home instead of the market chart.
+             */
+            market_chart_enabled: boolean;
             site: components["schemas"]["SiteOut"];
         };
         /** ScheduleBlockOut */

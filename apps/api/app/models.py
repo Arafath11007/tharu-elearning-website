@@ -101,6 +101,7 @@ class Profile(UniqueSlug, Base):
     announcement_text: Mapped[str | None]
     announcement_link_label: Mapped[str | None]
     announcement_link_path: Mapped[str | None]
+    market_chart_enabled: Mapped[bool] = mapped_column(server_default="false")
 
 
 class SiteSettings(UniqueSlug, Base):

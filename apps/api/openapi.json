@@ -1253,6 +1253,11 @@
             ],
             "description": "Null when there is no bar to show."
           },
+          "market_chart_enabled": {
+            "type": "boolean",
+            "title": "Market Chart Enabled",
+            "description": "False shows the practice chart on Home instead of the market chart."
+          },
           "site": {
             "$ref": "#/components/schemas/SiteOut"
           }
@@ -1278,6 +1283,7 @@
           "credentials",
           "testimonials",
           "announcement",
+          "market_chart_enabled",
           "site"
         ],
         "title": "ProfileOut"
