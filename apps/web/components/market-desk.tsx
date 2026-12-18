@@ -46,6 +46,7 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
   const [listOpen, setListOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const companyButton = useRef<HTMLButtonElement>(null);
+  const moveButton = useRef<HTMLButtonElement>(null);
 
   const company = chosen[market];
   const practising = state === "off" || state === "failed";
@@ -63,6 +64,28 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
   }, []);
 
   useEffect(() => (enabled ? whenIdle(() => setState("loading")) : undefined), [enabled]);
+
+  /*
+   * A click in TradingView's chart gives its frame the focus, and the frame keeps Tab to itself (WCAG 2.1.2). So after a
+   * click the focus comes back to the "Done" button. The mouse still moves the chart. Tab from the button goes into
+   * the frame and out again, and that way is left alone.
+   */
+  useEffect(() => {
+    if (!moving) return;
+    let tabbed = 0;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Tab") tabbed = performance.now();
+    };
+    const onBlur = () => setTimeout(() => {
+      if (document.activeElement?.tagName === "IFRAME" && performance.now() - tabbed > 500) moveButton.current?.focus({ preventScroll: true });
+    });
+    addEventListener("keydown", onKey, true);
+    addEventListener("blur", onBlur);
+    return () => {
+      removeEventListener("keydown", onKey, true);
+      removeEventListener("blur", onBlur);
+    };
+  }, [moving]);
 
   function show(side: Market) {
     document.documentElement.setAttribute("data-market", side);
@@ -116,7 +139,7 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
                 <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 6l5 5 5-5" /></svg>
               </span>
             </button>
-            <button type="button" className="move-button needs-js" data-on={moving ? "" : undefined} disabled={state !== "ready"} onClick={() => setMoving(!moving)}>
+            <button ref={moveButton} type="button" className="move-button needs-js" data-on={moving ? "" : undefined} disabled={state !== "ready"} onClick={() => setMoving(!moving)}>
               {moving ? "Done" : <>Move<span className="max-md:sr-only">&nbsp;the chart</span></>}
             </button>
             <p className="chart-note needs-js">

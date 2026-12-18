@@ -27,6 +27,22 @@ test("Move the chart lets the visitor reach the chart, and Done gives the page b
   expect(await under()).not.toBe("IFRAME");
 });
 
+test("after a click inside the moving chart, Tab still leads out of it", async ({ page }) => {
+  await page.goto("/");
+  await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 25_000 });
+  await plot(page).evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.getByRole("button", { name: /^Move/ }).click();
+  const box = (await plot(page).boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const inFrame = () => page.evaluate(() => document.activeElement?.tagName === "IFRAME");
+  let left = false;
+  for (let press = 0; press < 30 && !left; press++) {
+    await page.keyboard.press("Tab");
+    left = !(await inFrame());
+  }
+  expect(left).toBe(true);
+});
+
 test("a chart that loads but gets no prices becomes the practice chart", async ({ page }) => {
   await page.routeWebSocket(/tradingview/, (socket) => socket.close());
   await page.goto("/");

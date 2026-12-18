@@ -1,7 +1,68 @@
 # Test review
 
-- [Redesign, 17 December 2026](#redesign-17-december-2026): current.
+- [Retest, 18 December 2026](#retest-18-december-2026): current.
+- [Redesign, 17 December 2026](#redesign-17-december-2026): first round.
 - [First version, 16 December 2026](#first-version-16-december-2026): closed.
+
+# Retest, 18 December 2026
+
+Tested: commit `188b9ed` plus the uncommitted V13 change in `apps/web/app/home.css`, web build `4ETK9wxXIU0eBhO0johQ9`. The running source is the same as the working tree.
+
+**Result: pass.** T15 to T22 are closed. One new minor finding is open (T23). No blocker or major finding is open, so this part of Gate C passes.
+
+## T15 to T22, original steps repeated
+
+| ID | Result |
+|---|---|
+| T15 | Closed. "Move the chart" then a 300 px drag moved the chart in Chromium, Firefox and WebKit at 1440 px, and a finger drag moved it on a 390 px phone. After "Done" the page stays put |
+| T16 | Closed. With TradingView's WebSocket closed: practice chart and "Try again" after 10.9 s. With it silent: 9.9 s |
+| T17 | Closed. With the site's scripts blocked, the practice chart and its note show on both sides in three browsers, with no control that needs scripts. When scripts never arrive, it switches after 15 s. Blocking each of the 12 script files on its own: 8 give the practice chart, 4 leave the page working with the real chart. Nothing is left saying "Loading". Scripts that arrive after 16.5 s first give the practice chart, then the real one |
+| T18 | Closed. With text at 150% or 200%, at 390 x 844, 360 x 740, 360 x 640 and 320 x 568, and in windows of 320 x 256 and 844 x 390, the last company can be scrolled to and chosen with a click |
+| T19 | Closed. axe finds nothing in the company list at six sizes on both sides |
+| T20 | Closed. Each market's line fits on one line at every width from 1024 to 1920 px, in steps of 16, at heights 600, 800 and 1080 |
+| T21 | Closed. The chart does not move when "Move the chart" is pressed, at ten widths from 320 to 1440 |
+| T22 | Closed. In five runs each, the loader took 1,074 to 1,089 ms at normal speed, 1,100 to 1,173 ms on Home at 4x CPU slowdown, and 1,136 to 1,155 ms at 6x. On About: up to 1,100 ms. The 1,871 ms seen before did not happen again |
+
+## Side effects of the fixes
+
+| Check | Result |
+|---|---|
+| When to give up on the chart | Tested with a fake frame in 12 cases. No answer: practice at 15.0 s. Answer at 0.5 s, no prices: 8.5 s. Answer at 8 s: prices at 19.5 s are accepted, at 21 s refused at 20.0 s. Answer at 14 s: prices at 28 s are accepted, none means practice at 30.0 s. A first answer after 15 s is too late. All as the developer described |
+| Finger over the chart | Without "Move", an upward swipe scrolls the page 235 px. While moving, a sideways swipe moves the chart and not the page. After "Done", the page scrolls again |
+| Tab out of the chart | From "Done", Tab goes into the frame and out again with one press, in three browsers. After a click inside the chart it does not: see T23 |
+| TradingView after the loader | First TradingView request 1,372 to 1,389 ms, after the loader ended at 1,146 to 1,162 ms. At 4x CPU slowdown: 1,481 to 1,549 ms, after 1,223 to 1,243. With no loader (reduced motion, second page, `#` link, arriving from About, a key skipping it), the chart still starts and draws |
+| S1 wording | "We could not confirm that your message was sent." shows when the API cannot be reached and on a server error, in four browsers. Too many enquiries still shows its own message |
+| Height tolerance (0.05 px) | Loading and practice chart heights are equal in Chromium, Firefox and WebKit at 1280 and 390 px (difference 0.0000). The tolerance hides only rounding, not a jump |
+
+### T23. After a click inside the moving chart, the keyboard cannot leave it
+
+- **Steps:** at 1280 px, press "Move the chart" and click inside the chart. Then press Tab 40 times, or Shift+Tab, or Escape and Tab. Moving the pointer off the chart does not help either.
+- **Expected:** Tab leaves the chart. **Actual:** focus stays in TradingView's frame in Chromium, Firefox and WebKit. When the pointer leaves, the frame becomes `inert` with the focus still inside it, so Tab does nothing at all. A click on the page frees it.
+- **Why minor:** only someone who has just used the mouse gets here, and a click gets them out. Keyboard alone gets in and out with one Tab. It still fails WCAG 2.1.2 for people who switch between mouse and keyboard.
+- **Test:** `e2e/tests/market-chart.spec.ts`, "after a click inside the moving chart, Tab still leads out of it", fails in Chromium and Firefox until fixed.
+
+## Suites and Lighthouse
+
+| Suite | Result |
+|---|---|
+| API | 214 passed. Ruff, format and mypy clean |
+| Web | 119 passed. Types and lint clean |
+| Browser, full run in one block | 264 passed, 2 skipped (layout shift only in Chromium), none failed, in 8.6 min. The ui-ux-engineer was using the site at the same time. Nothing odd, so no rerun |
+| Browser, added for T23 | 1 test, fails as expected |
+
+Lighthouse 13.9 mobile, first visit with the loader, three runs each. Load on the computer was 2.4 to 5.9 on 12 cores.
+
+| Page | Performance (runs) | Blocking ms | LCP ms | Others |
+|---|---|---|---|---|
+| Home | 100 (100, 100, 100) | 18 | 906 | 100 |
+| About | 99 (99, 99, 99) | 18 | 2072 | 100 |
+| Courses | 100 (100, 100, 100) | 41 | 905 | 100 |
+
+Layout shift 0 everywhere. **Note:** the chart now starts after the loader. Lighthouse ended before it in all three Home runs (0 or 1 TradingView request), so these Home numbers do not include the chart. On 17 December, with the chart included, Home scored 100 simulated and 98 with a real slowdown.
+
+## Clean-up
+
+Settings are as before: market chart on, "Every syllabus is open to read." with "See the courses" to `/courses`. 0 enquiries in the database. No test details in the API or web logs.
 
 # Redesign, 17 December 2026
 
@@ -13,14 +74,15 @@ Tested: commit `ac3f7ee`, web build `QcbsqFPr7EGcpRqpg9SwF`. The running site an
 
 | ID | Severity | Finding | Owner | State |
 |---|---|---|---|---|
-| T15 | Major | "Move the chart" does nothing | frontend-developer | Open |
-| T16 | Major | A chart that gets no prices stays blank, and counts as loaded | frontend-developer | Open |
-| T17 | Minor | If the site's scripts fail, the chart area says "Loading" for ever | frontend-developer | Open |
-| T18 | Minor | With text at 200%, the company list is cut off on a phone | frontend-developer | Open |
-| T19 | Minor | axe: on a phone, the company list scrolls but cannot be reached with Tab | frontend-developer | Open |
-| T20 | Minor | The headline needs three lines on common laptop widths | ui-ux-engineer | Open |
-| T21 | Minor | Pressing "Move the chart" makes the chart jump at 1280 px | frontend-developer | Open |
-| T22 | Minor | On a slow phone the loader can last longer than 1.2 s on Home | frontend-developer | Open |
+| T15 | Major | "Move the chart" does nothing | frontend-developer | Closed 18 Dec |
+| T16 | Major | A chart that gets no prices stays blank, and counts as loaded | frontend-developer | Closed 18 Dec |
+| T17 | Minor | If the site's scripts fail, the chart area says "Loading" for ever | frontend-developer | Closed 18 Dec |
+| T18 | Minor | With text at 200%, the company list is cut off on a phone | frontend-developer | Closed 18 Dec |
+| T19 | Minor | axe: on a phone, the company list scrolls but cannot be reached with Tab | frontend-developer | Closed 18 Dec |
+| T20 | Minor | The headline needs three lines on common laptop widths | ui-ux-engineer | Closed 18 Dec |
+| T21 | Minor | Pressing "Move the chart" makes the chart jump at 1280 px | frontend-developer | Closed 18 Dec |
+| T22 | Minor | On a slow phone the loader can last longer than 1.2 s on Home | frontend-developer | Closed 18 Dec |
+| T23 | Minor | After a click inside the moving chart, the keyboard cannot leave it | frontend-developer | Open |
 
 ### T15. "Move the chart" does nothing
 

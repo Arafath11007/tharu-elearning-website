@@ -203,7 +203,7 @@
   }
   .trade-after { position: absolute; inset: 0 0 0 auto; opacity: 0.62; background: var(--ground); }
   .trade-risk { position: absolute; background: var(--color-turmeric); }
-  .trade-risk-label { position: absolute; transform: translateY(0.5rem); font-size: 0.875rem; line-height: 1.2rem; font-weight: 600; white-space: nowrap; }
+  .trade-risk-label { position: absolute; transform: translateY(0.5rem); font-size: 0.875rem; line-height: 1.2rem; font-weight: 600; white-space: nowrap; @media (64rem <= width < 90rem) { width: 6.5rem; white-space: normal; } }
   .trade-after, .trade-end { visibility: hidden; }
   .trade-view[data-open] { .cover { transform: translateX(101%); } .trade-after, .trade-end { visibility: visible; } .trade-risk, .trade-risk-label, .trade-grip { visibility: hidden; } }
   @media (scripting: none) { .trade-view { .cover, .trade-risk, .trade-risk-label { display: none; } .trade-after, .trade-end { visibility: visible; } } }

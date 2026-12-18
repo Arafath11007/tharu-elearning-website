@@ -65,9 +65,9 @@ Why the introduction changes: two of the four courses include live sessions, and
 | Company button, screen reader | Company shown: {name}. Change |
 | Chart control | **Move the chart**, then **Done**. "Explore" does not say what happens |
 | Loading | **Loading the {company} chart from TradingView** |
-| Note, India | End-of-day prices. An example to explore, not a recommendation. Chart by TradingView |
-| Note, US | **Prices delayed by about 15 minutes.** An example to explore, not a recommendation. Chart by TradingView |
-| Privacy link, near the chart or in the company list | **What TradingView receives**, to `/privacy#market-chart` |
+| Note, India | End-of-day prices. An example, not a recommendation. Chart by TradingView. |
+| Note, US | **Delayed about 15 minutes.** An example, not a recommendation. Chart by TradingView. |
+| Privacy link, in the company list, and after the note from 48rem | **What TradingView receives**, to `/privacy#market-chart` |
 | Announced on change | Showing {company}. {data age}. |
 | Frame title | {company}, daily price chart by TradingView |
 | List title and text | Choose a company / Large, well-known companies in alphabetical order. They are examples to explore, not Rajesh's picks. |
@@ -343,7 +343,7 @@ Home and course buttons keep "Ask", because they open a page and do not send any
 The disclaimer also needs this once the market chart can be on *(needs legal review)*:
 
 > **The market chart**
-> The Home page can show a price chart supplied by TradingView. You choose the company. The list is in alphabetical order and is not a recommendation. Prices are delayed and may be wrong. Do not use them to make a trading decision.
+> The Home page can show a price chart supplied by TradingView. It opens on the first company in an alphabetical list, and you can choose another. The list is not a recommendation. Prices are delayed and may be wrong. Do not use them to make a trading decision.
 
 ## 8. Privacy wording for TradingView (needs legal review)
 

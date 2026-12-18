@@ -89,7 +89,7 @@ Two weights of Body: 400 and 600. Sentence case. Numbers use `tabular-nums`. Pre
 
 | Style | Size | Line | Tracking |
 |---|---|---|---|
-| Home h1 | `min(13vw, 3.6rem)`; from 64rem `min(8.9vw, 17svh, 9.25rem)` | .9 / .86 | -.035em |
+| Home h1 | `min(13vw, 3.6rem)`; from 64rem `min(8.9vw, 17svh, 8.25rem, (100vw - 32.5rem) / 6.95)`, so each sentence keeps to one line | .9 / .86 | -.035em |
 | Inner h1, About | `clamp(3rem, 1.1rem + 7.4vw, 8rem)` | .88 | -.035em |
 | Inner h1, Courses | as About; from 64rem `clamp(4.5rem, 7vw, 7.25rem)` | .88 | -.035em |
 | Inner h1, course, contact | `clamp(3rem, 1.4rem + 5.6vw, 6.75rem)` | .88 | -.035em |
@@ -114,7 +114,7 @@ Headings use `text-wrap: balance`, paragraphs `pretty`. Text runs at most 38em.
 
 **Announcement.** `--bar` ground, one line, close button 44 × 44. Hidden when `announcement` is null. Closing it is remembered in this browser.
 
-**Header.** Sticky, 4rem, `--glass` with `blur(16px)`. Logo, Courses, About, "Ask a question" ("Ask" on phones, with the full accessible name). Current page has a 3px underline and `aria-current="page"`; the button has only `aria-current`. With `prefers-reduced-transparency` the ground is solid. At text zoomed past 200% it stops being sticky.
+**Header.** Sticky, 4rem, `--glass` with `blur(16px)`. Logo, Courses, About, "Ask a question" ("Ask" on phones, with the full accessible name). Current page has a 3px underline and `aria-current="page"`; on a course page "Courses" has the same underline with `aria-current="true"`; the button has only `aria-current`. With `prefers-reduced-transparency` the ground is solid. At text zoomed past 200% it stops being sticky.
 
 **Buttons.** Main: `--btn`, 3rem high, 6px corners, weight 600. Second action: an underlined text link, 2.75rem high. One main button per group.
 
@@ -157,11 +157,12 @@ Order: first screen, Rajesh, practice trade, how a course works, courses, questi
 | Waiting | Three candle outlines drawn once, "Loading the {company} chart from TradingView" |
 | Ready | The chart, 250 fade. It does not react until "Move the chart" or a tap, so the page scrolls over it |
 | Moving | 3px turmeric line on top, button reads "Done". Leaving with a mouse ends it |
-| Failed, or 15 s | Practice chart, reason, "Try the market chart again" |
+| Failed | Practice chart, reason, "Try the market chart again". Failed means no answer in 15 s, or an answer but no prices in the next 8 s (longer on a slow line, 30 s in all). Trying again moves focus to the company button |
 
-- One iframe at a time, created after the `load` event. TradingView's attribution stays visible. Prices are never called live.
+- One iframe at a time, created after the `load` event and after the loader has gone. TradingView's attribution stays visible. Prices are never called live.
 - Company list: dialog, 44 names in alphabetical order, search, arrow keys, Enter, Esc. Full height sheet on phones.
-- On a phone the button shows "Move" and is named "Move the chart", because the full label pushes the note to five lines.
+- Note: "End-of-day prices. An example, not a recommendation. Chart by TradingView." For the US it starts "Delayed about 15 minutes."
+- Below 48rem the button shows "Move" and is named "Move the chart", and the note leaves out "What TradingView receives", which the company list also has. The note is then three lines and the chart starts at 536 px at 390. From 48 to 64rem the note has its own row.
 - On the first screen the US practice chart shows a buying price and a stop-loss only, never a winning exit.
 
 **First screen with the chart off.** This is how the site launches, so it is the main version, not an error.
@@ -173,9 +174,9 @@ Order: first screen, Rajesh, practice trade, how a course works, courses, questi
 | Control row | India and US switch left, note right | Switch left, note beside it on three lines |
 | Chart | 68 candles, axis at the right gutter, volume below, at least 24rem high, fills the window | Last 36 candles, at least 19rem |
 
-The switch changes ground, headline emphasis and practice chart. Marks: "Buying price ₹412" dashed, "Stop-loss ₹402" 3px, and for India a turmeric square where it was reached. On phones the buying price label stands above its line, clear of the axis.
+The switch changes ground, headline emphasis and practice chart. Marks: "Buying price ₹412" dashed, "Stop-loss ₹402" 3px, and for India a turmeric square where it was reached. The US buying price label sits under its line, right-aligned inside the plot, because that line ends near the axis (on phones it moves 2.25rem to the right). The India label follows its line; below 64rem it stands above, starting 2rem before the line ends (3rem below 22rem).
 
-**Practice trade.** Shares = the smaller of `floor(limit / (entry − stop))` and `floor(account / entry)`. The box is as tall as the distance and as wide as the number of shares. Every result text is in `copy-v2.md`, including the row for a stop-loss that made no difference. The chart is `aria-hidden`; the slider, the figures and the result text carry everything.
+**Practice trade.** Shares = the smaller of `floor(limit / (entry − stop))` and `floor(account / entry)`. The box is as tall as the distance and as wide as the number of shares. Under it, "{n} shares, {amount} at risk" is one line, except from 64 to 90rem, where it is two lines, 6.5rem wide, so it never runs under the price tags. Every result text is in `copy-v2.md`, including the row for a stop-loss that made no difference. The chart is `aria-hidden`; the slider, the figures and the result text carry everything.
 
 **How a course works.** This replaces the four equal columns.
 
@@ -267,7 +268,7 @@ End of page: "Still not sure?" on white, then the risk note.
 | Reading | Outline filled with lines of text |
 | Live | Turmeric, with a dot above |
 
-- Week links stand under their bars, at least 44 high. Hover or focus lights that week and replaces "Busiest week" with the week's totals. Pressing one opens that week below and moves focus to it.
+- The text says "Open a week below to read its lessons." Week links stand under their bars, at least 44 high. When a week would be narrower than 44 px they become plain numbers. Hover or focus lights that week and replaces "Busiest week" with the week's totals. Pressing one opens that week below and moves focus to it.
 - Weeks are `<details>`, all closed, with "Open all weeks". Kind is written in words on each lesson. Nothing looks like a player.
 - A lesson `note` shows as "Check first: ...".
 - No lessons yet: no chart, and "The lesson list is being prepared. Ask Rajesh for the outline."
@@ -276,7 +277,7 @@ End of page: "Still not sure?" on white, then the risk note.
 
 ## 11. Contact and the form
 
-Head on turmeric. Below it a thin 24-hour band: day half, night half, Mumbai's and New York's sessions, and under both **one white strip, "This form", that never stops.** New York's position is calculated. The band is `aria-hidden`.
+Head on turmeric. Below it a thin 24-hour band: day half, night half, Mumbai's and New York's sessions, and under both **one white strip, "This form", that never stops.** New York's position is calculated. The band is `aria-hidden`. Its hour labels and bars are both placed from the window edge ("6 am" at 0.75rem), never from the page margin.
 
 Then two panels: "What happens next" with three large numbered steps (a real order) on turmeric, the form on white. On a phone the steps come first. Email and phone from the API follow the steps when they exist.
 
@@ -331,7 +332,7 @@ In `docs/redesign/v2-motion.md`. Nothing moves that is not listed there or above
 
 ## 17. Known weak points
 
-- TradingView's chart keeps its own colours, logo and badge. On a phone about 290 px of it is on the first screen.
+- TradingView's chart keeps its own colours, logo and badge. On a phone about 310 px of it is on the first screen.
 - The stand-in photo is lively. A calm portrait of Rajesh will suit both pages better.
 - Two turmeric sections meet on About (how he decides, his week). A 1.5px ink line separates them.
 - On a course page the panel beside the form is taller than its text at 1440.

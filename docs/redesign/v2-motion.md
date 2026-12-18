@@ -17,9 +17,9 @@ Twelve candles in the colour of the market that is opening stand on the other ma
 
 **When.** First page opened in a browser session, on pages that start with a coloured head: Home, About, Courses, a course and Contact. Never on legal pages, 404, the error page, or an address with a `#`.
 
-**How it starts.** A small inline script in `<head>` reads and sets `sessionStorage["edufex-seen"]`, then adds class `first` to `<html>`. CSS shows `.ld` only under `.first` and only with `prefers-reduced-motion: no-preference`. If storage is blocked the loader plays again, which is harmless.
+**How it starts.** A small inline script in `<head>` reads and sets `sessionStorage["edufex:seen"]`, then sets `data-loader` on `<html>`. CSS shows `.loader` only under `[data-loader]` and only with `prefers-reduced-motion: no-preference`. If storage is blocked the loader plays again, which is harmless.
 
-**Markup.** `<div class="ld" aria-hidden="true">` is the first child of `<body>`, in the server's HTML: one `<s>` for the ground, then a `<b>` (wick) and an `<i>` (body) per candle. `position: fixed`, `z-index: 100`, `pointer-events: none`, `contain: strict`.
+**Markup.** `<div class="loader" aria-hidden="true">` is the first child of `<body>`, in the server's HTML: one `<s>` for the ground, then a `<b>` (wick) and an `<i>` (body) per candle. `position: fixed`, `z-index: 100`, `pointer-events: none`, `contain: strict`.
 
 | | From 48rem | Below 48rem |
 |---|---|---|
@@ -35,14 +35,14 @@ The heights go up and down around one level on purpose. Do not sort them: a clim
 | 0 to 400 | Wicks grow | `scaleY` 0 to 1, 240 each, 14 apart |
 | 60 to 340 | Bodies grow from their middle | width 40% of the slot, height 0 to full, 6 apart |
 | 340 to 600 | Bodies widen until they touch and fill the screen | to `scale(1)`, `cubic-bezier(.6,0,.2,1)` |
-| 610 | Ground removed, hidden behind the candles | `visibility` |
+| 610 | Ground and wicks removed, hidden behind the bodies. Wicks left until the fade hung over the page like a drawing fault | `visibility` |
 | 620 to 1040 | Candles settle up to the bottom edge of the sky | 340 each, 16 × `s` apart, `cubic-bezier(.3,0,.1,1)` |
 | 920 to 1080 | The layer fades and the headline is there | opacity 1 to 0, linear |
 | 1100 | `visibility: hidden` | CSS only |
-| 1300 | Script removes class `first` | Tidying only |
+| 1300 | Script removes `data-loader` and sends `edufex:loader-end` | The market chart waits for this event before it starts |
 
 - **The landing edge** is `--k`, the bottom of `.sky` divided by the window height. An inline script after the first section sets it, and sets it again at `document.fonts.ready`. Without it, `.45`.
-- **Failsafe.** Steps 0 to 1100 are CSS animations. If every script after the head fails, the layer still hides itself. If CSS animation is missing, `.ld` must not be shown: keep it inside `@supports (animation-timing-function: linear)` in production.
+- **Failsafe.** Steps 0 to 1100 are CSS animations. If every script after the head fails, the layer still hides itself. If CSS animation is missing, `.loader` must not be shown, so it is inside `@supports (animation-timing-function: linear)`.
 - **Skipping.** Wheel, touch, pointer or any key fades it in 120. It never takes the press: the page beneath receives it.
 - **Largest paint.** The page is rendered underneath from the start. Never hide the page, and never wait for TradingView, the chart or an image.
 - **No words, number or progress bar.** It measures nothing, so it must not pretend to.
@@ -89,4 +89,6 @@ Colours may change on hover without a transition.
 - Reduced motion and no JavaScript: no loader, every drawing complete.
 - At 4x CPU slowdown, 1440 and 390: no scroll frame later than 34 ms, layout shift 0, largest paint about 0.16 s from a local file. While the page loads, two or three frames were late, the worst 83 ms.
 
-Not checked: Safari, a real phone, a slow network, and the TradingView chart loading at the same time as a 4x slowdown. The chart starts after the `load` event, so it should not compete with the loader; confirm it in the real build.
+**In the real build** (commit `188b9ed`, 4x CPU slowdown, TradingView on, Home in both markets, 1440 and 390): scroll frames 17 ms at the 95th percentile, one late frame (50 ms); layout shift 0. While loading, three or four late frames, the worst 100 ms, none after 600 ms, so the settle is clean. Before the chart waited for the loader it was eight or more, the worst 167 ms.
+
+Not checked: Safari, a real phone and a slow network.

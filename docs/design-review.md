@@ -1,8 +1,48 @@
 # Design review
 
-**Current decision for the redesign: v2 gate fails (17 December 2026), on five small layout fixes: V1 to V5.** Everything else passes. After those fixes only the checks under "Recheck" are needed. The sign-off of 16 December, further down, is for the earlier design.
+**Current decision for the redesign: the v2 gate passes (18 December 2026).** V1 to V13 are closed on the running site. The market chart stays off in production until M2 in `docs/redesign/message-review.md` is settled. What voids this: any later change to how a page looks. The sign-off of 16 December, further down, is for the earlier design.
 
-## v2 gate
+## v2 gate, recheck
+
+Checked on the running site in Chromium at 1440 x 900, 1280 x 800 and 390 x 844, with other widths where a finding named them.
+
+### Must fix before release
+
+| ID | Page | Width | Problem | Exact fix | Severity |
+|---|---|---|---|---|---|
+| V13 | Home, practice trade | 1024 to about 1370 | In the opening state "200 shares, ₹2,000 at risk" runs under the yellow 402 price tag, so "risk" is cut. Also at many other stop-losses and for the US. It was there before these fixes; the first round did not test 1280 | `home.css`, `.trade-risk-label`: add `@media (64rem <= width < 90rem) { width: 6.5rem; white-space: normal; }`, after `white-space: nowrap`. The label becomes two lines. Tested at 1024, 1100, 1280 and 1399 with every stop-loss in both markets: no price tag or axis number is touched | Should fix |
+
+**V13 closed on 18 December**, built as written. I rechecked it at 1024, 1280, 1366 and 1440 with every stop-loss in both markets. The label is two lines up to 1439 and one line at 1440, and it never runs under a price tag. At 1024 the US "$50" ends right against the edge of the 163 tag but is still easy to read.
+
+### Results
+
+| ID | Result | What I saw |
+|---|---|---|
+| V1 | Closed | No wick is visible from 615 ms on, at 390 and 1440, on Home and the US course |
+| V2 | Closed | The label sits under its line and touches no axis number from 320 to 1920 |
+| V3 | Closed | Two lines at all nine widths from 320 to 1920. The chart starts at 482 at 1920 x 1080 |
+| V4 | Closed | Three lines. The chart starts at 536 in both markets at 390, and at 622 at 320 |
+| V5 | Closed | At 1920 "6 am" is at 12 and Mumbai at 260 |
+| V6 | Closed | The note has its own row at 768: one line for India, two for the US |
+| V7 | Closed | Clear of the axis at 390, 360 and 320 |
+| V8 | Closed | The chart waits for the loader. Worst loading frame 100 ms, from 167, and none late during the settle |
+| V9 | Closed, built differently | The 40 px gap is the same with and without a filter. With one colour it reads as a heading and its text; with two it still separates them. The controls stay at the same height when a market is chosen. Better than my fix |
+| V10 | Closed | "Courses" is underlined on course pages |
+| V11 | Closed | "Open a week below to read its lessons." is true at every width |
+| V12 | Closed | The slider has room under its label |
+
+**Also judged**
+
+- **Practice chart after a blocked TradingView:** clear at all three sizes, and "Try the market chart again" brings the chart back. A frame that answers but gets no prices now gives way to the practice chart after about 10 s.
+- **Failed message:** the box is in view with focus on it, the answers are kept, and the words do not claim more than we know.
+- **Longer course summaries:** three to five lines on Home and Courses. Nothing is cut, and price and button stay together. They explain the course names better than before.
+- **Sideways scroll and axe:** 15 pages, no finding.
+
+**Polish, can follow:** at 320 "Try the market chart again" breaks into two centred lines. Add `text-align: left` to the button in `.chart-note` below 64rem.
+
+**Still open, not a layout matter:** the age of the "Pre" price on the US chart (M2 in `docs/redesign/message-review.md`). Keep the market chart off in production until it is settled. Not checked: Safari, Firefox, real phones, a screen reader.
+
+## v2 gate, first round
 
 Checked at http://localhost:3000, commit `ac3f7ee`, in Chromium. Fixes marked "tested" were tried as injected CSS on the running site. Nothing in `apps/` was changed.
 
