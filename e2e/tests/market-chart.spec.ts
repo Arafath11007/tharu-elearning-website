@@ -202,13 +202,35 @@ test.describe("with our own chart", () => {
     const wide = (page.viewportSize()?.width ?? 0) >= 768;
     await expect(note).toContainText(wide
       ? /Daily prices to \d+ \w{3} 2026, at least 35 days old, adjusted for splits\. An example, not a recommendation\. Source: Sample data\. Chart software: TradingView Lightweight Charts\./
-      : /Daily prices to \d+ \w{3} 2026, 35\+ days old\. Not a recommendation\. Source: Sample data\. Chart: TradingView\./);
+      : /Daily prices to \d+ \w{3} 2026, 35\+ days old, split-adjusted\. Not a recommendation\. Source: Sample data\. Chart software: TradingView\./);
     await expect(note.getByRole("link", { name: wide ? "TradingView Lightweight Charts" : "TradingView", exact: true })).toBeVisible();
     await expect(page.locator("iframe")).toHaveCount(0);
     await page.getByRole("button", { name: /^Move/ }).click();
     await expect(page.getByRole("button", { name: "Done" })).toBeFocused();
     await page.waitForLoadState("networkidle");
     expect(asked).toEqual([]);
+  });
+
+  test("the chart does not move when its prices and caption arrive", async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { shift: number }).shift = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+          if (!entry.hadRecentInput) (window as unknown as { shift: number }).shift += entry.value;
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    for (const width of [360, 390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/");
+      const top = await plot(page).evaluate((node) => node.getBoundingClientRect().top);
+      await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+      await page.waitForTimeout(500);
+      expect(await plot(page).evaluate((node) => node.getBoundingClientRect().top), `${width} px`).toBe(top);
+      const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
+      console.log(`layout shift at ${width}: ${shift.toFixed(4)}`);
+      expect(shift, `${width} px`).toBeLessThan(0.01);
+    }
   });
 
   test("a company without prices says so, and another can be chosen", async ({ page }) => {

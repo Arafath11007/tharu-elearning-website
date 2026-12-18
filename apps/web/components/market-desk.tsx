@@ -45,17 +45,22 @@ const shortDate = (iso: string) => {
 };
 
 /** Our own chart's note: a long one from 48rem, a short one on phones. Lightweight Charts' licence asks for the link. */
+/** Until the prices arrive, a note of the usual length holds the space, unseen, so the chart below does not move. */
+const STAND_IN: Drawn = { lastDate: "2026-09-30", source: "BSE bhavcopy", adjusted: true };
+
 function OwnNote({ drawn }: { drawn: Drawn | null }) {
-  const to = drawn ? ` to ${shortDate(drawn.lastDate)}` : "";
-  const source = drawn ? ` Source: ${drawn.source}.` : "";
+  const shown = drawn ?? STAND_IN;
+  const to = ` to ${shortDate(shown.lastDate)}`;
+  const source = ` Source: ${shown.source}.`;
   return (
-    <p className="chart-note needs-js">
+    <p className={`chart-note needs-js ${drawn ? "" : "invisible"}`} aria-hidden={drawn ? undefined : true}>
       <span className="max-md:hidden">
-        Daily prices{to}, at least 35 days old{drawn?.adjusted ? ", adjusted for splits" : ""}. An example, not a recommendation.{source}{" "}
+        Daily prices{to}, at least 35 days old{shown.adjusted ? ", adjusted for splits" : ""}. An example, not a recommendation.{source}{" "}
         <span className="inline-block">Chart software: <a {...TRADINGVIEW_LINK}>TradingView Lightweight Charts</a>.</span>
       </span>
       <span className="md:hidden">
-        Daily prices{to}, 35+ days old. Not a recommendation.{source} Chart: <a {...TRADINGVIEW_LINK}>TradingView</a>.
+        Daily prices{to}, 35+ days old{shown.adjusted ? ", split-adjusted" : ""}. Not a recommendation.{source} Chart software:{" "}
+        <a {...TRADINGVIEW_LINK}>TradingView</a>.
       </span>
     </p>
   );

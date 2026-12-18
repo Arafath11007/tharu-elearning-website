@@ -190,6 +190,7 @@ it("draws our own chart from our prices, with its date, source and credit, and n
   answer(BARS);
   open("own");
   expect(screen.getByText("Loading the Asian Paints chart")).toBeInTheDocument();
+  expect(document.querySelector(".chart-note.invisible")).toHaveAttribute("aria-hidden", "true");
   await settle();
   expect(vi.mocked(fetch).mock.calls[0][0]).toBe(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/market/bars?market=india&symbol=BSE%3AASIANPAINT`);
   expect(plot()).toHaveAttribute("data-state", "ready");
@@ -197,7 +198,7 @@ it("draws our own chart from our prices, with its date, source and credit, and n
   expect(document.querySelector(".chart-note .max-md\\:hidden")).toHaveTextContent(
     "Daily prices to 13 Nov 2026, at least 35 days old, adjusted for splits. An example, not a recommendation. Source: Sample data. Chart software: TradingView Lightweight Charts.",
   );
-  expect(screen.getByText(/^Daily prices to 13 Nov 2026, 35\+ days old\. Not a recommendation\. Source: Sample data\. Chart:/)).toBeInTheDocument();
+  expect(screen.getByText(/^Daily prices to 13 Nov 2026, 35\+ days old, split-adjusted\. Not a recommendation\. Source: Sample data\. Chart software:/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "TradingView Lightweight Charts" })).toHaveAttribute("href", "https://www.tradingview.com/");
   expect(screen.getByRole("img", { name: "Asian Paints, daily prices in rupees to 13 November 2026" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "What TradingView receives" })).toBeNull();
@@ -235,4 +236,5 @@ it("leaves out the split adjustment when the prices are raw", async () => {
   open("own");
   await settle();
   expect(screen.getByText(/^Daily prices to 13 Nov 2026, at least 35 days old\. An example/)).toBeInTheDocument();
+  expect(screen.getByText(/^Daily prices to 13 Nov 2026, 35\+ days old\. Not a/)).toBeInTheDocument();
 });

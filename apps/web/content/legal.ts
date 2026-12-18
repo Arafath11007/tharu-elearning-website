@@ -87,7 +87,7 @@ export const LEGAL = {
           "When the TradingView chart is on, TradingView receives:",
           ["your IP address", "the address of the page you are on", "the company shown on the chart, including any you choose", "details that browsers send with every request, such as your browser type"],
           "TradingView decides how it uses these details. Its [privacy policy](https://www.tradingview.com/privacy-policy/) explains this. Your details may be handled outside India. [Countries, and TradingView's role under Indian law: lawyer to confirm.]",
-          "We do not receive or keep a record of the company you choose. We do not send TradingView anything you write in the enquiry form.",
+          "With our own chart, your browser asks our server for the prices of the company you choose. We do not keep a record of which company that was. [Needs legal review.] We do not send TradingView anything you write in the enquiry form.",
           "When the chart is off, or your browser blocks it, the page shows a practice chart with invented prices.",
         ],
       },
