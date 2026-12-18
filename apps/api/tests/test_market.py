@@ -344,7 +344,8 @@ async def test_one_symbol_keeps_one_source_unless_replaced(session: AsyncSession
     await save_bars(session, "india", "BSE:TCS", "Source A", [bar(WEEKDAY), bar(date(2025, 1, 3))])
     with pytest.raises(
         LoadError,
-        match='came from "Source A", not "Source B". One company keeps one source. To switch, tick',
+        match='came from "Source A", not "Source B". One company keeps one source. To switch, '
+        "upload again with",
     ):
         await save_bars(session, "india", "BSE:TCS", "Source B", [bar(date(2025, 1, 3))])
     await save_bars(session, "india", "BSE:ITC", "Source B", [bar(WEEKDAY)])  # other symbol

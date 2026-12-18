@@ -1,6 +1,7 @@
 """Companies and market data edited in the admin, sample and real prices, upload and fetch."""
 
 import asyncio
+import html
 import json
 import logging
 import re
@@ -19,7 +20,7 @@ from sqlalchemy import delete, func, make_url, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app import key_box, market_fetch, services
-from app.admin.views import FETCHES, isin_is_valid
+from app.admin.views import FETCHES, isin_is_valid, licence_notice
 from app.market_import import Bar, save_bars
 from app.models import MarketBar, MarketCompany, MarketDataSettings
 from app.seed.market import SAMPLE_SOURCE, companies, sample_bars, seed_market
@@ -425,6 +426,67 @@ def test_isin_check_digit() -> None:
     assert not isin_is_valid("us0378331005")
 
 
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"symbol": "probe test"}, "Write it like BSE:RELIANCE"),
+        ({"symbol": "SAMPLE:X"}, "SAMPLE: is kept for the invented sample companies"),
+        ({"symbol": "NASDAQ:PRB"}, "BSE and NSE companies belong to India"),
+        ({"isin": "INE002A01019"}, "This is not a valid ISIN"),
+        ({"isin": "US0378331005"}, "Indian ISINs start with IN."),
+        ({"symbol": "BSE:TCS"}, "Not saved: this symbol is already in the list for this market"),
+    ],
+)
+async def test_admin_create_shows_the_real_field_error(
+    admin: AsyncClient, market: AsyncSession, change: dict[str, str], message: str
+) -> None:
+    page = (await admin.get("/admin/market-company/create")).text
+    data = form_values(page) | {
+        "name": "Probe Two", "market": "india", "symbol": "BSE:PROBE", "exchange_label": "BSE",
+    } | change  # fmt: skip
+    response = await admin.post("/admin/market-company/create", data=data)
+    assert response.status_code == 400
+    errors = re.findall(r'field-error">([^<]*)', response.text)
+    assert len(errors) == 1 and message in html.unescape(errors[0]), errors
+    if "already" not in message:
+        assert "already in the list" not in response.text
+    count = await market.scalar(select(func.count(MarketCompany.id)))
+    assert count == 52
+
+
+async def test_admin_edit_refuses_a_duplicate_symbol(
+    admin: AsyncClient, market: AsyncSession
+) -> None:
+    response = await edit(admin, "market-company/edit/16", change={"symbol": "BSE:TCS"})
+    assert response.status_code == 400
+    assert "already in the list for this market" in response.text
+
+
+async def test_a_new_company_starts_shown(admin: AsyncClient, market: AsyncSession) -> None:
+    page = (await admin.get("/admin/market-company/create")).text
+    tag = re.search(r'<input[^>]*name="active"[^>]*>', page)
+    assert tag and "checked" in tag.group(0)
+
+
+async def test_sample_company_fields_are_shown_as_fixed(
+    admin: AsyncClient, market: AsyncSession
+) -> None:
+    sample = await market.scalar(select(MarketCompany).where(MarketCompany.is_sample))
+    assert sample is not None
+    page = (await admin.get(f"/admin/market-company/edit/{sample.id}")).text
+    for name in ("symbol", "isin"):
+        tag = re.search(rf'<input[^>]*name="{name}"[^>]*>', page)
+        assert tag and "readonly" in tag.group(0), name
+    select_tag = re.search(r'<select[^>]*name="market"[^>]*>', page)
+    assert select_tag and "disabled" in select_tag.group(0)
+    assert '<input type="hidden" name="market" value="india">' in page
+    assert page.count("Fixed: this is an invented company") == 3
+    real = (await admin.get("/admin/market-company/edit/16")).text
+    assert "Fixed: this is an invented company" not in real
+    assert "readonly" not in (re.search(r'<input[^>]*name="symbol"[^>]*>', real) or [""])[0]
+    assert (await edit(admin, f"market-company/edit/{sample.id}")).status_code == 302
+
+
 # Admin: market data
 
 
@@ -489,11 +551,48 @@ async def test_admin_says_when_the_licence_has_ended(
 ) -> None:
     await set_settings(market, **(LICENCE | {"licence_expires_on": date(2026, 1, 31)}))
     page = (await admin.get("/admin/market-data-settings/edit/1")).text
-    assert "The licence ended on 31 Jan 2026, so the chart shows invented sample prices" in page
+    assert "India is back on invented prices: the licence ended on 31 Jan 2026" in page
+    assert "The US is back on invented prices" in page
     items = (await client.get("/api/v1/market/companies")).json()["items"]
     assert {item["kind"] for item in items} == {"sample"}
     refusal = await market_fetch.fetch(market, secret=SECRET, now=NOW)
-    assert refusal.startswith("The licence has expired.")
+    assert refusal.startswith("The licence has ended for every market it covers.")
+
+
+async def test_admin_help_says_what_the_caption_shows(
+    admin: AsyncClient, market: AsyncSession
+) -> None:
+    page = html.unescape((await admin.get("/admin/market-data-settings/edit/1")).text)
+    assert "Fetched prices are stored under this name. Not shown on its own" in page
+    assert "it is shown under the chart exactly as written" in page
+
+
+async def test_licence_end_is_judged_in_each_market_own_time(
+    admin: AsyncClient, market: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 20:00 UTC on 18 Dec: the 19th in India, still the 18th in New York.
+    evening = datetime(2026, 12, 18, 20, tzinfo=UTC)
+    await set_settings(market, **(LICENCE | {"licence_expires_on": date(2026, 12, 18)}),
+                       provider_kind="twelve_data", api_key=SEALED)  # fmt: skip
+    settings = await settings_row(market)
+    assert services.served_kind(settings, "india", evening) == "sample"
+    assert services.served_kind(settings, "us", evening) == "real"
+    notice = licence_notice(settings, evening)
+    assert notice is not None and notice.startswith("India is back on invented prices")
+    assert "US" not in notice
+    assert market_fetch.refusal(settings, evening) is None
+
+    await only(market, "BSE:TCS", "NASDAQ:AAPL")
+    seen = mock_client(monkeypatch, twelve_data_answer)
+    result = await market_fetch.fetch(market, secret=SECRET, now=evening, sleep=no_sleep)
+    assert result == (
+        "Twelve Data: 2 days for 1 companies. Skipped India: the licence has ended there."
+    )
+    assert [request.url.params["symbol"] for request in seen] == ["AAPL"]
+
+    next_day = datetime(2026, 12, 19, 6, tzinfo=UTC)  # the 19th in New York too
+    assert market_fetch.refusal(settings, next_day) is not None
+    assert services.served_kind(settings, "us", next_day) == "sample"
 
 
 async def test_api_key_is_write_only_in_the_admin(
@@ -590,7 +689,16 @@ async def test_admin_upload_keeps_one_source_unless_replace_is_ticked(
     assert (await upload(admin, CSV)).status_code == 200
     refused = await upload(admin, CSV, source="Other file")
     assert refused.status_code == 400
-    assert "One company keeps one source" in refused.text
+    text_ = html.unescape(refused.text)
+    assert (
+        'One company keeps one source. To switch, upload again with "Replace this '
+        "company's real prices\" ticked.</div>"
+    ) in text_
+    assert ".." not in text_ and "Correct the file" not in text_
+    other = await upload(admin, CSV, adjustment="raw")
+    assert "ticked." in html.unescape(other.text) and "Correct the file" not in other.text
+    weekend = await upload(admin, b"date,open,high,low,close,volume\n2025-01-04,1,2,1,1,5\n")
+    assert "Correct the file" in weekend.text and ".." not in weekend.text
     single = b"date,open,high,low,close,volume\n2025-01-06,1,2,1,1,5\n"
     assert (await upload(admin, single, source="Other file", replace="y")).status_code == 200
     sources = (await market.scalars(select(MarketBar.source).where(MarketBar.kind == "real"))).all()

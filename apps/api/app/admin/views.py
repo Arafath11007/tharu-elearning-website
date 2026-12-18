@@ -18,11 +18,18 @@ from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 from wtforms import DateField, PasswordField, SelectField, TimeField
 
-from app import key_box, market_fetch
+from app import key_box, market_fetch, services
 from app.admin.base import STATUS_CHOICES, ContentView, choice_label, entry_title, short
 from app.admin.fields import LinesField, RowsField, UploadField, WeekdaysField
 from app.alerts import Alerts, ascii_address
-from app.market_import import ADJUSTMENT_CHOICES, LoadError, decode_csv, load, parse_csv
+from app.market_import import (
+    ADJUSTMENT_CHOICES,
+    LoadError,
+    StoredConflict,
+    decode_csv,
+    load,
+    parse_csv,
+)
 from app.media import STAND_IN
 from app.models import (
     PUBLISHED,
@@ -846,6 +853,7 @@ class MarketCompanyAdmin(ContentView, model=MarketCompany):
         "are kept, so you can show it again later. Companies are never deleted.",
     }
     choices = {"market": BAR_MARKET_CHOICES}
+    form_args = {"active": {"default": True}}  # noqa: RUF012 - a new company is shown
     edit_template = "sqladmin/market_company_edit.html"
     column_formatters = {  # noqa: RUF012
         "market": choice_label(BAR_MARKET_CHOICES),
@@ -872,6 +880,19 @@ class MarketCompanyAdmin(ContentView, model=MarketCompany):
             await super().on_model_change(data, model, is_created, request, session)
         finally:
             EDITING_SAMPLE.reset(token)
+        if not sample:
+            assert isinstance(session, AsyncSession)
+            taken = select(MarketCompany.id).where(
+                MarketCompany.market == data.get("market"),
+                MarketCompany.symbol == data.get("symbol"),
+            )
+            if not is_created:
+                taken = taken.where(MarketCompany.id != model.id)
+            if await session.scalar(taken):
+                raise ModelValidationError(
+                    symbol="Not saved: this symbol is already in the list for this market. "
+                    "Open that company instead."
+                )
 
     def check(self, data: dict[str, Any]) -> dict[str, str]:
         errors = {}
@@ -905,16 +926,23 @@ class MarketCompanyAdmin(ContentView, model=MarketCompany):
             return True, f"Saved. {title} is in the chart's company list."
         return False, f"Saved. {title} is hidden from the company list."
 
-    async def insert_model(self, request: Request, data: dict[str, Any]) -> Any:
-        try:
-            return await super().insert_model(request, data)
-        except ModelValidationError as error:
-            raise ModelValidationError(
-                "Not saved: this symbol is already in the list for this market. Open that company instead."
-            ) from error
-
     async def edit_context(self, request: Request) -> dict[str, Any]:
-        return {"adjustment_choices": ADJUSTMENT_CHOICES}
+        pk = str(request.path_params.get("pk", ""))
+        sample = False
+        if pk.isdigit():
+            async with self.session_maker() as session:
+                sample = bool(
+                    await session.scalar(
+                        select(MarketCompany.is_sample).where(MarketCompany.id == int(pk))
+                    )
+                )
+        return {
+            "adjustment_choices": ADJUSTMENT_CHOICES,
+            # Shown as fixed: an invented company keeps them (see on_model_change).
+            "locked": ("symbol", "market", "isin") if sample else (),
+            "locked_note": "Fixed: this is an invented company for sample prices, so its "
+            "symbol, market and ISIN cannot change.",
+        }
 
     @action(
         "upload-prices",
@@ -933,6 +961,7 @@ class MarketCompanyAdmin(ContentView, model=MarketCompany):
                 "warnings": [],
                 "count": 0,
                 "problem": None,
+                "conflict": False,
             }
             if company is None:
                 context["problem"] = "This company was not found. Open it from the list again."
@@ -993,7 +1022,8 @@ class MarketCompanyAdmin(ContentView, model=MarketCompany):
             )
         except LoadError as error:
             await session.rollback()
-            return f"Nothing was loaded. {error}."
+            context["conflict"] = isinstance(error, StoredConflict)
+            return f"Nothing was loaded. {str(error).rstrip('.')}."
         context["count"], context["warnings"] = count, warnings
         return None
 
@@ -1045,9 +1075,11 @@ class MarketDataAdmin(ContentView, model=MarketDataSettings):
         "licence_us": "Ticked: US companies show real prices. Not ticked: they show invented "
         "sample companies.",
         "provider_name": "The company you have the licence from, for example Twelve Data. "
-        "It is shown under the chart.",
-        "attribution": "The credit the licence asks for, copied word for word. "
-        "It is shown under the chart exactly as you type it.",
+        "Fetched prices are stored under this name. Not shown on its own: the chart shows "
+        "the credit line of the prices it draws.",
+        "attribution": "The credit the licence asks for, copied word for word. Prices "
+        "fetched from the provider carry it, and it is shown under the chart exactly as "
+        "written. CSV uploads carry their own credit line, typed on the company's page.",
         "licence_reference": "Your contract or order number, so you can find the licence again. "
         "Not shown on the site.",
         "licence_confirmed": "Tick only when the licence says, in writing, that you may show the "
@@ -1158,23 +1190,24 @@ class MarketDataAdmin(ContentView, model=MarketDataSettings):
 
 
 def licence_notice(settings: MarketDataSettings | None, now: datetime) -> str | None:
-    """Why real mode is set but some or all of the chart still shows sample prices."""
+    """Why real mode is set but a market still shows sample prices, market by market."""
     if settings is None or settings.data_mode != "real":
         return None
-    expires = settings.licence_expires_on
-    if expires and expires < now.astimezone(INDIA).date():
-        return (
-            f"The licence ended on {expires.day} {expires:%b %Y}, so the chart shows invented "
-            "sample prices again. After renewing it, enter the new end date and save."
-        )
-    ticks = {"India": settings.licence_india, "the US": settings.licence_us}
-    missing = [name for name, ticked in ticks.items() if not ticked]
-    if missing:
-        return (
-            f"The licence does not cover {missing[0]}, so the chart shows invented sample "
-            "companies there."
-        )
-    return None
+    notes = []
+    for market, name in services.MARKET_NAMES.items():
+        expires = settings.licence_expires_on
+        if not services.licence_covers(settings, market):
+            notes.append(
+                f"The licence does not cover {name}, so the chart shows invented sample "
+                "companies there."
+            )
+        elif expires and services.licence_ended(settings, market, now):
+            notes.append(
+                f"{name[0].upper()}{name[1:]} is back on invented prices: the licence ended on "
+                f"{expires.day} {expires:%b %Y}, counted in {name}'s own time. After renewing "
+                "it, enter the new end date and save."
+            )
+    return " ".join(notes) or None
 
 
 FETCHES: dict[str, "asyncio.Task[None]"] = {}

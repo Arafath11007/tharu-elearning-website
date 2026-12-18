@@ -6,7 +6,7 @@
       {% if problem %}
       <h2>The prices were not loaded</h2>
       <div class="alert alert-danger" role="alert"><div>{{ problem }}</div></div>
-      <p>Correct the file, then upload it again.</p>
+      {% if not conflict %}<p>Correct the file, then upload it again.</p>{% endif %}
       {% else %}
       <h2>Loaded {{ count }} days for {{ company.name }}</h2>
       {% if warnings %}

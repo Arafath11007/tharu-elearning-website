@@ -36,6 +36,7 @@ from app.config import get_settings
 from app.db import make_engine
 from app.market_import import Bar, LoadError, check_bar, load
 from app.models import MarketBar, MarketCompany, MarketDataSettings
+from app.services import MARKET_NAMES, licence_covers, licence_ended
 
 logger = logging.getLogger("edufex")
 
@@ -245,17 +246,25 @@ def make_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(follow_redirects=False)
 
 
+def open_markets(settings: MarketDataSettings, now: datetime) -> list[str]:
+    """Markets the licence covers and has not ended for, each judged in its own time zone."""
+    return [
+        market
+        for market in MARKET_NAMES
+        if licence_covers(settings, market) and not licence_ended(settings, market, now)
+    ]
+
+
 def refusal(settings: MarketDataSettings | None, now: datetime | None = None) -> str | None:
     """Why a fetch may not run now, in plain words. None when it may."""
     if settings is None or settings.data_mode != "real":
         return "Set Prices to real prices and save, then fetch."
     if not settings.licence_confirmed:
         return "Tick the licence box and save, then fetch."
-    expires = settings.licence_expires_on
-    if expires is None or expires < (now or datetime.now(UTC)).date():
+    if not open_markets(settings, now or datetime.now(UTC)):
         return (
-            "The licence has expired. Enter the new expiry date after renewing it, and save, "
-            "then fetch."
+            "The licence has ended for every market it covers. Enter the new end date after "
+            "renewing it, and save, then fetch."
         )
     if settings.provider_kind not in PROVIDERS:
         return (
@@ -282,8 +291,12 @@ async def fetch(
     problem = refusal(settings, now)
     if problem or settings is None:
         return problem or ""
-    ticks = {"india": settings.licence_india, "us": settings.licence_us}
-    covered = [name for name, ticked in ticks.items() if ticked]
+    covered = open_markets(settings, now)
+    ended = [
+        MARKET_NAMES[market]
+        for market in MARKET_NAMES
+        if licence_covers(settings, market) and licence_ended(settings, market, now)
+    ]
     query = (
         select(MarketCompany)
         .where(
@@ -358,6 +371,8 @@ async def fetch(
         result += " Problems: " + " ".join(problems[:10])
         if len(problems) > 10:
             result += f" And {len(problems) - 10} more."
+    if ended:
+        result += f" Skipped {' and '.join(ended)}: the licence has ended there."
     if not targets:
         result = 'Nothing was fetched: no company is ticked "Show in the company list".'
     logger.info("Market fetch finished: %d days, %d problems", loaded, len(problems))

@@ -163,15 +163,26 @@ def latest_bar_date(market: str, now: datetime) -> date:
     return now.astimezone(MARKET_ZONES[market]).date() - BAR_AGE
 
 
+MARKET_NAMES = {"india": "India", "us": "the US"}
+
+
+def licence_covers(settings: MarketDataSettings, market: str) -> bool:
+    return bool(settings.licence_india if market == "india" else settings.licence_us)
+
+
+def licence_ended(settings: MarketDataSettings, market: str, now: datetime) -> bool:
+    """The one rule for the end date: its last day counts in the market's own time zone."""
+    today = now.astimezone(MARKET_ZONES[market]).date()
+    return settings.licence_expires_on is None or settings.licence_expires_on < today
+
+
 def served_kind(settings: MarketDataSettings | None, market: str, now: datetime) -> str:
-    """real only with real mode, a confirmed licence that has not expired and covers the market."""
+    """real only with real mode, a confirmed licence that has not ended and covers the market."""
     if settings is None or settings.data_mode != "real" or not settings.licence_confirmed:
         return "sample"
-    today = now.astimezone(MARKET_ZONES[market]).date()
-    if settings.licence_expires_on is None or settings.licence_expires_on < today:
+    if not licence_covers(settings, market) or licence_ended(settings, market, now):
         return "sample"
-    covered = settings.licence_india if market == "india" else settings.licence_us
-    return "real" if covered else "sample"
+    return "real"
 
 
 async def get_market_bars(

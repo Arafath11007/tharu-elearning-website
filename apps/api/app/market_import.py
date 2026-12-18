@@ -58,11 +58,15 @@ CSV_HEADER = ["date", "open", "high", "low", "close", "volume"]
 MAX_CSV_BYTES = 20 * 1024 * 1024
 
 
-SWITCH = 'To switch, tick "Replace this company\'s real prices" and upload again.'
+SWITCH = 'To switch, upload again with "Replace this company\'s real prices" ticked.'
 
 
 class LoadError(ValueError):
     """A file or value that cannot be loaded. The message says where."""
+
+
+class StoredConflict(LoadError):
+    """The file is fine, but differs from what is stored: the fix is Replace, not the file."""
 
 
 @dataclass(frozen=True)
@@ -244,13 +248,13 @@ async def save_bars(
     ).all()
     for stored_adjustment, stored_source in stored:
         if stored_adjustment != adjustment:
-            raise LoadError(
+            raise StoredConflict(
                 "The prices already stored for this company are "
                 f'"{ADJUSTMENT_CHOICES[stored_adjustment]}", and this file says '
                 f'"{ADJUSTMENT_CHOICES[adjustment]}". {SWITCH}'
             )
         if stored_source != source:
-            raise LoadError(
+            raise StoredConflict(
                 f'The prices already stored for this company came from "{stored_source}", '
                 f'not "{source}". One company keeps one source. {SWITCH}'
             )
