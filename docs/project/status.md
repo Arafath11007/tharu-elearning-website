@@ -1,64 +1,111 @@
 # EduFex status
 
-17 December 2026, last commit `4c59dc5` on branch `redesign`. Plan: [plan.md](plan.md).
+18 December 2026, checked at commit `98a1973` on branch `redesign`. Plan: [plan.md](plan.md).
 
 ## Now
 
-**The first version is built and tested. The redesign is approved for Home, and work on it started today. No redesign ticket is done yet, and nothing is released.**
+**The redesign is accepted for the merge, once one set of screenshots is retaken.** Gates B and C pass. The owner then decides whether to merge. **It cannot go public yet:** six owner and lawyer items (B1 to B6) block launch. The market chart stays off until the lawyer and TradingView answer.
 
-**Next:** the lead adds the new headline to `api.md` (CON-1), because the API and Home both need it. Then Gate A, once the motion, design file, prototypes and copy are checked.
+**Next:**
+1. Retake the owner's screenshots from this build (gap 1).
+2. Show them to the owner with the questions below.
+3. Merge only after he says yes (MRG-1).
+
+## What I checked myself
+
+- **Chromium browser tests:** I ran the chart, switch and loader tests at this commit, against the running stack. All 19 passed, including:
+  - T23, Tab leaves the chart after a click inside it.
+  - "With the market chart switched off, Home is complete and nothing asks TradingView".
+  - Every loader limit.
+- **Web unit tests:** 119 of 119 passed.
+- **Code and docs:**
+  - The switch defaults to off in the migration and the seed.
+  - The security policy adds only `frame-src https://www.tradingview-widget.com`.
+  - The wording fixes S1 to S11 are in the code and seed.
+  - The privacy and disclaimer drafts name TradingView.
+- **Sign-offs:** the UI/UX sign-off (V1 to V13 closed) is in `docs/design-review.md`. The tester's retest (T15 to T22 closed, no blocker or major finding) is in `docs/review.md`.
+- **Screenshots:** I opened Home with the chart off at 1440 and with the chart on at 390.
+- **Not repeated:** Firefox and WebKit, the full browser suite (268 passed, 2 skipped, as the lead reported), the API suite (214) and Lighthouse. I accept those on the tester's record.
 
 ## Redesign tickets
 
-"Started" is what the lead told me, unless the last column says I saw it.
-
-| Ticket | State | What I found |
+| Ticket | State | Evidence |
 |---|---|---|
-| API-8 switch, announcement | In progress, mostly there | Uncommitted. I read the code: field, admin switch, warning, migration file, contract and tests exist, and the default is off. I did not run the tests. How to turn it on is in the README |
-| UX-1 to UX-4 | Started | No new files yet |
-| COPY-1 | Started | `copy-v2.md` does not exist yet |
-| WEB-8 to WEB-10 | Started | No page or style changes yet |
-| CON-1, OPS-3 | **Not assigned** | See gaps 1 and 3 |
-| API-9, COPY-2 | **Not assigned** | See gaps 1, 2 and 4 |
-| Everything else | Waiting | Order is in the plan |
+| CON-1 | Done differently | No API field. `decisions.md` keeps the headline in the code as part of the design (`apps/web/lib/site.ts`), so Rajesh cannot edit it in the admin |
+| API-8, API-9 | Done | Admin switch and seed; switch test passed in my run |
+| OPS-3 | Done | No marigold or gain and loss rule remains in `CLAUDE.md` or the agent files. Root `package.json` and `.mcp.json` are committed. **One scratch file is uncommitted** (gap 2) |
+| COPY-1, COPY-2 | Done | `copy-v2.md`; privacy names TradingView and what it stores. Legal review pending (B4) |
+| UX-1 to UX-4 | Done | Prototypes, `design.md`, `v2-motion.md` |
+| WEB-8 to WEB-15 | Done | Screenshots of every page, both widths; my test run |
+| REV-3 | Done | UI/UX gate pass, 18 December, V1 to V13 closed |
+| REV-4 | Done for the words | Strategist: message passes, launch blocked by B1 to B6 |
+| TST-4 to TST-6 | Done | Retest pass, T23 fixed, test enquiries deleted, no personal data in logs |
+| ACC-1 | **Done, with gap 1** | This file |
+| MRG-1 | Waiting | Owner's approval |
 
-## First version
+## Gates
 
-The tester found it ready for the owner to review and closed all ten original findings. T11 to T14 were fixed afterwards. T11 has a passing browser test and T13 an API test, according to [review.md](../review.md). I read that record and did not repeat the tests. A full browser run after those fixes is not recorded, so TST-4 must include one.
+| Gate | State |
+|---|---|
+| A. Ready to build | Passed |
+| B. Design sign-off | Passed, 18 December, by the UI/UX engineer and strategist. Any visible change voids it |
+| C. Release check | Passed. No blocker or major finding is open |
+| Merge | Needs the owner's yes after he has seen the screenshots |
+| Launch | Blocked: B1 to B6 below, plus questions 1, 5 and 7 |
+
+## Requests in brief sections 11 to 13
+
+Every row of the table in the plan has evidence:
+- **Recorded checks:** in `design-review.md`, `review.md` and `message-review.md`.
+- **Screenshots:** in `docs/review/screens/v2`.
+- **My own test run:** the switch, the loader and the chart's failure cases.
+
+Two rows rely on judgement rather than measurement:
+- The quality comparison with TradingView, in the UI/UX audit.
+- "Stronger How a course works", which came from the lead and is not in the brief.
 
 ## Open gaps
 
 | # | Gap | Next action | Who |
 |---|---|---|---|
-| 1 | The new headline has no field. The API has one `headline`, which the approved design uses for the practice trade | CON-1, then API-9 | lead, backend |
-| 2 | New copy will not reach a database that already has content, because the seed never overwrites rows | API-9 | backend |
-| 3 | `CLAUDE.md`, two agent files, `design.md` and `decisions.md` still give rules from older designs | OPS-3, UX-2 | lead, UI/UX |
-| 4 | The privacy draft does not mention TradingView | COPY-2 | strategist |
-| 5 | Prototypes for inner pages started before their copy was ready | Put the final copy in before Gate A | UI/UX |
-| 6 | Root `package.json`, its lock file and `.mcp.json` are uncommitted. They only add shadcn, which the design does not use so far | OPS-3 | lead |
-| 7 | Home is being built before its new fields and final copy exist | Build the first screen first; finish the other sections after API-9 | lead |
-| 8 | "Stronger How a course works" is being designed but is not in the brief | Confirm it is the owner's request and add it to the brief | lead |
+| 1 | The owner's screenshots in `docs/review/screens/v2` are from 17 December. They come before the T20 headline, T21 and V1 to V13 fixes, so they do not show the build he would approve | Retake every page from `98a1973` at 1440 x 900 and 390 x 844, with the chart on and off. Name the build in the folder | lead or ui-ux-engineer |
+| 2 | `docs/redesign/tools/cls.mjs` has uncommitted changes. It is a scratch probe that writes to `/tmp` | Commit it as a review tool or discard the change | lead |
+| 3 | `copy-v2.md` still has the old practice trade lead. The site has the S5 text | Update the copy file | strategist |
+| 4 | Mobile Lighthouse for Home on 18 December ended before the chart loaded. Only the 17 December run includes it (100 simulated, 98 with a real slowdown) | Accept, or measure once with the chart on | tester |
+
+## Blocked on the owner, lawyer or TradingView
+
+These block **launch**, not the merge. Full wording is in `docs/redesign/message-review.md`.
+
+| # | Item | Who |
+|---|---|---|
+| B1 | "12 years" must be true for both markets, or left blank | owner |
+| B2 | Prices, lesson lengths and live sessions of all four courses | owner |
+| B3 | Real portrait and hours, and every sentence in his voice | owner, Rajesh |
+| B4 | Blanks in Privacy, Terms and Refunds; remove the "Draft" notice after review | owner, lawyer |
+| B5 | Rajesh's SEBI status for the Disclaimer | lawyer |
+| B6 | Mail server and alert address, then one test from the live site | owner, lead |
+| M1, M2 | Market chart: SEBI answer, TradingView's permission, and the age of US "Pre" prices. Until then the switch stays off, which needs no change | lawyer, TradingView |
 
 ## Risks
 
 | Risk | Effect | Owner | Next action |
 |---|---|---|---|
-| The lawyer does not clear the market chart | The approved first screen cannot go live as seen | owner | Ask question 0 now, and judge the chart-off version too |
-| TradingView changes its undocumented messages | Visitors get the practice chart even when the real one works | tester | Add the check in TST-4 |
-| The loader slows the first view | Home misses the performance target of 90 | frontend | Measure in WEB-11, before the tester does |
-| Motion and inner pages are built before Gate A | Work is done twice | lead | Hold WEB-11 to WEB-15 until it passes |
-| "12 years" is placeholder text shown as fact | A false claim about a real teacher | owner | Confirm or correct it before launch |
-| Enquiries go unread | The site's only goal is lost | owner | Answer question 1 |
+| A change after Gate B alters a page | Sign-off and screenshots no longer match | lead | Send any visible change back to both reviewers |
+| The switch is turned on in production too early | Possible breach of the SEBI circular | owner | Keep it off until M1 and M2 are answered in writing |
+| TradingView changes its undocumented messages | Visitors get the practice chart even when the real one works | tester | The browser test watches for it |
+| "12 years" is placeholder text shown as fact | A false claim about a real teacher | owner | B1 |
+| Enquiries go unread | The site's only goal is lost | owner | Answer question 1 and B6 |
 
 ## What the owner must decide or supply
 
 **Blocks the merge into `main`**
 
-- **Final design approval.** You will see every finished page, including the first screen with the market chart **off**. That is what visitors get at launch unless the lawyer clears the chart, and it looks different from the version with real prices.
+- **Final design approval.** Look at every finished page in `docs/review/screens/v2`, including Home with the market chart **off**. That is what visitors get at launch unless the lawyer clears the chart. The set is being retaken from the final build first (gap 1).
 
 **Blocks launch.** None of this stops the build.
 
-0. **Market chart, with a lawyer:** may a trading teacher's site show a neutral chart with recent prices under the SEBI circular of 8 May 2026? Do TradingView's terms allow this use on a site that sells courses? Until the answer is yes, the switch stays off. This does not delay launch, because the practice chart replaces it.
+0. **Market chart, with a lawyer:** may a trading teacher's site show a neutral chart with recent prices under the SEBI circular of 8 May 2026? Do TradingView's terms allow this use on a site that sells courses? Until the answer is yes, the switch stays off. Also ask TradingView how old the US "Pre" and "Overnight" prices are (M2 in `docs/redesign/message-review.md`). This does not delay launch, because the practice chart replaces it.
 
 1. **Enquiries:** who answers them, and how do they find out one has arrived? The email alert is built and tested, but off. It needs the address to send to and a mail account to send from.
 2. **Rajesh's portrait and real details:** a portrait he owns the rights to, years of trading, weekly and live hours, contact email and phone. He must also approve the name, story and approach, which are written in his voice.
