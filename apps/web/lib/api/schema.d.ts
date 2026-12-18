@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Market Companies */
+        get: operations["list_market_companies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/enquiries": {
         parameters: {
             query?: never;
@@ -162,6 +179,31 @@ export interface components {
             close: number;
             /** Volume */
             volume: number;
+        };
+        /** CompanyList */
+        CompanyList: {
+            /** Items */
+            items: components["schemas"]["CompanyOut"][];
+        };
+        /** CompanyOut */
+        CompanyOut: {
+            /**
+             * Market
+             * @enum {string}
+             */
+            market: "india" | "us";
+            /**
+             * Symbol
+             * @description EXCHANGE:TICKER, the key for /market/bars.
+             */
+            symbol: string;
+            /** Name */
+            name: string;
+            /**
+             * Exchange
+             * @description The plain label to show, for example BSE or Nasdaq.
+             */
+            exchange: string;
         };
         /** CourseDetail */
         CourseDetail: {
@@ -416,10 +458,26 @@ export interface components {
              */
             currency: "INR" | "USD";
             /**
+             * Kind
+             * @description The site's data mode. sample: invented prices, label them as such.
+             * @enum {string}
+             */
+            kind: "sample" | "real";
+            /**
              * Source
-             * @description Where the prices came from. Null when bars is empty.
+             * @description Where the bars came from. Null when bars is empty.
              */
             source: string | null;
+            /**
+             * Provider Name
+             * @description Set in real mode only, shown in the caption.
+             */
+            provider_name: string | null;
+            /**
+             * Attribution
+             * @description Set in real mode only, shown in the caption exactly as written.
+             */
+            attribution: string | null;
             /**
              * Adjustment
              * @description splits: adjusted for splits and bonus issues, not dividends. raw: as traded. Null when bars is empty.
@@ -788,6 +846,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid body or query value */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_market_companies: {
+        parameters: {
+            query?: {
+                market?: ("india" | "us") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyList"];
                 };
             };
             /** @description Invalid body or query value */

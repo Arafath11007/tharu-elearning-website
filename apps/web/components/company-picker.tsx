@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { type Company, type Market, COMPANIES, matchesCompany, ticker } from "@/lib/companies";
+import { type Companies, type Company, type Market, groupTitle, MARKET_COPY, matchesCompany, ticker } from "@/lib/companies";
 import { Cross } from "./icons";
 
-type Props = { market: Market; chosen: Company; own: boolean; onChoose: (market: Market, company: Company) => void; onClose: () => void };
+type Props = { market: Market; companies: Companies; chosen: Company; own: boolean; onChoose: (market: Market, company: Company) => void; onClose: () => void };
 
-const TOTAL = COMPANIES.india.list.length + COMPANIES.us.list.length;
 const idOf = (company: Company) => `company-${company.symbol.replace(/\W/g, "-")}`;
 
-export function CompanyPicker({ market, chosen, own, onChoose, onClose }: Props) {
+export function CompanyPicker({ market, companies, chosen, own, onChoose, onClose }: Props) {
+  const total = companies.india.length + companies.us.length;
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   // Choosing a company can change `market` before this unmounts, which must not open the dialog again.
@@ -20,7 +20,10 @@ export function CompanyPicker({ market, chosen, own, onChoose, onClose }: Props)
   const [order, setOrder] = useState<Market[]>(["india", "us"]);
 
   const groups = order
-    .map((side) => ({ side, ...COMPANIES[side], found: COMPANIES[side].list.filter((company) => matchesCompany(company, typed)) }))
+    .map((side) => ({
+      side, title: groupTitle(side, companies[side]), age: MARKET_COPY[side].age,
+      found: companies[side].filter((company) => matchesCompany(company, typed)),
+    }))
     .filter(({ found }) => found.length);
   const shown = groups.flatMap(({ side, found }) => found.map((company) => ({ side, company })));
 
@@ -35,7 +38,7 @@ export function CompanyPicker({ market, chosen, own, onChoose, onClose }: Props)
 
   function filter(text: string) {
     setTyped(text);
-    const first = order.flatMap((side) => COMPANIES[side].list).find((company) => matchesCompany(company, text));
+    const first = order.flatMap((side) => companies[side]).find((company) => matchesCompany(company, text));
     setActive(text.trim() && first ? first : null);
   }
 
@@ -91,7 +94,7 @@ export function CompanyPicker({ market, chosen, own, onChoose, onClose }: Props)
               <div className="company-columns" role="presentation">
                 {found.map((company) => (
                   <div
-                    key={company.symbol} id={idOf(company)} role="option" className="company" aria-selected={company === chosen}
+                    key={company.symbol} id={idOf(company)} role="option" className="company" aria-selected={company.symbol === chosen.symbol}
                     data-active={company === active ? "" : undefined}
                     onClick={() => choose(side, company)} onPointerMove={() => setActive(company)}
                   >
@@ -103,7 +106,7 @@ export function CompanyPicker({ market, chosen, own, onChoose, onClose }: Props)
           ))}
         </div>
         {shown.length ? null : (
-          <p className="px-3 py-4">No match among these {TOTAL} companies. Try part of a name, such as &quot;bank&quot;.</p>
+          <p className="px-3 py-4">No match among these {total} companies. Try part of a name, such as &quot;bank&quot;.</p>
         )}
       </div>
     </dialog>

@@ -9,7 +9,7 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import type { IChartApi } from "lightweight-charts";
 import { longDate } from "@/lib/format";
 import type { Market } from "@/lib/companies";
-import type { ChartProps, MarketBars } from "./market-chart";
+import { type ChartProps, type MarketBars, drawnFrom } from "./market-chart";
 
 /** The same wait as TradingView's first answer. */
 const WAIT_MS = 15_000;
@@ -42,7 +42,8 @@ export function OwnChart({ market, company, moving, onReady, onFail, onEmpty }: 
       const prices: MarketBars = await response.json();
       clearTimeout(timer);
       if (gone || !box.current) return;
-      if (!prices.bars.length || !prices.source || !prices.last_date) return empty();
+      const about = drawnFrom(prices);
+      if (!about || !prices.last_date) return empty();
 
       // The ground and the ink of the market shown, from the token file through the page's own names.
       const style = getComputedStyle(box.current);
@@ -81,8 +82,10 @@ export function OwnChart({ market, company, moving, onReady, onFail, onEmpty }: 
       const count = prices.bars.length;
       made.timeScale().setVisibleLogicalRange({ from: count - shown(box.current.clientWidth), to: count + 1 });
       chart.current = made;
-      box.current.setAttribute("aria-label", `${company.name}, daily prices in ${CURRENCY[market]} to ${longDate(prices.last_date, true)}`);
-      drew({ source: prices.source, lastDate: prices.last_date, adjusted: prices.adjustment === "splits" });
+      box.current.setAttribute("aria-label", about.kind === "sample"
+        ? `${company.name}, sample prices, not real`
+        : `${company.name}, daily prices in ${CURRENCY[market]} to ${longDate(prices.last_date, true)}`);
+      drew(about);
     })().catch(() => {
       if (!gone) fail();
     });

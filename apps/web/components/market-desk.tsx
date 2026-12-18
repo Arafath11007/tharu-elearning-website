@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LOADER_END } from "@/lib/boot";
-import { type Company, type Market, COMPANIES } from "@/lib/companies";
+import { type Companies, type Company, type Market, MARKET_COPY } from "@/lib/companies";
 import { CompanyPicker } from "./company-picker";
 import type { ChartProps, ChartSource, Drawn } from "./market-chart";
 import { OwnChart } from "./own-chart";
@@ -45,15 +45,30 @@ const shortDate = (iso: string) => {
 };
 
 /** Our own chart's note: a long one from 48rem, a short one on phones. Lightweight Charts' licence asks for the link. */
-/** Until the prices arrive, a note of the usual length holds the space, unseen, so the chart below does not move. */
-const STAND_IN: Drawn = { lastDate: "2026-09-30", source: "BSE bhavcopy", adjusted: true };
+/**
+ * Until the prices arrive, the note of the opening company (read on the server) holds the space, unseen, so the chart
+ * below does not move. Without one, a real note of the usual length does.
+ */
+const STAND_IN: Drawn = { kind: "real", lastDate: "2026-09-30", provider: "BSE bhavcopy", attribution: "", adjusted: true };
 
-function OwnNote({ drawn }: { drawn: Drawn | null }) {
-  const shown = drawn ?? STAND_IN;
+function OwnNote({ drawn, standIn }: { drawn: Drawn | null; standIn: Drawn | null }) {
+  const shown = drawn ?? standIn ?? STAND_IN;
+  const hidden = { className: `chart-note needs-js ${drawn ? "" : "invisible"}`, "aria-hidden": drawn ? undefined : true };
+  if (shown.kind === "sample") {
+    return (
+      <p {...hidden}>
+        <span className="max-md:hidden">
+          Sample prices, not real. An example for learning to read a chart.{" "}
+          <span className="inline-block">Chart software: <a {...TRADINGVIEW_LINK}>TradingView Lightweight Charts</a>.</span>
+        </span>
+        <span className="md:hidden">Sample prices, not real. Chart software: <a {...TRADINGVIEW_LINK}>TradingView</a>.</span>
+      </p>
+    );
+  }
   const to = ` to ${shortDate(shown.lastDate)}`;
-  const source = ` Source: ${shown.source}.`;
+  const source = ` Source: ${shown.provider}.${shown.attribution ? ` ${shown.attribution}` : ""}`;
   return (
-    <p className={`chart-note needs-js ${drawn ? "" : "invisible"}`} aria-hidden={drawn ? undefined : true}>
+    <p {...hidden}>
       <span className="max-md:hidden">
         Daily prices{to}, at least 35 days old{shown.adjusted ? ", adjusted for splits" : ""}. An example, not a recommendation.{source}{" "}
         <span className="inline-block">Chart software: <a {...TRADINGVIEW_LINK}>TradingView Lightweight Charts</a>.</span>
@@ -80,10 +95,14 @@ export function chart(source: ChartSource, { key, ...props }: ChartProps & { key
  *
  * The chart waits in "idle" until something calls `setState("loading")`. A consent button would do that instead of `whenIdle`.
  */
-export function MarketDesk({ source, practice }: { source: ChartSource; practice: ReactNode }) {
+export function MarketDesk({ source: chosenSource, companies, opening = null, practice }: {
+  source: ChartSource; companies: Companies; opening?: Drawn | null; practice: ReactNode;
+}) {
+  // Without companies in both markets there is nothing to open, so only the practice chart shows.
+  const source = companies.india.length && companies.us.length ? chosenSource : "off";
   const own = source === "own";
   const [market, setMarket] = useState<Market>("india");
-  const [chosen, setChosen] = useState({ india: COMPANIES.india.list[0], us: COMPANIES.us.list[0] });
+  const [chosen, setChosen] = useState<Record<Market, Company>>({ india: companies.india[0], us: companies.us[0] });
   const [state, setState] = useState<"off" | "idle" | "loading" | "ready" | "empty" | "failed">(source === "off" ? "off" : "idle");
   const [drawn, setDrawn] = useState<Drawn | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -97,7 +116,7 @@ export function MarketDesk({ source, practice }: { source: ChartSource; practice
   // The company button stays when a company has no prices, so the visitor can choose another.
   const controls = state !== "off" && state !== "failed";
   const practising = !controls || state === "empty";
-  const age = (side: Market) => (own ? "Daily prices, at least 35 days old" : COMPANIES[side].age);
+  const age = (side: Market) => (own ? "Daily prices, at least 35 days old" : MARKET_COPY[side].age);
 
   // The boot script has already coloured the page. This is for arriving from another page, and for the controls.
   useLayoutEffect(() => {
@@ -196,7 +215,7 @@ export function MarketDesk({ source, practice }: { source: ChartSource; practice
             <button ref={companyButton} type="button" className="company-button needs-js" aria-haspopup="dialog" onClick={() => setListOpen(true)}>
               <span className="sr-only">Company shown: </span>
               {/* Both are in the page, so the right one shows before JavaScript runs. */}
-              {MARKETS.map((side) => <b key={side.market} className={`for-${side.market}`}>{chosen[side.market].name}</b>)}
+              {MARKETS.map((side) => <b key={side.market} className={`for-${side.market}`}>{chosen[side.market]?.name}</b>)}
               <span>
                 <span className="max-lg:sr-only">Change</span>
                 <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 6l5 5 5-5" /></svg>
@@ -207,11 +226,11 @@ export function MarketDesk({ source, practice }: { source: ChartSource; practice
             </button>}
             {own ? (
               state === "empty" ? null : (
-                <OwnNote drawn={drawn} />
+                <OwnNote drawn={drawn} standIn={opening} />
               )
             ) : (
               <p className="chart-note needs-js">
-                {MARKETS.map((side) => <span key={side.market} className={`for-${side.market}`}>{COMPANIES[side.market].age}</span>)}. An example, not a
+                {MARKETS.map((side) => <span key={side.market} className={`for-${side.market}`}>{MARKET_COPY[side.market].age}</span>)}. An example, not a
                 recommendation.{" "}
                 <span className="md:inline-block">Chart by <a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank">TradingView</a>.</span>{" "}
                 {/* A phone has no room for this one. The company list has it too. */}
@@ -244,7 +263,7 @@ export function MarketDesk({ source, practice }: { source: ChartSource; practice
             <path pathLength="1" d="M42 10v8M42 34v10M34 18h16v16H34z" />
             <path pathLength="1" d="M70 2v8M70 30v14M62 10h16v20H62z" />
           </svg>
-          <p>{MARKETS.map((side) => <span key={side.market} className={`for-${side.market}`}>Loading the {chosen[side.market].name} chart{own ? "" : " from TradingView"}</span>)}</p>
+          <p>{MARKETS.map((side) => <span key={side.market} className={`for-${side.market}`}>Loading the {chosen[side.market]?.name} chart{own ? "" : " from TradingView"}</span>)}</p>
         </div>
         {/* Until the visitor asks to move the chart, the page scrolls over it. The button does the same for a keyboard. */}
         {state === "ready" && !moving ? <div className="plot-tap" aria-hidden="true" onClick={() => setMoving(true)} /> : null}
@@ -252,7 +271,7 @@ export function MarketDesk({ source, practice }: { source: ChartSource; practice
 
       {listOpen ? (
         <CompanyPicker
-          market={market} chosen={company} own={own} onChoose={choose}
+          market={market} companies={companies} chosen={company} own={own} onChoose={choose}
           onClose={() => {
             setListOpen(false);
             companyButton.current?.focus();

@@ -10,7 +10,9 @@ import { PracticeChart } from "@/components/practice-chart";
 import { PracticeTrade } from "@/components/practice-trade";
 import { TeacherPhoto } from "@/components/teacher-photo";
 import { Testimonials } from "@/components/testimonials";
-import { getCourseDetails, getFaqs, getProfile } from "@/lib/api/client";
+import { getCourseDetails, getFaqs, getMarketCompanies, getOpeningBars, getProfile } from "@/lib/api/client";
+import { drawnFrom } from "@/components/market-chart";
+import { byMarket } from "@/lib/companies";
 import { list, paragraphs, plural } from "@/lib/format";
 import { renderTime } from "@/lib/now";
 import { hasRecord } from "@/lib/record";
@@ -19,7 +21,10 @@ import { HOME_HEADLINE } from "@/lib/site";
 export const metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
-  const [profile, courses, faqs] = await Promise.all([getProfile(), getCourseDetails(), getFaqs()]);
+  const [profile, courses, faqs, companyList] = await Promise.all([getProfile(), getCourseDetails(), getFaqs(), getMarketCompanies()]);
+  const companies = byMarket(companyList);
+  const first = companies.india[0];
+  const openingBars = profile.market_chart_source === "own" && first ? await getOpeningBars("india", first.symbol) : null;
   const facts = [
     ["Trading for", profile.years_trading ? plural(profile.years_trading, "year") : null],
     ["Markets", list(profile.markets.map((market) => market.title))],
@@ -42,7 +47,7 @@ export default async function Home() {
             </div>
           </div>
         </div>
-        <MarketDesk source={profile.market_chart_source} practice={<PracticeChart />} />
+        <MarketDesk source={profile.market_chart_source} companies={companies} opening={openingBars && drawnFrom(openingBars)} practice={<PracticeChart />} />
       </section>
 
       <section id="rajesh" className="teacher page band" aria-labelledby="teacher-title">

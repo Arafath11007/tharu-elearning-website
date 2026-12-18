@@ -5,8 +5,23 @@ import type { Company, Market } from "@/lib/companies";
 export type ChartSource = components["schemas"]["ProfileOut"]["market_chart_source"];
 export type MarketBars = components["schemas"]["MarketBars"];
 
-/** What a chart says once it has drawn. TradingView says nothing; our own chart names its prices. */
-export type Drawn = { source: string; lastDate: string; adjusted: boolean };
+/**
+ * What our own chart's prices are, for its caption. TradingView says nothing. Sample prices name no exchange or provider;
+ * real ones carry the provider and the licence's credit line exactly as typed in the admin.
+ */
+export type Drawn =
+  | { kind: "sample" }
+  | { kind: "real"; lastDate: string; provider: string; attribution: string; adjusted: boolean };
+
+/** `null` when there is nothing to draw. */
+export function drawnFrom(prices: MarketBars): Drawn | null {
+  if (!prices.bars.length || !prices.last_date) return null;
+  if (prices.kind === "sample") return { kind: "sample" };
+  return {
+    kind: "real", lastDate: prices.last_date, provider: prices.provider_name ?? "", attribution: prices.attribution ?? "",
+    adjusted: prices.adjustment === "splits",
+  };
+}
 
 /**
  * What every chart provider gets: components/tradingview-chart.tsx and components/own-chart.tsx. market-desk.tsx picks one.

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect, test } from "@playwright/test";
-import { type ChartSource, loadSamplePrices, removeSamplePrices, setChartSource } from "../stack";
+import { type ChartSource, TEST_LICENCE, loadRealPrices, removeRealPrices, restoreDataMode, setChartSource, setDataMode } from "../stack";
 
 const TRADINGVIEW = /^https:\/\/([\w-]+\.)*tradingview(-widget)?\.com\//;
 const plot = (page: Page) => page.locator(".plot");
@@ -182,27 +182,46 @@ test.describe("with the chart off", () => {
   });
 });
 
-test.describe("with our own chart", () => {
-  let before: ChartSource;
-  test.beforeAll(async () => {
-    loadSamplePrices("india", "BSE:ASIANPAINT");
-    before = await setChartSource("own");
+const measureShift = async (page: Page) => {
+  await page.addInitScript(() => {
+    (window as unknown as { shift: number }).shift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+        if (!entry.hadRecentInput) (window as unknown as { shift: number }).shift += entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
   });
-  test.afterAll(async () => {
-    removeSamplePrices("BSE:ASIANPAINT");
-    if (before) await setChartSource(before);
-  });
+  for (const width of [360, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    const top = await plot(page).evaluate((node) => node.getBoundingClientRect().top);
+    await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+    await page.waitForTimeout(500);
+    expect(await plot(page).evaluate((node) => node.getBoundingClientRect().top), `${width} px`).toBe(top);
+    const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
+    console.log(`layout shift at ${width}: ${shift.toFixed(4)}`);
+    expect(shift, `${width} px`).toBeLessThan(0.01);
+  }
+};
+const wideWindow = (page: Page) => (page.viewportSize()?.width ?? 0) >= 768;
 
-  test("draws our prices with their date and source, and asks TradingView for nothing", async ({ page }) => {
+// The seed's sample prices, which the site shows until the owner switches to real prices.
+test.describe("with our own chart and sample prices", () => {
+  let before: ChartSource;
+  test.beforeAll(async () => { before = await setChartSource("own"); });
+  test.afterAll(async () => { if (before) await setChartSource(before); });
+
+  test("says the prices are not real, names no source, and asks TradingView for nothing", async ({ page }) => {
     const asked = watchTradingView(page);
     await page.goto("/");
     await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
     await expect(plot(page).locator(".own-chart canvas").first()).toBeVisible();
+    await expect(page.getByRole("img", { name: /, sample prices, not real$/ })).toBeAttached();
     const note = page.locator(".chart-note").filter({ visible: true });
-    const wide = (page.viewportSize()?.width ?? 0) >= 768;
-    await expect(note).toContainText(wide
-      ? /Daily prices to \d+ \w{3} 2026, at least 35 days old, adjusted for splits\. An example, not a recommendation\. Source: Sample data\. Chart software: TradingView Lightweight Charts\./
-      : /Daily prices to \d+ \w{3} 2026, 35\+ days old, split-adjusted\. Not a recommendation\. Source: Sample data\. Chart software: TradingView\./);
+    const wide = wideWindow(page);
+    await expect(note.locator("> span").filter({ visible: true })).toHaveText(wide
+      ? "Sample prices, not real. An example for learning to read a chart. Chart software: TradingView Lightweight Charts."
+      : "Sample prices, not real. Chart software: TradingView.");
     await expect(note.getByRole("link", { name: wide ? "TradingView Lightweight Charts" : "TradingView", exact: true })).toBeVisible();
     await expect(page.locator("iframe")).toHaveCount(0);
     await page.getByRole("button", { name: /^Move/ }).click();
@@ -211,27 +230,50 @@ test.describe("with our own chart", () => {
     expect(asked).toEqual([]);
   });
 
-  test("the chart does not move when its prices and caption arrive", async ({ page }) => {
-    await page.addInitScript(() => {
-      (window as unknown as { shift: number }).shift = 0;
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
-          if (!entry.hadRecentInput) (window as unknown as { shift: number }).shift += entry.value;
-        }
-      }).observe({ type: "layout-shift", buffered: true });
-    });
-    for (const width of [360, 390, 1440]) {
-      await page.setViewportSize({ width, height: 844 });
-      await page.goto("/");
-      const top = await plot(page).evaluate((node) => node.getBoundingClientRect().top);
-      await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
-      await page.waitForTimeout(500);
-      expect(await plot(page).evaluate((node) => node.getBoundingClientRect().top), `${width} px`).toBe(top);
-      const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
-      console.log(`layout shift at ${width}: ${shift.toFixed(4)}`);
-      expect(shift, `${width} px`).toBeLessThan(0.01);
-    }
+  test("the chart does not move when its prices and caption arrive", async ({ page }) => measureShift(page));
+
+  test("the picker lists the admin's companies under their exchanges", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Company shown/ }).click();
+    await expect(page.getByRole("dialog").getByText("India, BSE")).toBeVisible();
+    await expect(page.getByRole("dialog").getByText(/^US, /)).toBeAttached();
   });
+
+  test("when our prices do not arrive, the practice chart takes over", async ({ page }) => {
+    await page.route(/\/api\/v1\/market\/bars/, (route) => route.abort());
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "practice", { timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Try the market chart again" })).toBeVisible();
+  });
+});
+
+test.describe("with our own chart and real prices", () => {
+  let source: ChartSource;
+  let data: string;
+  test.beforeAll(async () => {
+    loadRealPrices("india", "BSE:ASIANPAINT");
+    data = await setDataMode("real");
+    source = await setChartSource("own");
+  });
+  test.afterAll(async () => {
+    removeRealPrices();
+    if (data) await restoreDataMode(data);
+    if (source) await setChartSource(source);
+  });
+
+  test("shows the date, the provider and the credit line exactly as typed", async ({ page }) => {
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+    const note = page.locator(".chart-note").filter({ visible: true });
+    const credit = `Source: ${TEST_LICENCE.provider}. ${TEST_LICENCE.attribution}`;
+    await expect(note).toContainText(wideWindow(page)
+      ? `at least 35 days old, adjusted for splits. An example, not a recommendation. ${credit} Chart software: TradingView Lightweight Charts.`
+      : `35+ days old, split-adjusted. Not a recommendation. ${credit} Chart software: TradingView.`);
+    await expect(note).toContainText(/^Daily prices to \d+ \w{3} 2026/);
+    await expect(page.getByRole("img", { name: /^Asian Paints, daily prices in rupees to / })).toBeAttached();
+  });
+
+  test("the chart does not move when its prices and caption arrive", async ({ page }) => measureShift(page));
 
   test("a company without prices says so, and another can be chosen", async ({ page }) => {
     await page.goto("/");

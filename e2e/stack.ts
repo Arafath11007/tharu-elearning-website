@@ -65,8 +65,8 @@ export async function setChartSource(source: ChartSource): Promise<ChartSource> 
   return before as ChartSource;
 }
 
-/** Loads invented daily prices for one company through the API's importer, ending well over 35 days ago. */
-export function loadSamplePrices(market: "india" | "us", symbol: string, days = 80): void {
+/** Loads invented daily prices for one company as real prices, through the API's importer, ending well over 35 days ago. */
+export function loadRealPrices(market: "india" | "us", symbol: string, days = 80): void {
   const lines = ["date,open,high,low,close,volume"];
   const day = new Date(Date.UTC(2026, 0, 5));
   for (let index = 0; lines.length <= days; day.setUTCDate(day.getUTCDate() + 1)) {
@@ -79,10 +79,35 @@ export function loadSamplePrices(market: "india" | "us", symbol: string, days = 
   const file = `/tmp/${MARK}-prices.csv`;
   compose(["exec", "-T", "api", "sh", "-c", `cat > ${file}`], `${lines.join("\n")}\n`);
   // The image has its packages installed and no writable uv cache, so plain python.
-  compose(["exec", "-T", "api", "python", "-m", "app.market_import", "csv", file, "--market", market, "--symbol", symbol, "--source", "Sample data"]);
+  compose(["exec", "-T", "api", "python", "-m", "app.market_import", "csv", file, "--market", market, "--symbol", symbol, "--source", REAL_SOURCE, "--replace"]);
   compose(["exec", "-T", "api", "rm", file]);
 }
 
-export function removeSamplePrices(symbol: string): void {
-  sql(`DELETE FROM market_bars WHERE symbol = '${symbol}' AND source = 'Sample data'`);
+const REAL_SOURCE = `${MARK} provider file`;
+
+export function removeRealPrices(): void {
+  sql(`DELETE FROM market_bars WHERE kind = 'real' AND source = '${REAL_SOURCE}'`);
+}
+
+export const TEST_LICENCE = { provider: "Example Data Ltd", attribution: "Prices: Example Data Ltd." };
+
+/** Switches "Market data" to real prices with a filled-in test licence, or back. Returns the settings to put back. */
+export async function setDataMode(mode: "sample" | "real"): Promise<string> {
+  const [before] = sql("SELECT json_build_object('data_mode', data_mode, 'provider_name', provider_name, 'attribution', attribution, 'licence_reference', licence_reference, 'licence_confirmed', licence_confirmed) FROM market_data_settings");
+  if (mode === "real") {
+    sql(`UPDATE market_data_settings SET data_mode = 'real', provider_name = '${TEST_LICENCE.provider}', attribution = '${TEST_LICENCE.attribution}',
+         licence_reference = '${MARK} licence', licence_confirmed = true`);
+  } else {
+    sql("UPDATE market_data_settings SET data_mode = 'sample'");
+  }
+  await refreshSite();
+  return before;
+}
+
+export async function restoreDataMode(before: string): Promise<void> {
+  const json = before.replace(/'/g, "''");
+  sql(`UPDATE market_data_settings s SET data_mode = j.data_mode, provider_name = j.provider_name, attribution = j.attribution,
+       licence_reference = j.licence_reference, licence_confirmed = j.licence_confirmed
+       FROM json_to_record('${json}') AS j(data_mode text, provider_name text, attribution text, licence_reference text, licence_confirmed boolean)`);
+  await refreshSite();
 }
