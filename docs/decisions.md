@@ -63,3 +63,10 @@ These replace earlier design choices. Reasons and rejected ideas are in `docs/de
 - **Home headline stays in the code.** "Mumbai by day. New York by night." is two lines tied to the market switch and its colours, so it is part of the design, not editable content. The database `headline` leads the practice trade.
 - **Old hero motion rule dropped.** The rule that the hero stays still and only bars enter on scroll belonged to the cover sheet design. Motion now follows `docs/redesign/v2-motion.md`.
 - **Chart switch:** off in the seed. Each developer turns it on once in the admin, as the README explains.
+
+## Owner approval, 18 December 2026
+
+- Approved and merged the redesign into `main`. The chart-off Home is the launch version.
+- The market chart stays off in production. The owner handles the lawyer. For client presentations, the chart is shown switched on.
+- The headline "Mumbai by day. New York by night." defines the site's character and stays in code.
+- At the final state, a production-ready version goes in its own branch. Suggested name: `release/1.0`.
