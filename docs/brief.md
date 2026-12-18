@@ -227,3 +227,10 @@ Limits on both:
 - Research which open data sources can feed our own chart and list the best.
 - A new agent, the trading and stock market expert (`trading-expert`), assesses and advises on market decisions.
 - Production keeps the chart off until the owner clears the legal side; client presentations show it on.
+
+## 15. Market data and companies editable in the admin (owner, 18 December 2026)
+
+- The admin chooses **sample data or real data** for our own chart.
+- **Real data** shows only once the owner fills in every required detail: provider name, the attribution text the licence requires, a licence reference, and a tick confirming the licence allows public display.
+- Real prices come in **both ways**: a CSV upload per company in the admin, and an API key for a provider, with the site fetching prices itself. Each provider gets its own adapter.
+- **The companies in the picker** (name, market, symbol, ISIN) are edited in the admin, not in code.
