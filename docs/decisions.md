@@ -71,3 +71,9 @@ These replace earlier design choices. Reasons and rejected ideas are in `docs/de
 - The headline "Mumbai by day. New York by night." defines the site's character and stays in code.
 - At the final state, a production-ready version goes in its own branch. Suggested name: `release/1.0`.
 - Our own market chart (brief section 14): the API keeps its own copy of the company symbols in `apps/api/app/market_symbols.py`, because the API image does not contain the web app. A test compares it with `apps/web/lib/companies.ts`, so a company added on one side only fails the API tests. The endpoint uses the existing `market` values `india` and `us` (not `in`) and the existing base path, `/api/v1/market/bars`. The table is `market_bars`, plural like the others.
+
+## Market chart module, 18 December 2026
+
+- **Three sources, one setting.** `market_chart_source` is `off`, `tradingview` or `own`, chosen in the admin. Production stays `off`. Module guide: `docs/modules/market-chart/README.md`.
+- **No free source allows public display on a commercial site** (trading-expert, `docs/modules/market-chart/data-sources.md`). So `own` runs on sample data until the owner licenses a provider.
+- **Security policy keeps TradingView's frame in every mode**, because the setting changes without a rebuild.

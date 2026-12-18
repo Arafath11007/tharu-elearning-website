@@ -149,7 +149,7 @@ Order: first screen, Rajesh, practice trade, how a course works, courses, questi
 | Market hours | Day half and night half | When each market opens, on one 24-hour rail |
 | Close | Ink | Three ways in, then "Ask" |
 
-**The chart.** `market_chart_enabled` decides, and the server writes the right controls. Never swap them by script after the first paint; that cost 0.31 layout shift in the prototype.
+**The chart.** `market_chart_source` (off, tradingview, own) decides; see `docs/modules/market-chart/README.md`, and the server writes the right controls. Never swap them by script after the first paint; that cost 0.31 layout shift in the prototype.
 
 | State | What shows |
 |---|---|
