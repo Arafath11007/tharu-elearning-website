@@ -18,6 +18,7 @@ FIELD_MESSAGES = {
     "website": "Leave this field empty.",
     "market": "Choose india or us.",
     "level": "Choose beginner or intermediate.",
+    "symbol": "Choose a company from the list.",
 }
 
 

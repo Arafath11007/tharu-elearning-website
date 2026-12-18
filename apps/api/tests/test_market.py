@@ -149,10 +149,20 @@ async def test_endpoint_is_404_for_a_symbol_not_in_the_list(
     assert response.json()["error"]["code"] == "not_found"
 
 
-@pytest.mark.parametrize("query", ["market=both&symbol=BSE:TCS", "symbol=BSE:TCS", "market=india"])
-async def test_endpoint_is_422_for_a_bad_query(client: AsyncClient, query: str) -> None:
+@pytest.mark.parametrize(
+    ("query", "field", "message"),
+    [
+        ("market=both&symbol=BSE:TCS", "market", "Choose india or us."),
+        ("symbol=BSE:TCS", "market", "Choose india or us."),
+        ("market=india", "symbol", "Choose a company from the list."),
+    ],
+)
+async def test_endpoint_is_422_naming_the_bad_query_value(
+    client: AsyncClient, query: str, field: str, message: str
+) -> None:
     response = await client.get(f"/api/v1/market/bars?{query}")
     assert response.status_code == 422
+    assert response.json()["error"]["fields"] == [{"field": field, "message": message}]
 
 
 # The symbol list
@@ -261,9 +271,17 @@ def test_csv_adapter_reads_and_sorts_days(tmp_path: Path) -> None:
         ("date,close\n", "first line"),
         ("date,open,high,low,close,volume\n2025-01-02,1,2,1\n", "line 2: needs 6"),
         ("date,open,high,low,close,volume\n02/01/2025,1,2,1,1,5\n", "line 2"),
-        ("date,open,high,low,close,volume\n2025-01-02,1,2,x,1,5\n", "line 2"),
+        (
+            "date,open,high,low,close,volume\n2025-01-02,1,2,x,1,5\n",
+            "line 2, low: 'x' is not a number",
+        ),
         ("date,open,high,low,close,volume\n2025-01-02,1,2,1,1,5.5\n", "line 2"),
-        ("date,open,high,low,close,volume\n2025-01-02,NaN,2,1,1,5\n", "numbers"),
+        ("date,open,high,low,close,volume\n2025-01-02,NaN,2,1,1,5\n", "line 2, open: 'NaN' is not"),
+        (
+            "date,open,high,low,close,volume\n2025-01-02,1,2,1,1,5.5\n",
+            "line 2, volume: must be a whole",
+        ),
+        ("date,open,high,low,close,volume\n02/01/2025,1,2,1,1,5\n", "line 2, date: write it as"),
         ("date,open,high,low,close,volume\n2025-01-02,3,2,1,1,5\n", "high and low"),
         ("date,open,high,low,close,volume\n2025-01-02,0,2,0,1,5\n", "above 0"),
         ("date,open,high,low,close,volume\n2025-01-02,1,2,1,1,-5\n", "above 0"),
@@ -286,7 +304,7 @@ def test_importer_refuses_symbols_outside_the_list() -> None:
 
 async def test_saving_twice_replaces_days_without_duplicates(session: AsyncSession) -> None:
     await store(session, "india", "BSE:TCS", [date(2025, 1, 2), date(2025, 1, 3)])
-    await save_bars(session, "india", "BSE:TCS", "Corrected file", [bar(date(2025, 1, 3), "200")])
+    await save_bars(session, "india", "BSE:TCS", "Test file", [bar(date(2025, 1, 3), "200")])
     rows = (await session.scalars(MarketBar.__table__.select().order_by("date"))).all()
     assert len(rows) == 2
     result = await services.get_market_bars(session, "india", "BSE:TCS")
@@ -294,7 +312,29 @@ async def test_saving_twice_replaces_days_without_duplicates(session: AsyncSessi
         (date(2025, 1, 2), 100.0),
         (date(2025, 1, 3), 200.0),
     ]
-    assert result.source == "Corrected file"
+    assert result.source == "Test file"
+
+
+async def test_one_symbol_keeps_one_source_unless_replaced(session: AsyncSession) -> None:
+    await save_bars(session, "india", "BSE:TCS", "Source A", [bar(WEEKDAY), bar(date(2025, 1, 3))])
+    with pytest.raises(LoadError, match="stored from 'Source A', not 'Source B'"):
+        await save_bars(session, "india", "BSE:TCS", "Source B", [bar(date(2025, 1, 3))])
+    await save_bars(session, "india", "BSE:ITC", "Source B", [bar(WEEKDAY)])  # other symbol
+    await save_bars(session, "india", "BSE:TCS", "Source B", [bar(date(2025, 1, 6))], replace=True)
+    result = await services.get_market_bars(session, "india", "BSE:TCS")
+    assert result.source == "Source B"
+    assert [item.date for item in result.bars] == [date(2025, 1, 6)]
+
+
+async def test_a_refused_replace_keeps_the_stored_bars(session: AsyncSession) -> None:
+    await save_bars(session, "india", "BSE:TCS", "Source A", [bar(WEEKDAY)])
+    with pytest.raises(LoadError):
+        await save_bars(
+            session, "india", "BSE:TCS", "Source B", [bar(WEEKDAY)], "bad", replace=True
+        )
+    await session.rollback()
+    result = await services.get_market_bars(session, "india", "BSE:TCS")
+    assert result.source == "Source A"
 
 
 async def test_an_import_in_another_adjustment_mode_is_refused(session: AsyncSession) -> None:
@@ -320,10 +360,16 @@ def test_command_line_loads_a_csv_file(
     assert "not in the india company list" in capsys.readouterr().out
     assert main([*args, "--adjustment", "raw"]) == 1
     assert "stored as splits, not raw" in capsys.readouterr().out
+    other = [*args[:-1], "Another file"]
+    assert main(other) == 1
+    assert "not 'Another file'" in capsys.readouterr().out
+    assert main([*other, "--replace"]) == 0
+    assert "Loaded 1 days" in capsys.readouterr().out
 
     weekend = write(tmp_path, "date,open,high,low,close,volume\n2025-01-04,1,2,1,1.5,5\n")
     assert main(["csv", str(weekend), *args[2:]]) == 1
     assert "Saturday" in capsys.readouterr().out
+    args = [*args[:-1], "Hand file", "--replace"]
 
     jump = write(
         tmp_path,

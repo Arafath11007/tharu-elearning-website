@@ -12,8 +12,8 @@ The CSV has the header date,open,high,low,close,volume and one trading day per l
 with dates as YYYY-MM-DD. Loading a day again replaces that day's prices.
 
 --adjustment says whether the prices are adjusted for splits and bonus issues
-(splits, the default) or as traded (raw). A symbol keeps one mode: to change it,
-delete its bars and load the whole series again.
+(splits, the default) or as traded (raw). A symbol keeps one mode and one source: to change
+either, add --replace, which deletes its bars before loading the file.
 
 Weekend and future dates stop the import. Moves of more than 40 % from one close
 to the next, and prices with more decimals than the currency uses, are printed as
@@ -31,7 +31,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Protocol
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -103,12 +103,22 @@ class CsvSource:
                 raise LoadError(f"{where}: needs {len(CSV_HEADER)} values")
             try:
                 day = date.fromisoformat(row[0].strip())
-                open_, high, low, close = (Decimal(cell.strip()) for cell in row[1:5])
+            except ValueError:
+                raise LoadError(f"{where}, date: write it as YYYY-MM-DD") from None
+            prices = []
+            for column, cell in zip(CSV_HEADER[1:5], row[1:5], strict=True):
+                try:
+                    price = Decimal(cell.strip())
+                except InvalidOperation:
+                    price = Decimal("NaN")
+                if not price.is_finite():
+                    raise LoadError(f"{where}, {column}: {cell.strip()!r} is not a number")
+                prices.append(price)
+            open_, high, low, close = prices
+            try:
                 volume = int(row[5].strip())
-            except (ValueError, InvalidOperation) as error:
-                raise LoadError(f"{where}: {error}") from None
-            if not all(price.is_finite() for price in (open_, high, low, close)):
-                raise LoadError(f"{where}: prices must be numbers")
+            except ValueError:
+                raise LoadError(f"{where}, volume: must be a whole number") from None
             if day in bars:
                 raise LoadError(f"{where}: {day} appears twice")
             bars[day] = check_bar(Bar(day, open_, high, low, close, volume), where)
@@ -152,6 +162,8 @@ async def save_bars(
     source: str,
     bars: Sequence[Bar],
     adjustment: str = "splits",
+    *,
+    replace: bool = False,
 ) -> int:
     """Adds the days that are new and replaces the ones already stored. Returns the count.
 
@@ -162,17 +174,25 @@ async def save_bars(
         raise LoadError(f"Unknown adjustment {adjustment!r}: use splits or raw")
     if not bars:
         return 0
-    stored = await session.scalars(
-        select(MarketBar.adjustment)
-        .where(MarketBar.market == market, MarketBar.symbol == symbol)
-        .distinct()
-    )
-    other = [mode for mode in stored if mode != adjustment]
-    if other:
-        raise LoadError(
-            f"{symbol} is stored as {other[0]}, not {adjustment}. "
-            "Delete its bars first to load it in the other mode"
+    this_symbol = (MarketBar.market == market, MarketBar.symbol == symbol)
+    if replace:
+        await session.execute(delete(MarketBar).where(*this_symbol))
+    stored = (
+        await session.execute(
+            select(MarketBar.adjustment, MarketBar.source).where(*this_symbol).distinct()
         )
+    ).all()
+    for stored_adjustment, stored_source in stored:
+        if stored_adjustment != adjustment:
+            raise LoadError(
+                f"{symbol} is stored as {stored_adjustment}, not {adjustment}. "
+                "Add --replace to delete its bars and load this file instead"
+            )
+        if stored_source != source:
+            raise LoadError(
+                f"{symbol} is stored from {stored_source!r}, not {source!r}. One company keeps "
+                "one source: add --replace to delete its bars and load this file instead"
+            )
     rows = [
         {
             "market": market,
@@ -204,7 +224,9 @@ async def save_bars(
     return len(rows)
 
 
-async def run(source: Source, market: str, symbol: str, adjustment: str = "splits") -> int:
+async def run(
+    source: Source, market: str, symbol: str, adjustment: str = "splits", replace: bool = False
+) -> int:
     check_symbol(market, symbol)
     bars = list(source.bars(market, symbol))
     for warning in check_series(market, bars):
@@ -212,7 +234,9 @@ async def run(source: Source, market: str, symbol: str, adjustment: str = "split
     engine = make_engine(get_settings().database_url.get_secret_value())
     try:
         async with async_sessionmaker(engine)() as session:
-            return await save_bars(session, market, symbol, source.name, bars, adjustment)
+            return await save_bars(
+                session, market, symbol, source.name, bars, adjustment, replace=replace
+            )
     finally:
         await engine.dispose()
 
@@ -231,13 +255,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         default="splits",
         help="splits (default): adjusted for splits and bonus issues. raw: as traded",
     )
+    from_csv.add_argument(
+        "--replace",
+        action="store_true",
+        help="Delete the company's stored bars first, to change its source or adjustment",
+    )
     args = parser.parse_args(argv)
 
     if not args.source.strip():
         parser.error("--source must name where the file came from")
     source = CsvSource(args.file, args.source.strip())
     try:
-        count = asyncio.run(run(source, args.market, args.symbol, args.adjustment))
+        count = asyncio.run(run(source, args.market, args.symbol, args.adjustment, args.replace))
     except (LoadError, OSError) as error:
         print(f"Not loaded: {error}")
         return 1

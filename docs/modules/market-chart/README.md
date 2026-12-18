@@ -32,12 +32,16 @@ data source → importer → market_bars table → GET /api/v1/market/bars → O
   uv run python -m app.market_import csv FILE --market india --symbol BSE:TCS --source "..."
   ```
 
-  The CSV header is `date,open,high,low,close,volume`, with dates as `YYYY-MM-DD`. The importer checks the symbol, header, dates, numbers and repeated dates, and refuses files over 20 MB, Saturday or Sunday dates and dates in the future. It prints a warning, and still loads, for a close more than 40 % away from the day before (usually a split or bonus not adjusted) and for prices with more than 2 decimals in INR or 4 in USD.
+  The CSV header is `date,open,high,low,close,volume`, with dates as `YYYY-MM-DD`. The importer checks the symbol, header, dates, numbers and repeated dates, and refuses files over 20 MB, Saturday or Sunday dates and dates in the future. It prints a warning, and still loads, for a close more than 40 % away from the day before (usually a split or bonus not adjusted) and for prices with more than 2 decimals in INR or 4 in USD. Loading a day again replaces it. The database also refuses impossible bars: high and low must contain open and close, and volume can't be negative.
 
-  `--adjustment` is `splits` (the default: prices and volume adjusted for splits and bonus issues, not dividends) or `raw` (as traded, as in exchange bhavcopy files). A symbol keeps one mode; an import in the other mode is refused, because mixing them draws a false jump. After a corporate action, delete the symbol's bars and load the whole adjusted series again. Exchange files are raw: apply the corporate actions before loading them as `splits`.
+  `--adjustment` is `splits` (the default: prices and volume adjusted for splits and bonus issues, not dividends) or `raw` (as traded, as in exchange bhavcopy files). A symbol keeps one mode and one source; an import with another is refused, because mixing them draws a false jump and the caption could name only one source. Add `--replace` to delete the symbol's bars first and load the file instead, for example after a corporate action, when the whole adjusted series is loaded again. Exchange files are raw: apply the corporate actions before loading them as `splits`.
 
-  Each company has its ISIN in `market_symbols.py`, the stable key an adapter maps the exchange's own codes through (BSE scrip code, NSE symbol). Bajaj Finance and Kotak Mahindra Bank are `None` until checked on bseindia.com. Loading a day again replaces it. The database also refuses impossible bars: high and low must contain open and close, and volume can't be negative.
+  Each company has its ISIN in `market_symbols.py`, the stable key an adapter maps the exchange's own codes through (BSE scrip code, NSE symbol). Bajaj Finance and Kotak Mahindra Bank are `None` until checked on bseindia.com.
 - **A real source.** Write one adapter per provider in `market_import.py`, after the owner has chosen a provider and has a licence. Run it by hand or monthly. Shown prices are always at least 35 days old, so a monthly run is enough.
+
+## Operations
+
+- **Proxy logs.** The API logs only the method, path and status of `/api/v1/market/bars`, never the query string or the visitor's address. A production reverse proxy or CDN in front of it must do the same for this path: log the path only, without the query string (the chosen company), or do not log the request. Otherwise the Privacy page's "We do not receive or keep a record of the company you choose" is not true.
 
 ## Files
 
