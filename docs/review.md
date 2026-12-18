@@ -1,9 +1,127 @@
 # Test review
 
-- [Market chart module, 18 December 2026](#market-chart-module-18-december-2026): current.
+- [Market data and companies in the admin, 18 December 2026](#market-data-and-companies-in-the-admin-18-december-2026): current.
+- [Market chart module, 18 December 2026](#market-chart-module-18-december-2026): T24 to T28, see the status update in the section above.
 - [Retest, 18 December 2026](#retest-18-december-2026): redesign, closed.
 - [Redesign, 17 December 2026](#redesign-17-december-2026): first round.
 - [First version, 16 December 2026](#first-version-16-december-2026): closed.
+
+# Market data and companies in the admin, 18 December 2026
+
+Tested: branch `market-chart-module` at `3c80536`, web build `uIUkVkgNparxm1MgtlPCA`, migration `0010`. The running web and API source matches the branch (`diff -rq` on the copied folders: no difference).
+
+**Result: fail, one major (T29).** Five minor findings (T30 to T34). Everything else in the task passed. The dev database is back as it was: `tradingview`, sample mode, no key, no real bars, companies as seeded, no enquiries.
+
+## Findings
+
+| ID | Severity | Where | Summary | Owner |
+|---|---|---|---|---|
+| T29 | major | Admin, Chart companies, new company | Every validation error on a new company is shown as "this symbol is already in the list" | backend-developer |
+| T30 | minor | Licence end date | Three parts of the code use three different "today"s | backend-developer |
+| T31 | minor | Own chart caption, real prices | "Data provider" is not shown, although the admin says it is; the caption reads "Source: X. Source: Y" | frontend-developer, strategist |
+| T32 | minor | Admin, new company | "Show in the company list" starts unticked, so a new company is saved hidden | backend-developer, ui-ux-engineer |
+| T33 | minor | Admin, sample company | Symbol, market and ISIN look editable; changes are dropped without a word | backend-developer, ui-ux-engineer |
+| T34 | minor | Admin, CSV upload | The source or adjustment conflict message ends "upload again.." followed by "Correct the file" | backend-developer |
+
+### T29, major: a new company's errors all say "already in the list"
+
+Steps: admin, Market chart, Chart companies, Create. Name "Probe Two", market India, exchange BSE, and one of: symbol `probe test`; symbol `SAMPLE:X`; symbol `NASDAQ:PRB` (wrong market); ISIN `INE002A01019` (bad check digit); ISIN `US0378331005` for India. Save.
+
+Expected: the field message, for example "BSE and NSE companies belong to India, NASDAQ and NYSE ones to the US." (the edit page shows exactly that for the same input).
+
+Actual: in all five cases the only message is "Nothing was saved yet. Not saved: this symbol is already in the list for this market. Open that company instead." No field is marked. The owner is told the wrong reason and cannot find the real one.
+
+Evidence: `apps/api/app/admin/views.py`, `MarketCompanyAdmin.insert_model` catches every `ModelValidationError` and replaces it with the duplicate message, so the errors from `check()` never reach the form. Nothing was saved in any case (database checked).
+
+### T30, minor: the licence end date is read in three time zones
+
+`services.served_kind` uses each market's own date (India in IST, US in New York), `licence_notice` in the admin uses the IST date, and `market_fetch.refusal` uses the UTC date. Measured with an end date of 17 Dec 2026, calling the three functions in the API container:
+
+| Time (UTC) | India served | US served | Admin says "the licence ended, the chart shows sample prices" | Fetch refused |
+|---|---|---|---|---|
+| 17 Dec 20:00 | sample | real | yes | no |
+| 18 Dec 02:00 | sample | real | yes | yes |
+| 18 Dec 04:30 | sample | real | yes | yes |
+
+So for some hours the admin says the whole chart is back on sample while US visitors still get real prices, and from 18:30 to 24:00 UTC a fetch still runs, and fetches Indian prices, after the Indian licence day has ended. Expected: one rule for "the last day of the licence", used by all three. Fix: backend-developer; a line in `docs/decisions.md` on which zone counts.
+
+### T31, minor: the "Data provider" is not under the chart
+
+Steps: real mode, India ticked, Data provider "Probe Data Ltd", a CSV uploaded with source "Other CSV" and credit line "Source: Other (test)". Home, own chart, India.
+
+Expected (admin help for Data provider: "It is shown under the chart"): the provider name, then the credit line.
+
+Actual caption: "Daily prices to 10 Nov 2026, at least 35 days old, adjusted for splits. An example, not a recommendation. Source: Other CSV. Source: Other (test) Chart software: TradingView Lightweight Charts." The API returns `provider_name: "Probe Data Ltd"`, but `apps/web/components/market-chart.tsx` line 21 builds the caption from `prices.source`. With a credit line that itself starts "Source:", the word is doubled, and there is no full stop before "Chart software". Either show the provider name or change the admin help; strategist to choose the words.
+
+### T32, minor: a new company is hidden unless the box is ticked
+
+The Create form has "Show in the company list" unticked (the database default is true). Saving a valid new company gives "Saved. ... is hidden from the company list." An owner who adds a company expects to see it. Expected: ticked by default.
+
+### T33, minor: a sample company's locked fields look editable
+
+On "Sample company A", the symbol, market and ISIN fields are ordinary editable inputs (`readOnly` false, `disabled` false). Typing `BSE:FORGED`, market US and an ISIN and saving gives "Saved. ..." and the row is unchanged (checked in the database). The lock works, which is what matters, but the form should show the fields as fixed, or say the change was ignored.
+
+### T34, minor: conflict message wording on CSV upload
+
+Uploading with another source or adjustment without Replace: "Nothing was loaded. The prices already stored for this company came from "Probe CSV", not "Other CSV". One company keeps one source. To switch, tick "Replace this company's real prices" and upload again.. Correct the file, then upload it again." Double full stop, and "Correct the file" is wrong advice here: the file is fine.
+
+## What passed
+
+Admin, Chart companies:
+- Add, edit, reorder (Position -5 puts it first in the API list and on Home) and hide. Hidden: gone from the list, and `/market/bars` for it returns 404. Edit shows the right field messages for bad symbols, wrong market, bad ISIN check digit and `SAMPLE:`. Lower case and spaces are tidied (`bse: probetest ` saved as `BSE:PROBETEST`).
+- Sample companies keep their symbol, market and ISIN even with a forged form (see T33), and have no upload form. A forged upload to a sample company is refused (400, "This is an invented sample company"), and its 260 sample bars are unchanged.
+- The site refreshes after a save: the new company was on Home 91 ms after the save, and gone after hiding.
+
+Admin, Market data:
+- Real mode is refused with each of these missing on its own: provider, credit line, licence reference, end date, both market ticks, the licence tick, and with spaces only. Nothing is saved.
+- Who confirmed and when: set on the first save with the tick ("Licence confirmed: by admin on 18 Dec 2026, 16:50 India time."), kept on later saves and on a reference change, cleared when the tick is removed.
+- Per-market ticks: India only gives 23 real India companies and 4 sample US ones in `/market/companies`; Home shows real India and "Sample company A" for the US. `SAMPLE:A` in India returns 404 in that state.
+- An end date in the past (1 Dec, and yesterday) puts both markets back on sample, with the notice "The licence ended on 1 Dec 2026, so the chart shows invented sample prices again."
+
+The API key (typed `tdkey-PROBE-…`):
+- Stored as a Fernet token (120 characters, starts `gAAAAA`), not in plain text.
+- Not in the edit page, list, details or admin home, as the key or as part of the token. The page says only "API key: a key is saved (hidden)." An empty box keeps the same token; `REMOVE` deletes it.
+- 0 matches for the key in the api, web and db logs for the test period.
+- A token that cannot be decrypted: `python -m app.market_fetch` exits 1 with "The saved API key can't be read; enter it again.", and saves that as the result.
+
+Fetch now and `app.market_fetch` refuse, exit 1, each with its own message: in sample mode, with CSV files as the source, and with no key. "Fetch now" in sample mode is refused on the page, and there is no Fetch button then. No provider was called: every run stopped at a refusal.
+
+CSV upload in the admin: refused, with nothing loaded, for a Saturday, a future date, a non-number, the wrong header, no rows, high below close, a repeated date, 5.2 MiB (over 5 MB), a binary file, a formula in the date cell, no source, no credit line and a credit line of spaces. 60 good days loaded; a file with a 50% drop and 24 days newer than the 35-day limit loaded with both warnings on the page. Another source or adjustment is refused without Replace and accepted with it (old rows replaced, 60 left). An upload without an Origin header gets 403.
+
+Home:
+- Own and sample: only "Sample company A" and the other invented companies, captioned "Invented company and prices. An example for learning to read a chart, not a recommendation."
+- TradingView: the picker lists 44 real companies and no sample company.
+- Requests to TradingView: off 0, own (sample, mixed and expired) 0, TradingView 241.
+- The own chart's top edge did not move while it loaded at 360, 390, 768 and 1440 px (T24's jump is gone). Phone width: no horizontal scroll (scroll width 412 at 412).
+
+Legal texts: Disclaimer and Privacy are one text that covers off, own with sample or real prices, and TradingView. Privacy now says "We do not keep a record of which company that was", and mentions the provider fetch.
+
+## Earlier findings, rechecked
+
+- T24: closed. No movement while the own chart loads; Lighthouse CLS 0.
+- T25: closed. The Privacy sentence is now true (see above), with the proxy-log rule in the module README.
+- T26: still open, smaller. The phone caption in own mode is "Chart software: TradingView." The strategist should say whether that is clear enough.
+- T27: closed. A second source for one company is refused (see CSV upload).
+- T28: closed. A non-number now says "'abc' is not a number"; a missing `symbol` says "Choose a company from the list." on the field `symbol`.
+- T23 was not rechecked.
+
+## Suites and Lighthouse
+
+- API: 332 passed; ruff check, ruff format and mypy clean.
+- Web: typecheck and lint clean, 129 tests passed.
+- e2e, all projects with WebKit: 312 passed, 2 skipped, 10.5 minutes.
+- Lighthouse 13.9 mobile, Home, own mode, sample prices, two runs: 100 in every category both times, LCP 0.9 s, CLS 0, TBT 20 and 50 ms.
+
+## Not checked
+
+- A real provider call: the task forbids it, and the mocked tests cover the HTTP part.
+- A real `SECRET_KEY` change with a restart; the can't-be-read case was made by writing a bad token into the database.
+- A fetch actually running from "Fetch now" (it would call a provider), so the one-at-a-time rule was not tested.
+- A real licence end date in the US zone in the browser; T30 was measured by calling the functions with fixed times.
+
+## Clean-up
+
+The test company, its bars and all real bars deleted; the settings row and profile set back to the values saved before testing (only `updated_at` and the id sequence differ). 2080 sample bars, 0 real, 0 enquiries. No program of mine left running.
 
 # Market chart module, 18 December 2026
 
