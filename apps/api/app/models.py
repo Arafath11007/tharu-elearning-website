@@ -1,4 +1,5 @@
 from datetime import date, datetime, time
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -12,6 +13,7 @@ from sqlalchemy import (
     Index,
     Integer,
     MetaData,
+    Numeric,
     SmallInteger,
     Text,
     UniqueConstraint,
@@ -33,6 +35,12 @@ MILESTONE_KINDS = ("career", "teaching", "record")
 CREDENTIAL_KINDS = ("registration", "certificate", "education", "membership")
 ENQUIRY_STATUSES = ("new", "contacted", "closed")
 ALERT_STATUSES = ("off", "pending", "sent", "failed")
+CHART_SOURCES = ("off", "tradingview", "own")
+BAR_MARKETS = ("india", "us")
+ADJUSTMENTS = ("raw", "splits")
+BAR_KINDS = ("sample", "real")
+DATA_MODES = BAR_KINDS
+PROVIDER_KINDS = ("file_upload", "twelve_data", "massive")
 
 
 def one_of(column: str, values: tuple[str, ...]) -> CheckConstraint:
@@ -83,6 +91,7 @@ class Profile(UniqueSlug, Base):
             "(announcement_link_label IS NULL) = (announcement_link_path IS NULL)",
             name="announcement_link",
         ),
+        one_of("market_chart_source", CHART_SOURCES),
     )
 
     name: Mapped[str]
@@ -101,7 +110,7 @@ class Profile(UniqueSlug, Base):
     announcement_text: Mapped[str | None]
     announcement_link_label: Mapped[str | None]
     announcement_link_path: Mapped[str | None]
-    market_chart_enabled: Mapped[bool] = mapped_column(server_default="false")
+    market_chart_source: Mapped[str] = mapped_column(server_default="off")
 
 
 class SiteSettings(UniqueSlug, Base):
@@ -314,3 +323,115 @@ CONTENT_TABLES = [
     for mapper in Base.registry.mappers
     if issubclass(mapper.class_, Content)
 ]
+
+
+class MarketBar(Base):
+    """One trading day of one company, for our own market chart. Loaded by app.market_import."""
+
+    __tablename__ = "market_bars"
+    __table_args__ = (
+        one_of("market", BAR_MARKETS),
+        one_of("adjustment", ADJUSTMENTS),
+        one_of("kind", BAR_KINDS),
+        UniqueConstraint("market", "symbol", "kind", "date"),
+        CheckConstraint(
+            "low > 0 AND low <= open AND low <= close AND high >= open AND high >= close",
+            name="prices",
+        ),
+        CheckConstraint("volume >= 0", name="volume"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    market: Mapped[str]
+    symbol: Mapped[str]
+    date: Mapped[date]
+    open: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    high: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    low: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    close: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    volume: Mapped[int] = mapped_column(BigInteger)
+    source: Mapped[str]
+    # raw: as traded. splits: adjusted for splits and bonus issues, not dividends.
+    # The importer keeps it the same for every bar of a symbol.
+    adjustment: Mapped[str] = mapped_column(server_default="splits")
+    # sample: invented by the seed. real: from a provider. The API serves one kind at a time.
+    kind: Mapped[str] = mapped_column(server_default="real")
+    # The credit line of the upload or fetch that stored the bar. Null for sample bars.
+    attribution: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        server_default=func.now(), server_onupdate=FetchedValue()
+    )
+
+
+class MarketCompany(Base):
+    """A company a visitor can open in the market chart. Edited in the admin."""
+
+    __tablename__ = "market_companies"
+    __table_args__ = (
+        one_of("market", BAR_MARKETS),
+        UniqueConstraint("market", "symbol"),
+        CheckConstraint(
+            "is_sample = (symbol LIKE 'SAMPLE:%') AND (NOT is_sample OR isin IS NULL)",
+            name="sample_symbol",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    market: Mapped[str]
+    symbol: Mapped[str]
+    name: Mapped[str]
+    isin: Mapped[str | None]
+    exchange_label: Mapped[str]
+    sort_order: Mapped[int] = mapped_column(Integer, server_default="0")
+    active: Mapped[bool] = mapped_column(server_default="true")
+    # An invented company for sample prices, with a SAMPLE: symbol and no ISIN.
+    is_sample: Mapped[bool] = mapped_column(server_default="false")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        server_default=func.now(), server_onupdate=FetchedValue()
+    )
+
+
+REAL_NEEDS_LICENCE = (
+    "data_mode = 'sample' OR (licence_confirmed AND provider_name IS NOT NULL "
+    "AND attribution IS NOT NULL AND licence_reference IS NOT NULL "
+    "AND licence_expires_on IS NOT NULL AND (licence_india OR licence_us) "
+    "AND licence_confirmed_by IS NOT NULL AND licence_confirmed_at IS NOT NULL)"
+)
+
+
+class MarketDataSettings(Base):
+    """One row: sample or real prices, the licence behind real ones, and how they are fetched."""
+
+    __tablename__ = "market_data_settings"
+    __table_args__ = (
+        one_of("data_mode", DATA_MODES),
+        one_of("provider_kind", PROVIDER_KINDS),
+        CheckConstraint(
+            REAL_NEEDS_LICENCE,
+            name="real_needs_licence",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    data_mode: Mapped[str] = mapped_column(server_default="sample")
+    provider_name: Mapped[str | None]
+    attribution: Mapped[str | None]
+    licence_reference: Mapped[str | None]
+    licence_confirmed: Mapped[bool] = mapped_column(server_default="false")
+    licence_expires_on: Mapped[date | None]
+    licence_india: Mapped[bool] = mapped_column(server_default="false")
+    licence_us: Mapped[bool] = mapped_column(server_default="false")
+    # Set by the admin when the tick is saved: the admin user and the time.
+    licence_confirmed_by: Mapped[str | None]
+    licence_confirmed_at: Mapped[datetime | None]
+    provider_kind: Mapped[str] = mapped_column(server_default="file_upload")
+    # Secret, encrypted with app.key_box. Never returned by the API, shown or logged.
+    api_key: Mapped[str | None]
+    last_fetch_at: Mapped[datetime | None]
+    last_fetch_result: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        server_default=func.now(), server_onupdate=FetchedValue()
+    )

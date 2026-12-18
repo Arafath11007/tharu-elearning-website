@@ -219,3 +219,18 @@ Limits on both:
 - Scrolling stays native: no library takes over the wheel or touch. Movement comes from what enters and reacts as the page scrolls, and from smooth in-page links. Content is readable even if the animation never runs.
 - Candles in the loader are decoration, so they must not suggest a rising market or a profit.
 - **The market chart has an on/off switch in the admin,** off by default, so it stays off in production until the lawyer clears it. Development has it on.
+
+## 14. Market chart module (owner, 18 December 2026)
+
+- Keep TradingView for now. Add a setting to switch the Home market chart between TradingView and our own chart at any time, as one module with its own documentation.
+- Our own chart uses exchange end-of-day files (open data), always at least 31 days old, drawn with the open-source Lightweight Charts library.
+- Research which open data sources can feed our own chart and list the best.
+- A new agent, the trading and stock market expert (`trading-expert`), assesses and advises on market decisions.
+- Production keeps the chart off until the owner clears the legal side; client presentations show it on.
+
+## 15. Market data and companies editable in the admin (owner, 18 December 2026)
+
+- The admin chooses **sample data or real data** for our own chart.
+- **Real data** shows only once the owner fills in every required detail: provider name, the attribution text the licence requires, a licence reference, and a tick confirming the licence allows public display.
+- Real prices come in **both ways**: a CSV upload per company in the admin, and an API key for a provider, with the site fetching prices itself. Each provider gets its own adapter.
+- **The companies in the picker** (name, market, symbol, ISIN) are edited in the admin, not in code.

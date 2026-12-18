@@ -33,6 +33,8 @@ def mount_admin(
         authentication_backend=auth,
     )
     admin.admin.state.media_dir = settings.media_dir
+    admin.admin.state.secret_key = settings.secret_key
+    admin.admin.state.admin_username = settings.admin_username
     admin.admin.state.revalidator = revalidator
     admin.admin.state.alerts = alerts
     admin.admin.state.templates = admin.templates

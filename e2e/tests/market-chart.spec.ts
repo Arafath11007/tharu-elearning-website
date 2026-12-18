@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect, test } from "@playwright/test";
+import { type ChartSource, REAL_SOURCE, TEST_LICENCE, loadRealPrices, removeRealPrices, restoreDataMode, setChartSource, setDataMode } from "../stack";
 
 const TRADINGVIEW = /^https:\/\/([\w-]+\.)*tradingview(-widget)?\.com\//;
 const plot = (page: Page) => page.locator(".plot");
@@ -153,4 +154,184 @@ test("a dismissed announcement stays away", async ({ page }) => {
   await expect(bar).toBeHidden();
   await page.goto("/courses");
   await expect(bar).toBeHidden();
+});
+
+// These change the source in the database and put it back. One worker runs the tests, so nothing else sees the change.
+const watchTradingView = (page: Page) => {
+  const asked: string[] = [];
+  page.on("request", (request) => { if (TRADINGVIEW.test(request.url())) asked.push(request.url()); });
+  return asked;
+};
+
+test.describe("with the chart off", () => {
+  let before: ChartSource;
+  test.beforeAll(async () => { before = await setChartSource("off"); });
+  test.afterAll(async () => { if (before) await setChartSource(before); });
+
+  test("Home shows the practice chart and asks TradingView and our prices for nothing", async ({ page }) => {
+    const asked = watchTradingView(page);
+    const bars: string[] = [];
+    page.on("request", (request) => { if (request.url().includes("/market/bars")) bars.push(request.url()); });
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "practice");
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(1500);
+    expect(asked).toEqual([]);
+    expect(bars).toEqual([]);
+    await expect(page.getByRole("button", { name: /^Company shown/ })).toHaveCount(0);
+  });
+});
+
+const measureShift = async (page: Page) => {
+  await page.addInitScript(() => {
+    (window as unknown as { shift: number }).shift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+        if (!entry.hadRecentInput) (window as unknown as { shift: number }).shift += entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  for (const width of [360, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    const top = await plot(page).evaluate((node) => node.getBoundingClientRect().top);
+    await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+    await page.waitForTimeout(500);
+    expect(await plot(page).evaluate((node) => node.getBoundingClientRect().top), `${width} px`).toBe(top);
+    const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
+    console.log(`layout shift at ${width}: ${shift.toFixed(4)}`);
+    expect(shift, `${width} px`).toBeLessThan(0.01);
+  }
+};
+const wideWindow = (page: Page) => (page.viewportSize()?.width ?? 0) >= 768;
+
+// The seed's sample prices, which the site shows until the owner switches to real prices.
+test.describe("with our own chart and sample prices", () => {
+  let before: ChartSource;
+  test.beforeAll(async () => { before = await setChartSource("own"); });
+  test.afterAll(async () => { if (before) await setChartSource(before); });
+
+  test("says the prices are not real, names no source, and asks TradingView for nothing", async ({ page }) => {
+    const asked = watchTradingView(page);
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+    await expect(plot(page).locator(".own-chart canvas").first()).toBeVisible();
+    await expect(page.getByRole("img", { name: /^Sample company A, invented prices$/ })).toBeAttached();
+    const note = page.locator(".chart-note").filter({ visible: true });
+    const wide = wideWindow(page);
+    await expect(note.locator("> span").filter({ visible: true })).toHaveText(wide
+      ? "Invented company and prices. An example for learning to read a chart, not a recommendation. Chart software: TradingView Lightweight Charts."
+      : "Invented company and prices. Not a recommendation. Chart software: TradingView.");
+    await expect(note.getByRole("link", { name: wide ? "TradingView Lightweight Charts" : "TradingView", exact: true })).toBeVisible();
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await page.getByRole("button", { name: /^Move/ }).click();
+    await expect(page.getByRole("button", { name: "Done" })).toBeFocused();
+    await page.waitForLoadState("networkidle");
+    expect(asked).toEqual([]);
+  });
+
+  test("the chart does not move when its prices and caption arrive", async ({ page }) => measureShift(page));
+
+  test("the picker lists only invented companies, labelled as invented", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Company shown/ }).click();
+    const list = page.getByRole("dialog");
+    await expect(list.getByText("Invented companies with invented prices, for learning to read a chart.", { exact: false })).toBeVisible();
+    await expect(list.getByRole("option")).toHaveCount(8);
+    await expect(list.getByRole("option", { name: /^Sample company A/ }).first()).toBeAttached();
+  });
+
+  test("when our prices do not arrive, the practice chart takes over", async ({ page }) => {
+    await page.route(/\/api\/v1\/market\/bars/, (route) => route.abort());
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "practice", { timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Try the market chart again" })).toBeVisible();
+  });
+});
+
+test.describe("with our own chart and real prices", () => {
+  let source: ChartSource;
+  let data: string;
+  test.beforeAll(async () => {
+    loadRealPrices("india", "BSE:ASIANPAINT");
+    data = await setDataMode("real");
+    source = await setChartSource("own");
+  });
+  test.afterAll(async () => {
+    removeRealPrices();
+    if (data) await restoreDataMode(data);
+    if (source) await setChartSource(source);
+  });
+
+  test("shows the date, the provider and the credit line exactly as typed", async ({ page }) => {
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+    const note = page.locator(".chart-note").filter({ visible: true });
+    const credit = TEST_LICENCE.attribution;
+    await expect(note).toContainText(wideWindow(page)
+      ? `at least 35 days old, adjusted for splits. An example, not a recommendation. ${credit} Chart software: TradingView Lightweight Charts.`
+      : `35+ days old, split-adjusted. Not a recommendation. ${credit} Chart software: TradingView.`);
+    await expect(note).toContainText(/^Daily prices to \d+ \w{3} 2026/);
+    await expect(page.getByRole("img", { name: /^Asian Paints, daily prices in rupees to / })).toBeAttached();
+  });
+
+  test("the chart does not move when its prices and caption arrive", async ({ page }) => measureShift(page));
+
+  test("a company without prices says so, and another can be chosen", async ({ page }) => {
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+    await page.getByRole("button", { name: /^Company shown/ }).click();
+    await page.getByRole("option", { name: /^Axis Bank/ }).click();
+    await expect(page.locator(".chart-note", { hasText: "No prices loaded yet for Axis Bank. Choose another company. Below is a practice chart with an invented company and prices." })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Move/ })).toHaveCount(0);
+    await expect(page.locator(".practice")).toBeVisible();
+    await page.getByRole("button", { name: /^Company shown/ }).click();
+    await page.getByRole("option", { name: /^Asian Paints/ }).click();
+    await expect(plot(page)).toHaveAttribute("data-state", "ready");
+  });
+
+  test("when our prices do not arrive, the practice chart takes over", async ({ page }) => {
+    await page.route(/\/api\/v1\/market\/bars/, (route) => route.abort());
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "practice", { timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Try the market chart again" })).toBeVisible();
+  });
+});
+
+test.describe("with real prices licensed for India only", () => {
+  let source: ChartSource;
+  let data: string;
+  test.beforeAll(async () => {
+    loadRealPrices("india", "BSE:ASIANPAINT");
+    data = await setDataMode("real", { india: true, us: false });
+    source = await setChartSource("own");
+  });
+  test.afterAll(async () => {
+    removeRealPrices();
+    if (data) await restoreDataMode(data);
+    if (source) await setChartSource(source);
+  });
+
+  test("India shows real prices and the US invented ones, each with its own caption", async ({ page }) => {
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+    await expect(page.getByRole("img", { name: /^Asian Paints, daily prices in rupees to / })).toBeAttached();
+    const note = page.locator(".chart-note").filter({ visible: true });
+    await expect(note).toContainText(TEST_LICENCE.attribution);
+    await expect(note).not.toContainText(REAL_SOURCE);
+    await page.getByRole("group", { name: "Market", exact: true }).getByLabel("US").check({ force: true });
+    await expect(page.getByRole("img", { name: /^Sample company A, invented prices$/ })).toBeAttached({ timeout: 15_000 });
+    await expect(note).toContainText("Invented company and prices.");
+    await expect(note).not.toContainText("Source:");
+  });
+});
+
+test("the TradingView picker lists only real companies", async ({ page }) => {
+  await page.route(TRADINGVIEW, (route) => route.abort());
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Company shown/ }).click();
+  const list = page.getByRole("dialog");
+  await expect(list.getByRole("option")).toHaveCount(44);
+  await expect(list.getByRole("option", { name: /^Sample company/ })).toHaveCount(0);
+  await expect(list.getByText("India, BSE")).toBeVisible();
 });

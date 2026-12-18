@@ -31,7 +31,7 @@ PROFILE_KEYS = [
     "slug", "name", "headline", "short_bio", "story", "vision", "mission", "years_trading",
     "photo_url", "photo_alt", "photo_is_placeholder", "approach", "markets", "class_steps",
     "schedule", "milestones", "credentials", "testimonials", "announcement",
-    "market_chart_enabled", "site",
+    "market_chart_source", "site",
 ]  # fmt: skip
 NOT_FOUND = {"code": "not_found", "message": "We could not find that.", "fields": []}
 
@@ -114,7 +114,7 @@ async def test_profile_has_the_contract_shape(client: AsyncClient, seeded: Async
         "link_label": "See the courses",
         "link_path": "/courses",
     }
-    assert body["market_chart_enabled"] is False
+    assert body["market_chart_source"] == "off"
     assert "mostly recorded courses" in body["short_bio"]
     assert body["approach"][0]["title"] == "Decide the loss first"
     assert body["class_steps"][1]["body"].startswith("In the chart exercises")

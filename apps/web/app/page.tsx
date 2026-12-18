@@ -10,7 +10,9 @@ import { PracticeChart } from "@/components/practice-chart";
 import { PracticeTrade } from "@/components/practice-trade";
 import { TeacherPhoto } from "@/components/teacher-photo";
 import { Testimonials } from "@/components/testimonials";
-import { getCourseDetails, getFaqs, getProfile } from "@/lib/api/client";
+import { getCourseDetails, getFaqs, getMarketCompanies, getOpeningBars, getProfile } from "@/lib/api/client";
+import { drawnFrom } from "@/components/market-chart";
+import { byMarket } from "@/lib/companies";
 import { list, paragraphs, plural } from "@/lib/format";
 import { renderTime } from "@/lib/now";
 import { hasRecord } from "@/lib/record";
@@ -20,6 +22,14 @@ export const metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
   const [profile, courses, faqs] = await Promise.all([getProfile(), getCourseDetails(), getFaqs()]);
+  const own = profile.market_chart_source === "own";
+  // Our own chart lists the kind it serves in each market now; TradingView can open only real companies.
+  const companies = byMarket(await getMarketCompanies(own ? undefined : "real"));
+  const [india, us] = await Promise.all((["india", "us"] as const).map(async (market) => {
+    const first = companies[market][0];
+    const bars = own && first ? await getOpeningBars(market, first.symbol) : null;
+    return bars && drawnFrom(bars);
+  }));
   const facts = [
     ["Trading for", profile.years_trading ? plural(profile.years_trading, "year") : null],
     ["Markets", list(profile.markets.map((market) => market.title))],
@@ -42,7 +52,7 @@ export default async function Home() {
             </div>
           </div>
         </div>
-        <MarketDesk enabled={profile.market_chart_enabled} practice={<PracticeChart />} />
+        <MarketDesk source={profile.market_chart_source} companies={companies} opening={{ india, us }} practice={<PracticeChart />} />
       </section>
 
       <section id="rajesh" className="teacher page band" aria-labelledby="teacher-title">

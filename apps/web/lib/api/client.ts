@@ -12,6 +12,7 @@ export type CourseDetail = Schemas["CourseDetail"];
 export type CourseModule = Schemas["ModuleOut"];
 export type Lesson = Schemas["LessonOut"];
 export type Faq = Schemas["FaqOut"];
+export type MarketBars = Schemas["MarketBars"];
 
 export const CONTENT_TAG = "content";
 
@@ -51,4 +52,22 @@ export async function getCourseDetails(): Promise<CourseDetail[]> {
   const courses = await getCourses();
   const details = await Promise.all(courses.map((course) => getCourse(course.slug)));
   return details.filter((course) => course !== null);
+}
+
+/** The picker's companies. Home still renders without them, with the practice chart, so a failure gives an empty list. */
+export async function getMarketCompanies(kind?: "real"): Promise<Schemas["CompanyOut"][]> {
+  try {
+    return (await json<Schemas["CompanyList"]>(`/market/companies${kind ? `?kind=${kind}` : ""}`)).items;
+  } catch {
+    return [];
+  }
+}
+
+/** The prices the chart opens on, for their kind and caption, so the caption's space is right before the browser asks. */
+export async function getOpeningBars(market: "india" | "us", symbol: string): Promise<MarketBars | null> {
+  try {
+    return await json<MarketBars>(`/market/bars?${new URLSearchParams({ market, symbol })}`);
+  } catch {
+    return null;
+  }
 }

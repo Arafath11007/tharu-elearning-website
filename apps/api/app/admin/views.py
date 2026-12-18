@@ -1,5 +1,8 @@
+import asyncio
+import logging
 import re
-from datetime import datetime
+from contextvars import ContextVar
+from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -10,13 +13,23 @@ from sqladmin.filters import ForeignKeyFilter, StaticValuesFilter
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
+from starlette.datastructures import UploadFile
 from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
-from wtforms import DateField, SelectField, TimeField
+from wtforms import DateField, PasswordField, SelectField, TimeField
 
-from app.admin.base import STATUS_CHOICES, ContentView, choice_label, entry_title
+from app import key_box, market_fetch, services
+from app.admin.base import STATUS_CHOICES, ContentView, choice_label, entry_title, short
 from app.admin.fields import LinesField, RowsField, UploadField, WeekdaysField
 from app.alerts import Alerts, ascii_address
+from app.market_import import (
+    ADJUSTMENT_CHOICES,
+    LoadError,
+    StoredConflict,
+    decode_csv,
+    load,
+    parse_csv,
+)
 from app.media import STAND_IN
 from app.models import (
     PUBLISHED,
@@ -25,6 +38,8 @@ from app.models import (
     Enquiry,
     Faq,
     Lesson,
+    MarketCompany,
+    MarketDataSettings,
     Milestone,
     Module,
     Profile,
@@ -32,6 +47,8 @@ from app.models import (
     SiteSettings,
     Testimonial,
 )
+
+logger = logging.getLogger("edufex")
 
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 INDIA = ZoneInfo("Asia/Kolkata")
@@ -74,6 +91,11 @@ CREDENTIAL_CHOICES = {
     "education": "Education",
     "membership": "Membership",
 }
+CHART_CHOICES = {
+    "off": "Practice chart only",
+    "tradingview": "TradingView chart, recent prices (needs legal OK)",
+    "own": "Our own chart, prices at least 35 days old",
+}
 ENQUIRY_CHOICES = {"new": "New", "contacted": "Contacted", "closed": "Closed"}
 ALERT_LABELS = {"off": "Off", "pending": "Sending", "sent": "Sent", "failed": "Not sent"}
 
@@ -109,7 +131,7 @@ class ProfileAdmin(ContentView, model=Profile):
             "announcement_link_label",
             "announcement_link_path",
         ],
-        "Market chart on Home": ["market_chart_enabled"],
+        "Market chart on Home": ["market_chart_source"],
     }
     labels = {
         "name": "Name",
@@ -128,7 +150,7 @@ class ProfileAdmin(ContentView, model=Profile):
         "announcement_text": "Announcement",
         "announcement_link_label": "Link words",
         "announcement_link_path": "Link page",
-        "market_chart_enabled": "Show the market chart",
+        "market_chart_source": "What the chart on Home shows",
     }
     help = {
         "headline": "The large sentence above the practice trade on the home page.",
@@ -147,10 +169,16 @@ class ProfileAdmin(ContentView, model=Profile):
         "for example: See the courses. Leave both link boxes empty for no link.",
         "announcement_link_path": "The page it opens: the part after the site's name, "
         "for example: /courses or /contact.",
-        "market_chart_enabled": "Ticked: the home page shows recent share prices from TradingView. "
-        "Keep this off until your lawyer has confirmed that it is allowed. "
-        "Not ticked: a practice chart with invented prices shows instead.",
+        "market_chart_source": "Practice chart only: invented prices, nothing sent to anyone. "
+        "Use this on the live site until your lawyer has answered. "
+        "TradingView chart: recent prices shown by TradingView, which receives each visitor's "
+        "IP address. Fine for presentations; on the live site only after your lawyer and "
+        "TradingView agree. "
+        "Our own chart: real daily prices at least 35 days old, from price files you have "
+        "loaded. Nothing goes to TradingView. On the live site only once you have a data "
+        "licence.",
     }
+    choices = {"market_chart_source": CHART_CHOICES}
     long_text = {"short_bio": 3, "story": 12, "vision": 2, "mission": 3}
     numbers = {"years_trading": (0, 80)}
     form_overrides = {
@@ -754,6 +782,446 @@ class EnquiryAdmin(ModelView, model=Enquiry):
         Flash.success(request, "Removed the enquiry.")
 
 
+# Market chart
+
+
+ISIN = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
+SYMBOL = re.compile(r"(BSE|NSE|NASDAQ|NYSE):[A-Z0-9][A-Z0-9_.&-]{0,19}")
+EXCHANGE_MARKETS = {"BSE": "india", "NSE": "india", "NASDAQ": "us", "NYSE": "us"}
+BAR_MARKET_CHOICES = {"india": "India", "us": "US"}
+DATA_MODE_CHOICES = {
+    "sample": "Sample prices: invented, and labelled as invented",
+    "real": "Real prices: needs a data licence",
+}
+PROVIDER_CHOICES = {
+    "file_upload": "I upload CSV files myself",
+    "twelve_data": "Twelve Data (the site fetches prices)",
+    "massive": "Massive, formerly Polygon (the site fetches US prices only)",
+}
+REMOVE_KEY = "REMOVE"
+EDITING_SAMPLE: ContextVar[bool] = ContextVar("editing_sample", default=False)
+"""True while an invented sample company is saved, so its SAMPLE: symbol passes."""
+CSV_LIMIT = 5 * 1024 * 1024
+
+
+def isin_is_valid(isin: str) -> bool:
+    """Format and check digit (ISO 6166)."""
+    if not ISIN.fullmatch(isin):
+        return False
+    digits = "".join(str(int(char, 36)) for char in isin)
+    total = 0
+    for position, digit in enumerate(reversed(digits)):
+        value = int(digit) * (2 if position % 2 else 1)
+        total += value - 9 if value > 9 else value
+    return total % 10 == 0
+
+
+class MarketCompanyAdmin(ContentView, model=MarketCompany):
+    name = "Chart company"
+    name_plural = "Chart companies"
+    category = "Market chart"
+    icon = "fa-solid fa-building"
+    can_delete = False
+    has_slug = False
+    title_field = "name"
+    column_list = ["name", "symbol", "market", "is_sample", "active", "sort_order"]
+    column_labels = {"active": "Shown", "is_sample": "Kind"}
+    column_searchable_list = ["name", "symbol"]
+    sections = {
+        "Company": ["name", "market", "symbol", "exchange_label", "isin"],
+        "In the list": ["active", "sort_order"],
+    }
+    labels = {
+        "name": "Company name",
+        "market": "Market",
+        "symbol": "Chart symbol",
+        "exchange_label": "Exchange name shown",
+        "isin": "ISIN (the company's international code)",
+        "active": "Show in the company list",
+    }
+    help = {
+        "name": "As visitors know it, for example Reliance Industries.",
+        "symbol": "Exchange, a colon, then the ticker: for example BSE:RELIANCE, "
+        "NASDAQ:AAPL or NYSE:KO. It must be the symbol TradingView uses, because the "
+        "TradingView chart opens it too. Write & as _, for example BSE:M_M for M&M. "
+        "Invented sample companies keep their SAMPLE: symbol.",
+        "exchange_label": "Shown next to the name, for example BSE, Nasdaq or NYSE.",
+        "isin": "12 characters, for example INE002A01018. It is printed on the exchange's page "
+        "for the company. Prices are matched through it, so check it twice. "
+        "Leave it empty if you do not know it yet.",
+        "active": "Not ticked: the company is hidden from the list and its chart. Its prices "
+        "are kept, so you can show it again later. Companies are never deleted.",
+    }
+    choices = {"market": BAR_MARKET_CHOICES}
+    form_args = {"active": {"default": True}}  # noqa: RUF012 - a new company is shown
+    edit_template = "sqladmin/market_company_edit.html"
+    column_formatters = {  # noqa: RUF012
+        "market": choice_label(BAR_MARKET_CHOICES),
+        "is_sample": lambda row, name: "Invented (sample prices)" if row.is_sample else "Real",
+    }
+
+    async def on_model_change(
+        self,
+        data: dict[str, Any],
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
+    ) -> None:
+        for name in ("symbol", "isin"):
+            if isinstance(data.get(name), str):
+                data[name] = data[name].strip().upper().replace(" ", "")
+        sample = not is_created and bool(model.is_sample)
+        if sample:
+            # An invented company keeps what makes it one.
+            data |= {"symbol": model.symbol, "market": model.market, "isin": None}
+        token = EDITING_SAMPLE.set(sample)
+        try:
+            await super().on_model_change(data, model, is_created, request, session)
+        finally:
+            EDITING_SAMPLE.reset(token)
+        if not sample:
+            assert isinstance(session, AsyncSession)
+            taken = select(MarketCompany.id).where(
+                MarketCompany.market == data.get("market"),
+                MarketCompany.symbol == data.get("symbol"),
+            )
+            if not is_created:
+                taken = taken.where(MarketCompany.id != model.id)
+            if await session.scalar(taken):
+                raise ModelValidationError(
+                    symbol="Not saved: this symbol is already in the list for this market. "
+                    "Open that company instead."
+                )
+
+    def check(self, data: dict[str, Any]) -> dict[str, str]:
+        errors = {}
+        symbol = data.get("symbol") or ""
+        if EDITING_SAMPLE.get():
+            return {}
+        if symbol.startswith("SAMPLE:"):
+            errors["symbol"] = (
+                "SAMPLE: is kept for the invented sample companies. Use the real exchange, for example BSE:RELIANCE."
+            )
+        elif symbol and not SYMBOL.fullmatch(symbol):
+            errors["symbol"] = (
+                "Write it like BSE:RELIANCE or NASDAQ:AAPL: BSE, NSE, NASDAQ or NYSE, a colon, then the ticker."
+            )
+        elif symbol and EXCHANGE_MARKETS[symbol.split(":")[0]] != data.get("market"):
+            errors["symbol"] = (
+                "BSE and NSE companies belong to India, NASDAQ and NYSE ones to the US. Change the market or the symbol."
+            )
+        isin = data.get("isin")
+        if isin and not isin_is_valid(isin):
+            errors["isin"] = (
+                "This is not a valid ISIN: it has 12 characters, like INE002A01018, and the last one is a check digit. Copy it again from the exchange's page."
+            )
+        elif isin and data.get("market") == "india" and not isin.startswith("IN"):
+            errors["isin"] = "Indian ISINs start with IN."
+        return errors
+
+    async def _saved_message(self, model: Any, session: AsyncSession) -> tuple[bool, str]:
+        title = f'"{short(model.name)}"'
+        if model.active:
+            return True, f"Saved. {title} is in the chart's company list."
+        return False, f"Saved. {title} is hidden from the company list."
+
+    async def edit_context(self, request: Request) -> dict[str, Any]:
+        pk = str(request.path_params.get("pk", ""))
+        sample = False
+        if pk.isdigit():
+            async with self.session_maker() as session:
+                sample = bool(
+                    await session.scalar(
+                        select(MarketCompany.is_sample).where(MarketCompany.id == int(pk))
+                    )
+                )
+        return {
+            "adjustment_choices": ADJUSTMENT_CHOICES,
+            # Shown as fixed: an invented company keeps them (see on_model_change).
+            "locked": ("symbol", "market", "isin") if sample else (),
+            "locked_note": "Fixed: this is an invented company for sample prices, so its "
+            "symbol, market and ISIN cannot change.",
+        }
+
+    @action(
+        "upload-prices",
+        method="POST",
+        include_in_schema=False,
+        add_in_list=False,
+        add_in_detail=False,
+    )
+    async def upload_prices(self, request: Request) -> Response:
+        pk = request.query_params.get("pks", "")
+        async with self.session_maker() as session:
+            company = await session.get(MarketCompany, int(pk)) if pk.isdigit() else None
+            context: dict[str, Any] = {
+                # Copied: saving the prices commits, which expires the row.
+                "company": {"id": company.id, "name": company.name} if company else None,
+                "warnings": [],
+                "count": 0,
+                "problem": None,
+                "conflict": False,
+            }
+            if company is None:
+                context["problem"] = "This company was not found. Open it from the list again."
+            else:
+                context["problem"] = await self._load_upload(request, session, company, context)
+        response: Response = await request.app.state.templates.TemplateResponse(
+            request,
+            "sqladmin/market_upload.html",
+            context,
+            status_code=200 if not context["problem"] else 400,
+        )
+        return response
+
+    async def _load_upload(
+        self,
+        request: Request,
+        session: AsyncSession,
+        company: MarketCompany,
+        context: dict[str, Any],
+    ) -> str | None:
+        form = await request.form()
+        upload = form.get("file")
+        source = str(form.get("source") or "").strip()
+        attribution = str(form.get("attribution") or "").strip()
+        adjustment = str(form.get("adjustment") or "splits")
+        replace = form.get("replace") == "y"
+        if not isinstance(upload, UploadFile) or not upload.filename:
+            return "Choose a CSV file first."
+        if company.is_sample:
+            return (
+                "This is an invented sample company. Upload real prices on a real company's page."
+            )
+        if not source:
+            return "Fill in where the prices came from."
+        if not attribution:
+            return "Fill in the credit line the licence asks for."
+        if adjustment not in ADJUSTMENT_CHOICES:
+            return "Choose how the prices are adjusted."
+        content = await upload.read(CSV_LIMIT + 1)
+        if len(content) > CSV_LIMIT:
+            return "The file is larger than 5 MB. Split it into smaller files."
+        name = "The file"
+        market, symbol = company.market, company.symbol
+        try:
+            text = decode_csv(content, name)
+            bars = parse_csv(text, name)
+            if not bars:
+                return "The file has no prices under its first line."
+            count, warnings = await load(
+                session,
+                market,
+                symbol,
+                source,
+                bars,
+                adjustment,
+                attribution=attribution,
+                replace=replace,
+            )
+        except LoadError as error:
+            await session.rollback()
+            context["conflict"] = isinstance(error, StoredConflict)
+            return f"Nothing was loaded. {str(error).rstrip('.')}."
+        context["count"], context["warnings"] = count, warnings
+        return None
+
+
+class MarketDataAdmin(ContentView, model=MarketDataSettings):
+    name = "Market data"
+    name_plural = "Market data"
+    category = "Market chart"
+    icon = "fa-solid fa-chart-line"
+    can_create = False
+    can_delete = False
+    has_slug = False
+    title_field = "data_mode"
+    column_list = ["data_mode", "provider_name", "provider_kind"]
+    column_default_sort = [("id", False)]  # noqa: RUF012
+    sections = {
+        "Which prices our own chart shows": ["data_mode"],
+        "The licence for real prices": [
+            "provider_name",
+            "attribution",
+            "licence_reference",
+            "licence_expires_on",
+            "licence_india",
+            "licence_us",
+            "licence_confirmed",
+        ],
+        "How real prices arrive": ["provider_kind", "api_key"],
+    }
+    labels = {
+        "data_mode": "Prices",
+        "provider_name": "Data provider",
+        "attribution": "Credit line",
+        "licence_reference": "Licence reference",
+        "licence_expires_on": "Licence ends on",
+        "licence_india": "The licence covers Indian prices (BSE or NSE)",
+        "licence_us": "The licence covers US prices (NYSE and Nasdaq)",
+        "licence_confirmed": "The licence allows showing these prices on this public website",
+        "provider_kind": "Where prices come from",
+        "api_key": "Provider API key",
+    }
+    help = {
+        "data_mode": "Sample prices: invented, and the chart says so. Real prices: only after "
+        'every box under "The licence for real prices" is filled in and ticked. This shows only '
+        'when Home is set to "Our own chart" (Profile, Market chart on Home).',
+        "licence_expires_on": "The last day of the licence, as written in it. After this day the "
+        "site goes back to sample prices by itself. After renewing, enter the new date.",
+        "licence_india": "Ticked: Indian companies show real prices. Not ticked: they show "
+        "invented sample companies.",
+        "licence_us": "Ticked: US companies show real prices. Not ticked: they show invented "
+        "sample companies.",
+        "provider_name": "The company you have the licence from, for example Twelve Data. "
+        "Fetched prices are stored under this name. Not shown on its own: the chart shows "
+        "the credit line of the prices it draws.",
+        "attribution": "The credit the licence asks for, copied word for word. Prices "
+        "fetched from the provider carry it, and it is shown under the chart exactly as "
+        "written. CSV uploads carry their own credit line, typed on the company's page.",
+        "licence_reference": "Your contract or order number, so you can find the licence again. "
+        "Not shown on the site.",
+        "licence_confirmed": "Tick only when the licence says, in writing, that you may show the "
+        "prices on a public website. Ask your lawyer if you are not sure. Saving it records "
+        "your login and the time.",
+        "provider_kind": "CSV files: upload them on each company's page under Chart companies. "
+        'Twelve Data or Massive: paste the key from your account below, then use "Fetch now".',
+        "api_key": "Paste the key from your provider account. It is kept secret: it is never shown "
+        "again, here or on the site. Leave empty to keep the saved key. Type REMOVE to delete it.",
+    }
+    choices = {"data_mode": DATA_MODE_CHOICES, "provider_kind": PROVIDER_CHOICES}
+    long_text = {"attribution": 2}
+    form_overrides = {"api_key": PasswordField, "licence_expires_on": DateField}  # noqa: RUF012
+    column_formatters = {  # noqa: RUF012
+        "data_mode": choice_label(DATA_MODE_CHOICES),
+        "provider_kind": choice_label(PROVIDER_CHOICES),
+    }
+    edit_template = "sqladmin/market_data_edit.html"
+
+    async def on_model_change(
+        self,
+        data: dict[str, Any],
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
+    ) -> None:
+        key = (data.pop("api_key", None) or "").strip()
+        await super().on_model_change(data, model, is_created, request, session)
+        if not data.get("licence_confirmed"):
+            data |= {"licence_confirmed_by": None, "licence_confirmed_at": None}
+        elif not model.licence_confirmed or not model.licence_confirmed_by:
+            data |= {
+                "licence_confirmed_by": request.app.state.admin_username,
+                "licence_confirmed_at": datetime.now(UTC),
+            }
+        if key == REMOVE_KEY:
+            data["api_key"] = None
+        elif key:
+            data["api_key"] = key_box.encrypt(key, request.app.state.secret_key.get_secret_value())
+
+    def check(self, data: dict[str, Any]) -> dict[str, str]:
+        if data.get("data_mode") != "real":
+            return {}
+        needed = {
+            "provider_name": "Fill this in to show real prices.",
+            "attribution": "Fill this in to show real prices.",
+            "licence_reference": "Fill this in to show real prices.",
+        }
+        errors = {name: message for name, message in needed.items() if not data.get(name)}
+        if not data.get("licence_expires_on"):
+            errors["licence_expires_on"] = "Enter the last day of the licence to show real prices."
+        if not data.get("licence_india") and not data.get("licence_us"):
+            errors["licence_india"] = "Tick the markets the licence covers: India, the US, or both."
+        if not data.get("licence_confirmed"):
+            errors["licence_confirmed"] = (
+                "Tick this to show real prices, once the licence allows it."
+            )
+        if errors:
+            errors["data_mode"] = (
+                'Real prices need every box under "The licence for real prices" filled in and the licence ticked. Until then, choose sample prices.'
+            )
+        return errors
+
+    async def _saved_message(self, model: Any, session: AsyncSession) -> tuple[bool, str]:
+        if model.data_mode != "real":
+            return True, "Saved. Our own chart shows sample prices."
+        notice = licence_notice(model, datetime.now(UTC))
+        if notice:
+            return False, f"Saved. {notice}"
+        return True, "Saved. Our own chart shows real prices."
+
+    async def edit_context(self, request: Request) -> dict[str, Any]:
+        async with self.session_maker() as session:
+            settings = await session.scalar(
+                select(MarketDataSettings).order_by(MarketDataSettings.id)
+            )
+        task = FETCHES.get("running")
+        return {
+            "has_key": bool(settings and settings.api_key),
+            "last_fetch_at": settings.last_fetch_at.astimezone(INDIA)
+            if settings and settings.last_fetch_at
+            else None,
+            "last_fetch_result": settings.last_fetch_result if settings else None,
+            "fetch_refusal": market_fetch.refusal(settings),
+            "licence_notice": licence_notice(settings, datetime.now(UTC)),
+            "confirmed_by": settings.licence_confirmed_by if settings else None,
+            "confirmed_at": settings.licence_confirmed_at.astimezone(INDIA)
+            if settings and settings.licence_confirmed_at
+            else None,
+            "fetch_running": bool(task and not task.done()),
+        }
+
+    @action(
+        "fetch-now", method="POST", include_in_schema=False, add_in_list=False, add_in_detail=False
+    )
+    async def fetch_now(self, request: Request) -> Response:
+        context = await self.edit_context(request)
+        started = False
+        if not context["fetch_refusal"] and not context["fetch_running"]:
+            secret = request.app.state.secret_key.get_secret_value()
+            FETCHES["running"] = asyncio.create_task(run_fetch(self.session_maker, secret))
+            started = True
+        response: Response = await request.app.state.templates.TemplateResponse(
+            request, "sqladmin/market_fetch.html", context | {"started": started}
+        )
+        return response
+
+
+def licence_notice(settings: MarketDataSettings | None, now: datetime) -> str | None:
+    """Why real mode is set but a market still shows sample prices, market by market."""
+    if settings is None or settings.data_mode != "real":
+        return None
+    notes = []
+    for market, name in services.MARKET_NAMES.items():
+        expires = settings.licence_expires_on
+        if not services.licence_covers(settings, market):
+            notes.append(
+                f"The licence does not cover {name}, so the chart shows invented sample "
+                "companies there."
+            )
+        elif expires and services.licence_ended(settings, market, now):
+            notes.append(
+                f"{name[0].upper()}{name[1:]} is back on invented prices: the licence ended on "
+                f"{expires.day} {expires:%b %Y}, counted in {name}'s own time. After renewing "
+                "it, enter the new end date and save."
+            )
+    return " ".join(notes) or None
+
+
+FETCHES: dict[str, "asyncio.Task[None]"] = {}
+"""The fetch started from the admin, so a second click does not start another."""
+
+
+async def run_fetch(sessions: Any, secret: str) -> None:
+    try:
+        async with sessions() as session:
+            await market_fetch.fetch(session, secret=secret)
+    except Exception as error:
+        logger.error("Market fetch failed: %s", type(error).__name__)
+
+
 VIEWS = [
     EnquiryAdmin,
     ProfileAdmin,
@@ -766,4 +1234,6 @@ VIEWS = [
     FaqAdmin,
     TestimonialAdmin,
     SiteSettingsAdmin,
+    MarketCompanyAdmin,
+    MarketDataAdmin,
 ]

@@ -16,13 +16,13 @@ async function openProfile(page: Page) {
   await page.locator("table a[href*='/profile/edit/']").last().click();
 }
 
-type Settings = { text?: string; label?: string; path?: string; chart?: boolean };
+type Settings = { text?: string; label?: string; path?: string; chart?: "off" | "tradingview" | "own" };
 async function fill(page: Page, { text, label, path, chart }: Settings) {
   await openProfile(page);
   if (text !== undefined) await page.locator("[name=announcement_text]").fill(text);
   if (label !== undefined) await page.locator("[name=announcement_link_label]").fill(label);
   if (path !== undefined) await page.locator("[name=announcement_link_path]").fill(path);
-  if (chart !== undefined) await page.locator("[name=market_chart_enabled]").setChecked(chart);
+  if (chart !== undefined) await page.locator("[name=market_chart_source]").selectOption(chart);
   await page.getByRole("button", { name: "Save", exact: true }).click();
 }
 async function save(page: Page, settings: Settings) {
@@ -37,7 +37,7 @@ test.beforeEach(async ({ page }) => {
     text: await page.locator("[name=announcement_text]").inputValue(),
     label: await page.locator("[name=announcement_link_label]").inputValue(),
     path: await page.locator("[name=announcement_link_path]").inputValue(),
-    chart: await page.locator("[name=market_chart_enabled]").isChecked(),
+    chart: await page.locator("[name=market_chart_source]").inputValue() as Required<Settings>["chart"],
   };
 });
 test.afterEach(async ({ browser }) => {
@@ -47,7 +47,7 @@ test.afterEach(async ({ browser }) => {
 });
 
 test("with the market chart switched off, Home is complete and nothing asks TradingView", async ({ page, context }) => {
-  await save(page, { chart: false });
+  await save(page, { chart: "off" });
   const visitor = await context.newPage();
   const asked: string[] = [];
   visitor.on("request", (request) => { if (/tradingview/i.test(new URL(request.url()).hostname)) asked.push(request.url()); });

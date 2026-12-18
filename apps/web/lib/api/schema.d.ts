@@ -72,6 +72,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/bars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Market Bars */
+        get: operations["get_market_bars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Market Companies */
+        get: operations["list_market_companies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/enquiries": {
         parameters: {
             query?: never;
@@ -127,6 +161,55 @@ export interface components {
              * @description A page on this site, such as /courses.
              */
             link_path: string | null;
+        };
+        /** BarOut */
+        BarOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Open */
+            open: number;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Close */
+            close: number;
+            /** Volume */
+            volume: number;
+        };
+        /** CompanyList */
+        CompanyList: {
+            /** Items */
+            items: components["schemas"]["CompanyOut"][];
+        };
+        /** CompanyOut */
+        CompanyOut: {
+            /**
+             * Market
+             * @enum {string}
+             */
+            market: "india" | "us";
+            /**
+             * Symbol
+             * @description EXCHANGE:TICKER, the key for /market/bars.
+             */
+            symbol: string;
+            /** Name */
+            name: string;
+            /**
+             * Exchange
+             * @description The plain label to show, for example BSE or Nasdaq.
+             */
+            exchange: string;
+            /**
+             * Kind
+             * @description sample: an invented company. real: a listed one.
+             * @enum {string}
+             */
+            kind: "sample" | "real";
         };
         /** CourseDetail */
         CourseDetail: {
@@ -366,6 +449,57 @@ export interface components {
             /** Note */
             note: string | null;
         };
+        /** MarketBars */
+        MarketBars: {
+            /**
+             * Market
+             * @enum {string}
+             */
+            market: "india" | "us";
+            /** Symbol */
+            symbol: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "INR" | "USD";
+            /**
+             * Kind
+             * @description Decided per market. sample: invented prices of an invented company, label them as such.
+             * @enum {string}
+             */
+            kind: "sample" | "real";
+            /**
+             * Source
+             * @description Where the bars came from. Null when bars is empty.
+             */
+            source: string | null;
+            /**
+             * Provider Name
+             * @description The licence holder, in real mode only, shown in the caption.
+             */
+            provider_name: string | null;
+            /**
+             * Attribution
+             * @description The credit line of the bars served, shown exactly as written. Null for sample prices and when bars is empty.
+             */
+            attribution: string | null;
+            /**
+             * Adjustment
+             * @description splits: adjusted for splits and bonus issues, not dividends. raw: as traded. Null when bars is empty.
+             */
+            adjustment: ("raw" | "splits") | null;
+            /**
+             * Last Date
+             * @description The date of the last bar. Null when bars is empty.
+             */
+            last_date: string | null;
+            /**
+             * Bars
+             * @description Daily, oldest first, none newer than today minus 35 days in the market's time zone.
+             */
+            bars: components["schemas"]["BarOut"][];
+        };
         /** MarketText */
         MarketText: {
             /** Title */
@@ -457,10 +591,11 @@ export interface components {
             /** @description Null when there is no bar to show. */
             announcement: components["schemas"]["AnnouncementOut"] | null;
             /**
-             * Market Chart Enabled
-             * @description False shows the practice chart on Home instead of the market chart.
+             * Market Chart Source
+             * @description What Home shows: off is the practice chart, tradingview the TradingView chart, own our chart from /market/bars.
+             * @enum {string}
              */
-            market_chart_enabled: boolean;
+            market_chart_source: "off" | "tradingview" | "own";
             site: components["schemas"]["SiteOut"];
         };
         /** ScheduleBlockOut */
@@ -676,6 +811,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FaqList"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_market_bars: {
+        parameters: {
+            query: {
+                market: "india" | "us";
+                symbol: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketBars"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid body or query value */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_market_companies: {
+        parameters: {
+            query?: {
+                market?: ("india" | "us") | null;
+                kind?: ("sample" | "real") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyList"];
+                };
+            };
+            /** @description Invalid body or query value */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Unexpected error */

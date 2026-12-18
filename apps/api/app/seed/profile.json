@@ -61,7 +61,7 @@
   "announcement_text": "Every syllabus is open to read.",
   "announcement_link_label": "See the courses",
   "announcement_link_path": "/courses",
-  "market_chart_enabled": false,
+  "market_chart_source": "off",
   "schedule": [
     {
       "slug": "prep-india",

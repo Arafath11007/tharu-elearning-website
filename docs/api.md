@@ -40,7 +40,7 @@ Every error, including validation, has this shape:
 
 | HTTP | `code` | When |
 |---|---|---|
-| 404 | `not_found` | No published item has that slug, no profile is published, or the address or method does not exist |
+| 404 | `not_found` | No published item has that slug, no profile is published, a market symbol is not an active company, or the address or method does not exist |
 | 422 | `validation_error` | Invalid body or query value |
 | 429 | `rate_limited` | Too many enquiries; includes `Retry-After` in seconds |
 | 500 | `internal_error` | Anything unexpected; no internal details |
@@ -86,7 +86,7 @@ Rajesh's profile plus everything else that is one-of-a-kind on the site. One req
   ],
   "testimonials": [],
   "announcement": { "text": "string", "link_label": "See the courses", "link_path": "/courses" },
-  "market_chart_enabled": false,
+  "market_chart_source": "off",
   "site": {
     "site_name": "EduFex",
     "tagline": "string",
@@ -104,7 +104,10 @@ Rajesh's profile plus everything else that is one-of-a-kind on the site. One req
 - For milestones and credentials, `is_placeholder: true` must render as a clearly marked empty slot, never as a real entry. For schedule blocks it shows the block with a visible "Example hours" label, and no next live session is announced from it as fact.
 - `story` and other text must not repeat `years_trading`, so changing the number in one place is enough.
 - `announcement` is the slim bar at the top of every page. It is `null` when its text is blank, and then no bar is shown. `text` is plain text of up to 90 characters. `link_label` (up to 30 characters) and `link_path` are both set or both `null`. `link_path` is a page on this site: it starts with a single `/` and never contains `//`, a backslash or a space.
-- `market_chart_enabled` is never `null`. `true` shows the TradingView market chart on Home. `false`, the default, shows the practice chart with invented prices instead, and the page loads nothing from TradingView.
+- `market_chart_source` is never `null`. It is `off`, `tradingview` or `own`, and chooses what Home shows:
+  - `off`, the default: the practice chart with invented prices. The page loads nothing from TradingView and asks nothing from `/market/bars`.
+  - `tradingview`: the TradingView market chart, with recent prices.
+  - `own`: our own chart, drawn from `GET /api/v1/market/bars`, with prices at least 35 days old.
 - Exchange hours are not in the API. The web app calculates them: NSE and BSE 09:15 to 15:30 `Asia/Kolkata`, NYSE and Nasdaq 09:30 to 16:00 `America/New_York`.
 - `testimonials` items are `{ "quote", "author_name", "course_title" }`; `course_title` can be `null`. It is empty until real ones exist, and the section does not render.
 
@@ -205,6 +208,72 @@ Success is `201`:
 - **Rate limit:** 10 requests per IP address in 10 minutes. The limit is loose because many Indian mobile users share one address. The address is the direct connection unless `TRUSTED_PROXIES` is set; only then is `X-Forwarded-For` read.
 - **Privacy:** name, email, phone and message are never logged, and nothing the visitor typed is echoed back in errors.
 
+## `GET /api/v1/market/companies`
+
+The companies a visitor can open in the market chart on Home, edited in the admin.
+
+| Query | Values |
+|---|---|
+| `market` | `india`, `us` (optional; without it, both) |
+| `kind` | `sample`, `real` (optional; without it, the kind our own chart serves for each market now) |
+
+```json
+{
+  "items": [
+    { "market": "india", "symbol": "SAMPLE:A", "name": "Sample company A", "exchange": "Sample", "kind": "sample" },
+    { "market": "us", "symbol": "NASDAQ:AAPL", "name": "Apple", "exchange": "Nasdaq", "kind": "real" }
+  ]
+}
+```
+
+- Two kinds of company. `real` companies are listed companies, `symbol` written `EXCHANGE:TICKER` as TradingView writes it. `sample` companies are invented ("Sample company A" to "D" in each market), with a reserved symbol `SAMPLE:<letter>`, no ticker and no ISIN; they exist only so our own chart can show invented prices without a real company's name.
+- Without `kind`, each market lists the kind that `/market/bars` serves for it now (see "Which kind is served" below): sample companies in sample mode, real companies in real mode. The TradingView chart must ask with `kind=real`, because it can only open real symbols.
+- Only active companies, ordered by `market` (`india` first), then `sort_order`, then `name`. The first company of a market is the one the chart opens on.
+- `symbol` is the key for `/market/bars`. `exchange` is the plain label to show, for example `BSE`, `Nasdaq`, `NYSE`, or `Sample`.
+- An unknown `market` or `kind` returns 422. No companies returns `{"items": []}`.
+
+## `GET /api/v1/market/bars`
+
+Daily prices for our own market chart on Home, used when `market_chart_source` is `own`.
+
+| Query | Values |
+|---|---|
+| `market` | `india`, `us` (required) |
+| `symbol` | The `symbol` of a company from `/market/companies` without `kind`, for example `SAMPLE:A` or `BSE:RELIANCE` (required) |
+
+```json
+{
+  "market": "india",
+  "symbol": "BSE:RELIANCE",
+  "currency": "INR",
+  "kind": "real",
+  "source": "BSE bhavcopy",
+  "provider_name": "Example Data Ltd",
+  "attribution": "Prices: BSE Ltd., licensed through Example Data Ltd.",
+  "adjustment": "splits",
+  "last_date": "2026-11-13",
+  "bars": [
+    { "date": "2026-11-12", "open": 1480.5, "high": 1495.0, "low": 1472.25, "close": 1490.1, "volume": 5123400 },
+    { "date": "2026-11-13", "open": 1490.0, "high": 1501.0, "low": 1484.0, "close": 1498.75, "volume": 4210050 }
+  ]
+}
+```
+
+### Which kind is served
+
+`kind` is `sample` or `real`, never `null`, decided per market. It is `real` only when all of these hold in the admin's "Market data": Prices is set to real, the licence is confirmed, the licence expiry date is today or later (today in the market's time zone), and the licence is ticked as covering that market (India, US). Otherwise it is `sample`. So an expired licence, or one that covers only the US, sends that market back to sample companies and invented prices without anyone touching the admin.
+
+- `sample`: invented prices of an invented company, from the seed, with `source` `"Sample data"`. `provider_name` and `attribution` are `null`. The web labels them as invented.
+- `real`: prices of a listed company from a licensed source. `provider_name` is the licence holder's name from the admin. `source` and `attribution` are those of the bars actually served (each CSV upload and each fetch stores its own); show them exactly as written. `attribution` is a string whenever `bars` is not empty.
+- A symbol that is not an active company of that market, or is a company of the other kind, returns 404 `not_found`; the web falls back to the practice chart. An active company of the served kind with no bars returns `200` with `"bars": []`.
+
+### Bars
+
+- `bars` are daily, oldest first, at most the latest 500. `date` is the trading day in the exchange's own calendar. Prices are numbers in `currency` (`INR` for `india`, `USD` for `us`); `volume` is a whole number of shares.
+- No bar is newer than today minus 35 days, where today is the date in `Asia/Kolkata` for `india` and in `America/New_York` for `us`. The server enforces this whatever the database holds or the licence allows, so the chart never shows prices from the last 30 days, with a few days to spare.
+- `source`, `attribution`, `adjustment` and `last_date` describe the last bar served. `adjustment` is `splits` when past prices and volumes are adjusted for splits and bonus issues (not for dividends), or `raw` when they are as traded; every bar of a company has the same one. They are `null` when `bars` is `[]`.
+- The request is not logged with the symbol or the visitor's address.
+
 ## Files
 
 `GET /media/{file}` serves photos and certificate files uploaded in the admin. Uploads accept JPEG, PNG, WebP and PDF up to 5 MB, checked by content, under a random name. When a file is replaced or its entry is deleted, the old file is deleted too.
@@ -213,8 +282,9 @@ Success is `201`:
 
 `/admin` on the API host is a server-rendered admin, not part of the JSON contract. It has one account, set through environment variables.
 
-- Edits: profile and photo, announcement bar and market chart switch (both on the profile page), schedule, milestones, credentials, site settings, courses, modules, lessons, FAQs, testimonials.
+- Edits: profile and photo, announcement bar and market chart switch (both on the profile page), market companies, market data settings (sample or real, licence details, provider and API key, "Fetch now"), a CSV price upload per company, schedule, milestones, credentials, site settings, courses, modules, lessons, FAQs, testimonials.
 - Enquiries: read, filter, and set a status of `new`, `contacted` or `closed`. The visitor's own words cannot be edited. An enquiry can be deleted, after a confirmation, so a person's request for deletion can be met.
+- The provider API key is write-only: no page and no API response contains it, and it is never logged. The admin shows only whether one is saved.
 - Login attempts are rate limited. The session cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` in production.
 
 ## Enquiry alerts
@@ -237,7 +307,7 @@ Each stored enquiry sends one email to the address in Site settings, "Send enqui
 | Page | Requests |
 |---|---|
 | All (announcement bar, header, footer) | `/profile` |
-| Home | `/profile`, `/courses`, `/courses/{slug}` for each course, `/faqs` |
+| Home | `/profile`, `/courses`, `/courses/{slug}` for each course, `/faqs`, `/market/companies` (the picker: without `kind` for our own chart, `kind=real` for TradingView); in the browser, `/market/bars` when `market_chart_source` is `own` |
 | About | `/profile` |
 | Courses | `/courses` |
 | Course detail | `/courses`, `/courses/{slug}` |

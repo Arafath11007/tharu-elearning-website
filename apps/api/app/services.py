@@ -1,5 +1,6 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,6 +9,7 @@ from app.errors import InvalidFieldError, NotFoundError
 from app.models import (
     Credential,
     Enquiry,
+    MarketDataSettings,
     Milestone,
     Profile,
     ScheduleBlock,
@@ -15,6 +17,9 @@ from app.models import (
 )
 from app.schemas import (
     AnnouncementOut,
+    BarOut,
+    CompanyList,
+    CompanyOut,
     CourseDetail,
     CourseList,
     CourseSummary,
@@ -22,6 +27,7 @@ from app.schemas import (
     EnquiryIn,
     FaqList,
     FaqOut,
+    MarketBars,
     MilestoneOut,
     ModuleOut,
     ProfileOut,
@@ -142,3 +148,85 @@ async def receive_enquiry(
     )
     await repositories.add_enquiry(session, enquiry)
     return enquiry.id if alert else None
+
+
+# Our own chart never shows prices from the last 30 days (brief, section 14). Five days
+# more than that, so a stricter reading of "thirty days" is covered (docs/decisions.md).
+BAR_AGE = timedelta(days=35)
+MAX_BARS = 500
+MARKET_ZONES = {"india": ZoneInfo("Asia/Kolkata"), "us": ZoneInfo("America/New_York")}
+CURRENCIES = {"india": "INR", "us": "USD"}
+
+
+def latest_bar_date(market: str, now: datetime) -> date:
+    """The newest trading day that may be shown: today in the market's zone, minus BAR_AGE."""
+    return now.astimezone(MARKET_ZONES[market]).date() - BAR_AGE
+
+
+MARKET_NAMES = {"india": "India", "us": "the US"}
+
+
+def licence_covers(settings: MarketDataSettings, market: str) -> bool:
+    return bool(settings.licence_india if market == "india" else settings.licence_us)
+
+
+def licence_ended(settings: MarketDataSettings, market: str, now: datetime) -> bool:
+    """The one rule for the end date: its last day counts in the market's own time zone."""
+    today = now.astimezone(MARKET_ZONES[market]).date()
+    return settings.licence_expires_on is None or settings.licence_expires_on < today
+
+
+def served_kind(settings: MarketDataSettings | None, market: str, now: datetime) -> str:
+    """real only with real mode, a confirmed licence that has not ended and covers the market."""
+    if settings is None or settings.data_mode != "real" or not settings.licence_confirmed:
+        return "sample"
+    if not licence_covers(settings, market) or licence_ended(settings, market, now):
+        return "sample"
+    return "real"
+
+
+async def get_market_bars(
+    session: AsyncSession, market: str, symbol: str, now: datetime | None = None
+) -> MarketBars:
+    now = now or datetime.now(UTC)
+    settings = await repositories.market_data_settings(session)
+    kind = served_kind(settings, market, now)
+    if not await repositories.active_company_exists(session, market, symbol, kind == "sample"):
+        raise NotFoundError
+    until = latest_bar_date(market, now)
+    rows = await repositories.market_bars(session, market, symbol, kind, until, MAX_BARS)
+    last = rows[-1] if rows else None
+    return MarketBars(
+        market=market,
+        symbol=symbol,
+        currency=CURRENCIES[market],
+        kind=kind,
+        provider_name=settings.provider_name if kind == "real" and settings else None,
+        attribution=last.attribution if last and kind == "real" else None,
+        source=last.source if last else None,
+        adjustment=last.adjustment if last else None,
+        last_date=last.date if last else None,
+        bars=[BarOut.model_validate(row) for row in rows],
+    )
+
+
+async def list_market_companies(
+    session: AsyncSession, market: str | None, kind: str | None, now: datetime | None = None
+) -> CompanyList:
+    settings = await repositories.market_data_settings(session)
+    now = now or datetime.now(UTC)
+    wanted = {name: kind or served_kind(settings, name, now) for name in CURRENCIES}
+    rows = await repositories.active_companies(session, market)
+    return CompanyList(
+        items=[
+            CompanyOut(
+                market=row.market,
+                symbol=row.symbol,
+                name=row.name,
+                exchange=row.exchange_label,
+                kind="sample" if row.is_sample else "real",
+            )
+            for row in rows
+            if row.is_sample == (wanted[row.market] == "sample")
+        ]
+    )

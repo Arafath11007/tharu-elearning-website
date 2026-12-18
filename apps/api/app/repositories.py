@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import Result, Row, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +12,9 @@ from app.models import (
     Enquiry,
     Faq,
     Lesson,
+    MarketBar,
+    MarketCompany,
+    MarketDataSettings,
     Milestone,
     Module,
     Profile,
@@ -139,6 +142,50 @@ async def give_up_old_alerts(session: AsyncSession, before: datetime) -> None:
 async def pending_alerts(session: AsyncSession) -> Sequence[int]:
     query = select(Enquiry.id).where(Enquiry.alert_status == "pending").order_by(Enquiry.id)
     return (await session.scalars(query)).all()
+
+
+async def market_bars(
+    session: AsyncSession, market: str, symbol: str, kind: str, until: date, limit: int
+) -> list[MarketBar]:
+    """The latest bars of one kind up to and including until, oldest first."""
+    query = (
+        select(MarketBar)
+        .where(
+            MarketBar.market == market,
+            MarketBar.symbol == symbol,
+            MarketBar.kind == kind,
+            MarketBar.date <= until,
+        )
+        .order_by(MarketBar.date.desc())
+        .limit(limit)
+    )
+    return list(reversed((await session.scalars(query)).all()))
+
+
+async def active_company_exists(
+    session: AsyncSession, market: str, symbol: str, is_sample: bool
+) -> bool:
+    query = select(MarketCompany.id).where(
+        MarketCompany.market == market,
+        MarketCompany.symbol == symbol,
+        MarketCompany.active,
+        MarketCompany.is_sample.is_(is_sample),
+    )
+    return await session.scalar(query) is not None
+
+
+async def active_companies(session: AsyncSession, market: str | None) -> Sequence[MarketCompany]:
+    query = select(MarketCompany).where(MarketCompany.active)
+    if market:
+        query = query.where(MarketCompany.market == market)
+    # "india" sorts before "us".
+    query = query.order_by(MarketCompany.market, MarketCompany.sort_order, MarketCompany.name)
+    return (await session.scalars(query)).all()
+
+
+async def market_data_settings(session: AsyncSession) -> MarketDataSettings | None:
+    query = select(MarketDataSettings).order_by(MarketDataSettings.id).limit(1)
+    return await session.scalar(query)
 
 
 async def database_answers(session: AsyncSession) -> None:

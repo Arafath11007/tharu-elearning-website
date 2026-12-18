@@ -17,6 +17,10 @@ Level = Literal["beginner", "intermediate", "all_levels"]
 Delivery = Literal["recorded", "live", "recorded_with_live"]
 MarketFilter = Literal["india", "us"]
 LevelFilter = Literal["beginner", "intermediate"]
+ChartSource = Literal["off", "tradingview", "own"]
+Currency = Literal["INR", "USD"]
+Adjustment = Literal["raw", "splits"]
+BarKind = Literal["sample", "real"]
 ClockTime = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 
 
@@ -113,10 +117,62 @@ class ProfileOut(Out):
     credentials: list[CredentialOut]
     testimonials: list[TestimonialOut]
     announcement: AnnouncementOut | None = Field(description="Null when there is no bar to show.")
-    market_chart_enabled: bool = Field(
-        description="False shows the practice chart on Home instead of the market chart."
+    market_chart_source: ChartSource = Field(
+        description="What Home shows: off is the practice chart, tradingview the TradingView "
+        "chart, own our chart from /market/bars."
     )
     site: SiteOut
+
+
+# Market chart
+
+
+class BarOut(Out):
+    date: date
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: int
+
+
+class CompanyOut(Out):
+    market: MarketFilter
+    symbol: str = Field(description="EXCHANGE:TICKER, the key for /market/bars.")
+    name: str
+    exchange: str = Field(description="The plain label to show, for example BSE or Nasdaq.")
+    kind: BarKind = Field(description="sample: an invented company. real: a listed one.")
+
+
+class CompanyList(Out):
+    items: list[CompanyOut]
+
+
+class MarketBars(Out):
+    market: MarketFilter
+    symbol: str
+    currency: Currency
+    kind: BarKind = Field(
+        description="Decided per market. sample: invented prices of an invented company, "
+        "label them as such."
+    )
+    source: str | None = Field(description="Where the bars came from. Null when bars is empty.")
+    provider_name: str | None = Field(
+        description="The licence holder, in real mode only, shown in the caption."
+    )
+    attribution: str | None = Field(
+        description="The credit line of the bars served, shown exactly as written. "
+        "Null for sample prices and when bars is empty."
+    )
+    adjustment: Adjustment | None = Field(
+        description="splits: adjusted for splits and bonus issues, not dividends. raw: as "
+        "traded. Null when bars is empty."
+    )
+    last_date: date | None = Field(description="The date of the last bar. Null when bars is empty.")
+    bars: list[BarOut] = Field(
+        description="Daily, oldest first, none newer than today minus 35 days in the market's "
+        "time zone."
+    )
 
 
 # Courses and questions

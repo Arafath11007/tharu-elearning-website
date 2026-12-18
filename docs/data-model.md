@@ -26,11 +26,11 @@ Every **content** table (`profiles`, `site_settings`, `courses`, `modules`, `les
 
 ## `profiles`
 
-`name`, `headline`, `short_bio`, `story`, `vision`, `mission` (`text`), `years_trading` (`smallint`), `photo_url`, `photo_alt` (`text`, nullable), `photo_is_placeholder` (`boolean`), `approach`, `markets`, `class_steps` (`jsonb`), `announcement_text`, `announcement_link_label`, `announcement_link_path` (`text`, nullable; check: label and path are both set or both null), `market_chart_enabled` (`boolean`, default `false`).
+`name`, `headline`, `short_bio`, `story`, `vision`, `mission` (`text`), `years_trading` (`smallint`), `photo_url`, `photo_alt` (`text`, nullable), `photo_is_placeholder` (`boolean`), `approach`, `markets`, `class_steps` (`jsonb`), `announcement_text`, `announcement_link_label`, `announcement_link_path` (`text`, nullable; check: label and path are both set or both null), `market_chart_source` (`text`, `off`, `tradingview` or `own`, default `off`).
 
 A blank `announcement_text` hides the bar and keeps the link for next time. The admin checks the lengths and the path.
 
-`market_chart_enabled` stays `false` in production until the lawyer clears the market chart. The seed leaves it `false` too.
+`market_chart_source` stays `off` in production until the lawyer clears the market chart. The seed leaves it `off` too.
 
 The `jsonb` lists are short, always read together with the profile and never queried alone. Pydantic checks their shape on read. The API serves the first published profile.
 
@@ -89,10 +89,29 @@ Not content, so it has no slug, status or sort order.
 
 Every foreign key has an index.
 
+## `market_companies`
+
+The companies in the market chart's picker, edited in the admin under "Chart companies". Not content: `active` instead of `status`, and no slug.
+
+`id`, `market` (`text`, check: `india`, `us`), `symbol` (`text`, `EXCHANGE:TICKER` as TradingView writes it), `name`, `isin` (`text`, nullable; the admin checks the format and check digit), `exchange_label` (`text`, shown), `sort_order` (`integer`), `active` (`boolean`, default `true`), `is_sample` (`boolean`, default `false`; check: true exactly when the symbol starts `SAMPLE:`, and then no ISIN), `created_at`, `updated_at`. Unique on `market`, `symbol`. Companies are hidden, never deleted, so their prices stay.
+
+## `market_data_settings`
+
+One row, edited in the admin under "Market data".
+
+`id`, `data_mode` (`text`, check: `sample`, `real`, default `sample`), `provider_name`, `attribution`, `licence_reference` (`text`, nullable), `licence_confirmed` (`boolean`, default `false`), `licence_expires_on` (`date`, nullable), `licence_india`, `licence_us` (`boolean`, default `false`), `licence_confirmed_by` (`text`, nullable, the admin login), `licence_confirmed_at` (`timestamptz`, nullable), `provider_kind` (`text`, check: `file_upload`, `twelve_data`, `massive`, default `file_upload`), `api_key` (`text`, nullable; secret, never returned or shown), `last_fetch_at` (`timestamptz`, nullable), `last_fetch_result` (`text`, nullable), `created_at`, `updated_at`. Check: `real` needs the provider name, attribution, licence reference, end date, at least one market, and the confirmation with who and when. The API serves real prices for a market only while the end date has not passed and that market is ticked.
+
+## `market_bars`
+
+Daily prices for our own market chart. Not content: no `slug`, `status` or `sort_order`. Loaded by the seed (sample), `python -m app.market_import`, the admin's CSV upload and `python -m app.market_fetch` (real).
+
+`id`, `market` (`text`, check: `india`, `us`), `symbol` (`text`, a company's symbol), `kind` (`text`, check: `sample`, `real`, default `real`), `date` (`date`, the exchange's trading day), `open`, `high`, `low`, `close` (`numeric(14,4)`, in INR or USD by market; check: low above 0 and high and low contain open and close), `volume` (`bigint`, not below 0), `source` (`text`), `attribution` (`text`, nullable: the credit line of the upload or fetch; null for sample bars), `adjustment` (`text`, check: `raw`, `splits`, default `splits`), `created_at`, `updated_at`. Unique on `market`, `symbol`, `kind`, `date`; loading a day again replaces it. Per symbol and kind there is one source and one adjustment. The API serves only the kind that matches `data_mode`, and never a bar newer than today minus 35 days in the market's time zone.
+
 ## Seed
 
 - `market-foundations` (India), `reading-price-action` (both), `risk-and-position-sizing` (both), `us-stocks-from-india` (US), in that path order.
 - Each row is inserted only if its slug is missing. Running the seed again never overwrites an edit.
+- Market: the 44 real companies of `apps/web/lib/companies.ts` (as of 18 December 2026) go in only while there are no real ones, so a company removed by hand does not come back. Eight invented sample companies (`SAMPLE:A` to `D` per market) go in while there are none; each without sample prices gets 260 weekdays of invented ones around a round base price, deterministic per symbol, ending 36 days before the seed runs. The settings row starts in `sample` mode. This part runs on every start, also on a site that already has content.
 - Facts on remittance, tax and currency that need checking are listed in `docs/content-to-verify.md`.
 
 ## Room for later

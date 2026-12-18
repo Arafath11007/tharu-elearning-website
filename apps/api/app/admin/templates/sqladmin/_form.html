@@ -6,7 +6,13 @@
   {% else %}
   <label class="form-label" for="{{ field.id }}">{{ field.label.text }}{% if not field.flags.required and field.flags.optional %} (optional){% endif %}</label>
   {% set extra = {"aria-invalid": "true"} if field.errors else {} %}
+  {% if field.name in (locked or ()) %}
+  {# Shown but fixed. A disabled select sends nothing, so its value goes in a hidden input. #}
+  {% if field.type == "SelectField" %}{{ field(disabled=true) }}<input type="hidden" name="{{ field.name }}" value="{{ field.data or "" }}">{% else %}{{ field(readonly=true) }}{% endif %}
+  <small class="help">{{ locked_note }}</small>
+  {% else %}
   {{ field(current=obj[field.name], **extra) if field.type == "UploadField" and obj else field(**extra) }}
+  {% endif %}
   {% endif %}
   {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
   {% if field.description %}<small class="help">{{ field.description }}</small>{% endif %}

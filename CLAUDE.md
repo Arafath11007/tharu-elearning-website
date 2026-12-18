@@ -30,4 +30,4 @@ API tests need `docker compose up -d db`. Browser tests are in `e2e`.
 
 ## Team
 
-Agents are in `.claude/agents`: `project-manager`, `strategist`, `ui-ux-engineer`, `frontend-developer`, `backend-developer`, `tester`. A visible change goes back to `ui-ux-engineer` (look and use) and `strategist` (message) before release. `tester` reports and never fixes feature code.
+Agents are in `.claude/agents`: `project-manager`, `strategist`, `ui-ux-engineer`, `frontend-developer`, `backend-developer`, `tester`, `trading-expert` (market data, licences and market rules). A visible change goes back to `ui-ux-engineer` (look and use) and `strategist` (message) before release. `tester` reports and never fixes feature code.

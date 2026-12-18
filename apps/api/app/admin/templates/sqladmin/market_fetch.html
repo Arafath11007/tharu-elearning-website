@@ -1,0 +1,20 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+<div class="col-12">
+  <div class="card">
+    <div class="card-body">
+      {% if started %}
+      <h2>Fetching has started</h2>
+      <p>It runs on the server and can take several minutes. Open "Market data" again later to see the result.</p>
+      {% elif fetch_running %}
+      <h2>A fetch is already running</h2>
+      <p>Open "Market data" again in a few minutes to see the result.</p>
+      {% else %}
+      <h2>Nothing was fetched</h2>
+      <div class="alert alert-danger" role="alert"><div>{{ fetch_refusal }}</div></div>
+      {% endif %}
+      <a class="btn" href="{{ url_for('admin:list', identity='market-data-settings') }}">Back to Market data</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
