@@ -403,7 +403,7 @@ class MarketDataSettings(Base):
     licence_reference: Mapped[str | None]
     licence_confirmed: Mapped[bool] = mapped_column(server_default="false")
     provider_kind: Mapped[str] = mapped_column(server_default="file_upload")
-    # Secret. Never returned by the API, never shown in the admin, never logged.
+    # Secret, encrypted with app.key_box. Never returned by the API, shown or logged.
     api_key: Mapped[str | None]
     last_fetch_at: Mapped[datetime | None]
     last_fetch_result: Mapped[str | None]

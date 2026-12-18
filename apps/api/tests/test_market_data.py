@@ -13,10 +13,11 @@ import pytest
 from alembic import command
 from fastapi import FastAPI
 from httpx import AsyncClient
+from pydantic import SecretStr
 from sqlalchemy import delete, func, make_url, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from app import market_fetch, services
+from app import key_box, market_fetch, services
 from app.admin.views import FETCHES, isin_is_valid
 from app.models import MarketBar, MarketCompany, MarketDataSettings
 from app.seed.market import SAMPLE_SOURCE, companies, sample_bars, seed_market
@@ -25,6 +26,8 @@ from tests.test_admin import edit, form_values
 
 NOW = datetime(2026, 12, 18, 12, tzinfo=UTC)
 KEY = "secret-key-123"
+SECRET = "s" * 32  # the test settings' SECRET_KEY
+SEALED = key_box.encrypt(KEY, SECRET)
 LICENCE = {
     "data_mode": "real",
     "provider_name": "Example Data Ltd",
@@ -190,7 +193,7 @@ async def test_database_refuses_real_mode_without_the_licence(market: AsyncSessi
 async def test_no_api_response_contains_the_api_key(
     client: AsyncClient, market: AsyncSession, seeded: AsyncSession
 ) -> None:
-    await set_settings(market, **LICENCE, api_key=KEY)
+    await set_settings(market, **LICENCE, api_key=SEALED)
     paths = [
         "/api/v1/profile",
         "/api/v1/market/companies",
@@ -338,11 +341,13 @@ async def test_api_key_is_write_only_in_the_admin(
     page = (await admin.get(f"/admin/{path}")).text
     assert KEY not in page and "a key is saved" in page
     assert 'type="password"' in page
-    assert (await settings_row(market)).api_key == KEY
+    stored = (await settings_row(market)).api_key
+    assert stored is not None and KEY not in stored
+    assert key_box.decrypt(stored, SECRET) == KEY
 
     assert (await edit(admin, path)).status_code == 302  # left empty: kept
     await market.refresh(await settings_row(market))
-    assert (await settings_row(market)).api_key == KEY
+    assert (await settings_row(market)).api_key == stored
     for page_path in ("market-data-settings/list", "market-data-settings/edit/1"):
         assert KEY not in (await admin.get(f"/admin/{page_path}")).text
 
@@ -484,20 +489,46 @@ async def test_fetch_runs_only_in_real_mode_with_a_confirmed_licence_and_key(
     market: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seen = mock_client(monkeypatch, twelve_data_answer)
-    result = await market_fetch.fetch(market, now=NOW, sleep=no_sleep)
+    result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
     assert result == "Fetching runs only in real data mode."
     await set_settings(market, **LICENCE)
-    assert "Choose Twelve Data or Massive" in await market_fetch.fetch(market, now=NOW)
+    assert "Choose Twelve Data or Massive" in await market_fetch.fetch(
+        market, secret=SECRET, now=NOW
+    )
     await set_settings(market, provider_kind="twelve_data")
-    assert await market_fetch.fetch(market, now=NOW) == "Save the provider's API key first."
+    assert (
+        await market_fetch.fetch(market, secret=SECRET, now=NOW)
+        == "Save the provider's API key first."
+    )
     assert seen == []
     assert (await settings_row(market)).last_fetch_at is None
+
+
+def test_key_box_round_trip_and_wrong_secret() -> None:
+    sealed = key_box.encrypt(KEY, SECRET)
+    assert sealed != KEY and KEY not in sealed
+    assert sealed != key_box.encrypt(KEY, SECRET)  # a fresh token each time
+    assert key_box.decrypt(sealed, SECRET) == KEY
+    assert key_box.decrypt(sealed, "another-secret-of-32-characters!") is None
+    assert key_box.decrypt(KEY, SECRET) is None  # a plain key is not a token
+
+
+async def test_fetch_with_a_key_saved_under_another_secret_says_so(
+    market: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = key_box.encrypt(KEY, "the-secret-before-it-was-changed")
+    await set_settings(market, **LICENCE, provider_kind="twelve_data", api_key=old)
+    seen = mock_client(monkeypatch, twelve_data_answer)
+    result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
+    assert result == "The saved API key can't be read; enter it again."
+    assert (await settings_row(market)).last_fetch_result == result
+    assert seen == []
 
 
 async def test_twelve_data_fetch_maps_symbols_and_saves_the_result(
     market: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await set_settings(market, **LICENCE, provider_kind="twelve_data", api_key=KEY)
+    await set_settings(market, **LICENCE, provider_kind="twelve_data", api_key=SEALED)
     await only(market, "BSE:RELIANCE", "NASDAQ:AAPL", "BSE:BAJFINANCE")
     seen = mock_client(monkeypatch, twelve_data_answer)
     pauses: list[float] = []
@@ -505,7 +536,7 @@ async def test_twelve_data_fetch_maps_symbols_and_saves_the_result(
     async def sleep(seconds: float) -> None:
         pauses.append(seconds)
 
-    result = await market_fetch.fetch(market, now=NOW, sleep=sleep)
+    result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=sleep)
     assert result == "Twelve Data: 6 days for 3 companies."
     assert pauses == [8.0, 8.0]
     params = {request.url.params.get("isin") or request.url.params["symbol"]: request.url.params
@@ -522,7 +553,7 @@ async def test_twelve_data_fetch_maps_symbols_and_saves_the_result(
 
     # The next fetch asks only for the days after the last one stored.
     seen.clear()
-    await market_fetch.fetch(market, now=NOW, sleep=no_sleep)
+    await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
     assert {request.url.params["start_date"] for request in seen} == {"2026-01-07"}
 
 
@@ -558,10 +589,10 @@ async def test_twelve_data_fetch_maps_symbols_and_saves_the_result(
 async def test_fetch_problems_are_saved_in_plain_words(
     market: AsyncSession, monkeypatch: pytest.MonkeyPatch, answer: httpx.Response, expected: str
 ) -> None:
-    await set_settings(market, **LICENCE, provider_kind="twelve_data", api_key=KEY)
+    await set_settings(market, **LICENCE, provider_kind="twelve_data", api_key=SEALED)
     await only(market, "NASDAQ:AAPL", "NASDAQ:MSFT")
     seen = mock_client(monkeypatch, lambda request: answer)
-    result = await market_fetch.fetch(market, now=NOW, sleep=no_sleep)
+    result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
     assert "Problems: Apple: " in result and expected in result
     assert KEY not in result
     assert (await settings_row(market)).last_fetch_result == result
@@ -573,14 +604,14 @@ async def test_fetch_problems_are_saved_in_plain_words(
 async def test_fetch_timeout_is_a_plain_error(
     market: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await set_settings(market, **LICENCE, provider_kind="massive", api_key=KEY)
+    await set_settings(market, **LICENCE, provider_kind="massive", api_key=SEALED)
     await only(market, "NASDAQ:AAPL")
 
     def slow(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("slow", request=request)
 
     mock_client(monkeypatch, slow)
-    result = await market_fetch.fetch(market, now=NOW, sleep=no_sleep)
+    result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
     assert result == (
         "Massive: 0 days for 1 companies. Problems: Apple: The provider did not answer "
         "within 20 seconds"
@@ -590,7 +621,7 @@ async def test_fetch_timeout_is_a_plain_error(
 async def test_massive_fetch_follows_pages_and_skips_india(
     market: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await set_settings(market, **LICENCE, provider_kind="massive", api_key=KEY)
+    await set_settings(market, **LICENCE, provider_kind="massive", api_key=SEALED)
     await only(market, "NASDAQ:AAPL", "BSE:TCS")
     # 5 Jan 2026 00:00 in New York is 05:00 UTC.
     start = int(datetime(2026, 1, 5, 5, tzinfo=UTC).timestamp() * 1000)
@@ -609,7 +640,7 @@ async def test_massive_fetch_follows_pages_and_skips_india(
         return httpx.Response(200, json={"status": "OK", "results": results, "next_url": next_url})
 
     mock_client(monkeypatch, answer)
-    result = await market_fetch.fetch(market, now=NOW, sleep=no_sleep)
+    result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
     assert result == (
         "Massive: 2 days for 2 companies. Problems: Tata Consultancy Services: "
         "Massive has US prices only"
@@ -630,7 +661,7 @@ async def test_fetch_now_button_runs_the_fetch_in_the_background(
     refused = await admin.post("/admin/market-data-settings/action/fetch-now")
     assert "Nothing was fetched" in refused.text
 
-    await set_settings(market, **LICENCE, provider_kind="twelve_data", api_key=KEY)
+    await set_settings(market, **LICENCE, provider_kind="twelve_data", api_key=SEALED)
     await only(market, "NASDAQ:AAPL")
     mock_client(monkeypatch, twelve_data_answer)
     assert "Fetch now" in (await admin.get("/admin/market-data-settings/edit/1")).text
@@ -650,10 +681,11 @@ async def test_fetch_command(
 
     class Settings:
         database_url = Url()
+        secret_key = SecretStr(SECRET)
 
     monkeypatch.setattr(market_fetch, "get_settings", lambda: Settings())
     monkeypatch.setattr(asyncio, "sleep", no_sleep)
-    await set_settings(market, **LICENCE, provider_kind="twelve_data", api_key=KEY)
+    await set_settings(market, **LICENCE, provider_kind="twelve_data", api_key=SEALED)
     mock_client(monkeypatch, twelve_data_answer)
     code = await asyncio.to_thread(market_fetch.main, ["--market", "us", "--symbol", "NASDAQ:AAPL"])
     assert code == 0
@@ -661,6 +693,37 @@ async def test_fetch_command(
 
 
 # Migration
+
+
+def test_migration_0009_encrypts_a_plain_key_and_goes_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = make_url(DATABASE_URL).set(database="edufex_key_migration_test")
+    address = url.render_as_string(hide_password=False)
+    config = alembic_config(address)
+    monkeypatch.setenv("SECRET_KEY", SECRET)
+
+    async def sql(query: str) -> Any:
+        engine = create_async_engine(address)
+        async with engine.begin() as connection:
+            result = await connection.execute(text(query))
+            rows = result.all() if result.returns_rows else None
+        await engine.dispose()
+        return rows
+
+    asyncio.run(recreate_database(address))
+    command.upgrade(config, "0008")
+    asyncio.run(sql(f"INSERT INTO market_data_settings (api_key) VALUES ('{KEY}')"))
+    command.upgrade(config, "head")
+    [(stored,)] = asyncio.run(sql("SELECT api_key FROM market_data_settings"))
+    assert stored != KEY and key_box.decrypt(stored, SECRET) == KEY
+    command.upgrade(config, "head")  # nothing left to do
+    command.downgrade(config, "0008")
+    assert asyncio.run(sql("SELECT api_key FROM market_data_settings")) == [(KEY,)]
+    command.upgrade(config, "head")
+    monkeypatch.setenv("SECRET_KEY", "another-secret-of-32-characters!")
+    command.downgrade(config, "0008")  # unreadable under the new secret: dropped
+    assert asyncio.run(sql("SELECT api_key FROM market_data_settings")) == [(None,)]
 
 
 def test_migration_0008_goes_down_with_sample_bars_and_up_again() -> None:

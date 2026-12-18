@@ -31,6 +31,7 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app import key_box
 from app.config import get_settings
 from app.db import make_engine
 from app.market_import import Bar, LoadError, check_bar, load
@@ -43,6 +44,7 @@ FIRST_FETCH = timedelta(days=3 * 366)  # history the first time a company is fet
 NEW_YORK = ZoneInfo("America/New_York")
 MIC_CODES = {"BSE": "XBOM", "NSE": "XNSE", "NASDAQ": "XNAS", "NYSE": "XNYS"}
 
+UNREADABLE_KEY = "The saved API key can't be read; enter it again."
 REFUSED = "The provider refused the API key, or the plan does not include this"
 
 Sleep = Callable[[float], Awaitable[None]]
@@ -224,6 +226,7 @@ def refusal(settings: MarketDataSettings | None) -> str | None:
 async def fetch(
     session: AsyncSession,
     *,
+    secret: str,
     market: str | None = None,
     symbol: str | None = None,
     now: datetime | None = None,
@@ -244,7 +247,9 @@ async def fetch(
         Company(row.market, row.symbol, row.name, row.isin) for row in await session.scalars(query)
     ]
     provider_name = settings.provider_name or ""
-    key = settings.api_key or ""
+    key = key_box.decrypt(settings.api_key or "", secret)
+    if key is None:
+        return await save_result(session, now, UNREADABLE_KEY)
     kind = settings.provider_kind
 
     loaded, problems, warnings = 0, [], 0
@@ -290,12 +295,16 @@ async def fetch(
             result += f" And {len(problems) - 10} more."
     if not targets:
         result = "No active company matched, so nothing was fetched."
+    logger.info("Market fetch finished: %d days, %d problems", loaded, len(problems))
+    return await save_result(session, now, result)
+
+
+async def save_result(session: AsyncSession, now: datetime, result: str) -> str:
     settings = await session.scalar(select(MarketDataSettings).order_by(MarketDataSettings.id))
     assert settings is not None
     settings.last_fetch_at = now
     settings.last_fetch_result = result
     await session.commit()
-    logger.info("Market fetch finished: %d days, %d problems", loaded, len(problems))
     return result
 
 
@@ -303,7 +312,8 @@ async def run(market: str | None, symbol: str | None) -> str:
     engine = make_engine(get_settings().database_url.get_secret_value())
     try:
         async with async_sessionmaker(engine, expire_on_commit=False)() as session:
-            return await fetch(session, market=market, symbol=symbol)
+            secret = get_settings().secret_key.get_secret_value()
+            return await fetch(session, market=market, symbol=symbol, secret=secret)
     finally:
         await engine.dispose()
 
@@ -315,7 +325,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     result = asyncio.run(run(args.market, args.symbol))
     print(result)
-    return 0 if result and "Problems:" not in result and "runs only" not in result else 1
+    return 0 if "days for" in result and "Problems:" not in result else 1
 
 
 if __name__ == "__main__":

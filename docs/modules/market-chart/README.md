@@ -65,7 +65,7 @@ uv run python -m app.market_import csv FILE --market india --symbol BSE:TCS --so
 
 ### 2. A provider's API
 
-In "Market data", choose Twelve Data or Massive, paste the API key and save. The key is write-only: it is never shown again, not returned by any API and not logged; leave the box empty to keep it, type `REMOVE` to delete it. Then press "Fetch now", or run the command. A fetch runs only in real mode with the licence ticked and a key saved. It asks for each active company's days after its last stored real bar (three years the first time), stores them as real prices with the provider name as the source, and saves the date and the result, shown on the page. A problem with one company is listed and the rest go on; reaching the provider's request limit stops the run. Requests time out after 20 seconds.
+In "Market data", choose Twelve Data or Massive, paste the API key and save. The key is stored encrypted with a key derived from `SECRET_KEY`; if `SECRET_KEY` changes, the fetch says "The saved API key can't be read; enter it again". It is write-only: it is never shown again, not returned by any API and not logged; leave the box empty to keep it, type `REMOVE` to delete it. Then press "Fetch now", or run the command. A fetch runs only in real mode with the licence ticked and a key saved. It asks for each active company's days after its last stored real bar (three years the first time), stores them as real prices with the provider name as the source, and saves the date and the result, shown on the page. A problem with one company is listed and the rest go on; reaching the provider's request limit stops the run. Requests time out after 20 seconds.
 
 ```
 docker compose exec api python -m app.market_fetch                     # every active company
@@ -96,14 +96,16 @@ The command exits with 1 when the fetch was refused or had problems, so cron's m
 
 | Part | Files |
 |---|---|
-| Setting | `apps/api/app/models.py` (profile `market_chart_source`), migration `0005`, admin `apps/api/app/admin/views.py` |
-| Prices | migrations `0006` (`market_bars`) and `0007` (`adjustment`), `schemas.py`, `routers`, `services.py` (`BAR_AGE`, `latest_bar_date`), `repositories`, `market_import.py`, migration `0008` (`market_companies`, `market_data_settings`, `kind`), `market_fetch.py`, `seed/market.py`, `seed/companies.json`, admin `views.py` (`MarketCompanyAdmin`, `MarketDataAdmin`) |
-| Website | `apps/web/components/market-desk.tsx` (picker, Move/Done, fallback, focus), `market-chart.tsx` (provider interface, `chart(source, props)`), `tradingview-chart.tsx`, `own-chart.tsx`, `company-picker.tsx`, `apps/web/lib/companies.ts` |
-| Tests | `apps/api/tests/test_market.py`, `apps/web/tests/market-desk.test.tsx`, `e2e/tests/market-chart.spec.ts` (all three sources) |
+| Setting | `apps/api/app/models.py` (profile `market_chart_source`), migration `0005`, admin `apps/api/app/admin/views.py` (`ProfileAdmin`) |
+| Companies | Admin "Market chart" → "Chart companies" (`MarketCompanyAdmin` in `apps/api/app/admin/views.py`), table `market_companies` (migration `0008`), `GET /api/v1/market/companies`, first list from `apps/api/app/seed/companies.json` |
+| Market data | Admin "Market chart" → "Market data" (`MarketDataAdmin`), table `market_data_settings` (migration `0008`), API key encrypted by `apps/api/app/key_box.py` (migration `0009`) |
+| Prices | migrations `0006` (`market_bars`), `0007` (`adjustment`) and `0008` (`kind`), `schemas.py`, `routers.py`, `services.py` (`BAR_AGE`, `latest_bar_date`), `repositories.py`, `market_import.py` (CSV and the shared `load()` rules), `market_fetch.py` (Twelve Data, Massive), `seed/market.py` (sample prices), the CSV upload on each company's admin page |
+| Website | `apps/web/components/market-desk.tsx` (picker, Move/Done, fallback, focus), `market-chart.tsx` (provider interface, `chart(source, props)`), `tradingview-chart.tsx`, `own-chart.tsx`, `company-picker.tsx`; the companies come from `/api/v1/market/companies` |
+| Tests | `apps/api/tests/test_market.py`, `apps/api/tests/test_market_data.py`, `apps/web/tests/market-desk.test.tsx`, `e2e/tests/market-chart.spec.ts` (all three sources) |
 
 ## How to…
 
-- **Add a company:** in the admin, "Chart companies" → "New". Check that TradingView opens the symbol. It gets sample prices on the next restart; load real ones as above.
+- **Add a company:** in the admin, "Market chart" → "Chart companies" → "New". Not in code: `apps/web/lib/companies.ts` is no longer the list. Fill in the name, market, symbol (`EXCHANGE:TICKER` as TradingView writes it, for example `NSE:HDFCLIFE`, with `&` written `_`), the exchange name to show and the ISIN, then save; the website refreshes. Check that the TradingView chart opens the symbol. The company gets sample prices on the next API restart; load real ones by CSV upload on its page or by "Fetch now". To remove a company, untick "Show in the company list"; companies are never deleted, so their prices stay.
 - **Add a provider (another chart):** write a component with the props in `market-chart.tsx` and add it to `chart()`. Add a choice to the setting through a migration and the contract. The picker, Move/Done, fallback and focus handling in `market-desk.tsx` stay as they are.
 - **Switch for a presentation:** open the admin, choose the source and save. Switch back to `off` afterwards if this is the production database.
 

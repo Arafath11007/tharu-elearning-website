@@ -17,7 +17,7 @@ from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 from wtforms import DateField, PasswordField, SelectField, TimeField
 
-from app import market_fetch
+from app import key_box, market_fetch
 from app.admin.base import STATUS_CHOICES, ContentView, choice_label, entry_title, short
 from app.admin.fields import LinesField, RowsField, UploadField, WeekdaysField
 from app.alerts import Alerts, ascii_address
@@ -1038,7 +1038,7 @@ class MarketDataAdmin(ContentView, model=MarketDataSettings):
         if key == REMOVE_KEY:
             data["api_key"] = None
         elif key:
-            data["api_key"] = key
+            data["api_key"] = key_box.encrypt(key, request.app.state.secret_key.get_secret_value())
 
     def check(self, data: dict[str, Any]) -> dict[str, str]:
         if data.get("data_mode") != "real":
@@ -1087,7 +1087,8 @@ class MarketDataAdmin(ContentView, model=MarketDataSettings):
         context = await self.edit_context(request)
         started = False
         if not context["fetch_refusal"] and not context["fetch_running"]:
-            FETCHES["running"] = asyncio.create_task(run_fetch(self.session_maker))
+            secret = request.app.state.secret_key.get_secret_value()
+            FETCHES["running"] = asyncio.create_task(run_fetch(self.session_maker, secret))
             started = True
         response: Response = await request.app.state.templates.TemplateResponse(
             request, "sqladmin/market_fetch.html", context | {"started": started}
@@ -1099,10 +1100,10 @@ FETCHES: dict[str, "asyncio.Task[None]"] = {}
 """The fetch started from the admin, so a second click does not start another."""
 
 
-async def run_fetch(sessions: Any) -> None:
+async def run_fetch(sessions: Any, secret: str) -> None:
     try:
         async with sessions() as session:
-            await market_fetch.fetch(session)
+            await market_fetch.fetch(session, secret=secret)
     except Exception as error:
         logger.error("Market fetch failed: %s", type(error).__name__)
 
