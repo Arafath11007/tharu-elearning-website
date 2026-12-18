@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import re
 from datetime import datetime
 from typing import Any
@@ -10,13 +12,16 @@ from sqladmin.filters import ForeignKeyFilter, StaticValuesFilter
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
+from starlette.datastructures import UploadFile
 from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
-from wtforms import DateField, SelectField, TimeField
+from wtforms import DateField, PasswordField, SelectField, TimeField
 
-from app.admin.base import STATUS_CHOICES, ContentView, choice_label, entry_title
+from app import market_fetch
+from app.admin.base import STATUS_CHOICES, ContentView, choice_label, entry_title, short
 from app.admin.fields import LinesField, RowsField, UploadField, WeekdaysField
 from app.alerts import Alerts, ascii_address
+from app.market_import import LoadError, decode_csv, load, parse_csv
 from app.media import STAND_IN
 from app.models import (
     PUBLISHED,
@@ -25,6 +30,8 @@ from app.models import (
     Enquiry,
     Faq,
     Lesson,
+    MarketCompany,
+    MarketDataSettings,
     Milestone,
     Module,
     Profile,
@@ -32,6 +39,8 @@ from app.models import (
     SiteSettings,
     Testimonial,
 )
+
+logger = logging.getLogger("edufex")
 
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 INDIA = ZoneInfo("Asia/Kolkata")
@@ -765,6 +774,339 @@ class EnquiryAdmin(ModelView, model=Enquiry):
         Flash.success(request, "Removed the enquiry.")
 
 
+# Market chart
+
+
+ISIN = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
+SYMBOL = re.compile(r"(BSE|NSE|NASDAQ|NYSE):[A-Z0-9][A-Z0-9_.&-]{0,19}")
+EXCHANGE_MARKETS = {"BSE": "india", "NSE": "india", "NASDAQ": "us", "NYSE": "us"}
+BAR_MARKET_CHOICES = {"india": "India", "us": "US"}
+DATA_MODE_CHOICES = {
+    "sample": "Sample prices (invented, labelled as samples)",
+    "real": "Real prices (needs a data licence)",
+}
+PROVIDER_CHOICES = {
+    "file_upload": "I upload CSV files myself",
+    "twelve_data": "Twelve Data (the site fetches prices)",
+    "massive": "Massive, formerly Polygon (the site fetches US prices)",
+}
+REMOVE_KEY = "REMOVE"
+CSV_LIMIT = 5 * 1024 * 1024
+
+
+def isin_is_valid(isin: str) -> bool:
+    """Format and check digit (ISO 6166)."""
+    if not ISIN.fullmatch(isin):
+        return False
+    digits = "".join(str(int(char, 36)) for char in isin)
+    total = 0
+    for position, digit in enumerate(reversed(digits)):
+        value = int(digit) * (2 if position % 2 else 1)
+        total += value - 9 if value > 9 else value
+    return total % 10 == 0
+
+
+class MarketCompanyAdmin(ContentView, model=MarketCompany):
+    name = "Chart company"
+    name_plural = "Chart companies"
+    category = "Market chart"
+    icon = "fa-solid fa-building"
+    can_delete = False
+    has_slug = False
+    title_field = "name"
+    column_list = ["name", "symbol", "market", "active", "sort_order"]
+    column_labels = {"active": "Shown"}
+    column_searchable_list = ["name", "symbol"]
+    sections = {
+        "Company": ["name", "market", "symbol", "exchange_label", "isin"],
+        "In the list": ["active", "sort_order"],
+    }
+    labels = {
+        "name": "Company name",
+        "market": "Market",
+        "symbol": "Chart symbol",
+        "exchange_label": "Exchange name shown",
+        "isin": "ISIN",
+        "active": "Show in the company list",
+    }
+    help = {
+        "name": "As visitors know it, for example Reliance Industries.",
+        "symbol": "Exchange, a colon, then the ticker, in capitals: for example BSE:RELIANCE, "
+        "NASDAQ:AAPL or NYSE:KO. It must be the symbol TradingView uses, because the "
+        "TradingView chart opens it too. Write & as _ , for example BSE:M_M for M&M.",
+        "exchange_label": "Shown next to the name, for example BSE, Nasdaq or NYSE.",
+        "isin": "12 characters, for example INE002A01018. It is printed on the exchange's page "
+        "for the company. Prices are matched through it, so check it twice. "
+        "Leave it empty if you do not know it yet.",
+        "active": "Not ticked: the company is hidden from the list and its chart. Its prices "
+        "are kept, so you can show it again later. Companies are never deleted.",
+    }
+    choices = {"market": BAR_MARKET_CHOICES}
+    edit_template = "sqladmin/market_company_edit.html"
+    column_formatters = {"market": choice_label(BAR_MARKET_CHOICES)}  # noqa: RUF012
+
+    async def on_model_change(
+        self,
+        data: dict[str, Any],
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
+    ) -> None:
+        for name in ("symbol", "isin"):
+            if isinstance(data.get(name), str):
+                data[name] = data[name].strip().upper().replace(" ", "")
+        await super().on_model_change(data, model, is_created, request, session)
+
+    def check(self, data: dict[str, Any]) -> dict[str, str]:
+        errors = {}
+        symbol = data.get("symbol") or ""
+        if symbol and not SYMBOL.fullmatch(symbol):
+            errors["symbol"] = (
+                "Write it like BSE:RELIANCE or NASDAQ:AAPL: BSE, NSE, NASDAQ or NYSE, a colon, then the ticker."
+            )
+        elif symbol and EXCHANGE_MARKETS[symbol.split(":")[0]] != data.get("market"):
+            errors["symbol"] = (
+                "BSE and NSE companies belong to India, NASDAQ and NYSE ones to the US. Change the market or the symbol."
+            )
+        isin = data.get("isin")
+        if isin and not isin_is_valid(isin):
+            errors["isin"] = (
+                "This is not a valid ISIN: it has 12 characters, like INE002A01018, and the last one is a check digit. Copy it again from the exchange's page."
+            )
+        elif isin and data.get("market") == "india" and not isin.startswith("IN"):
+            errors["isin"] = "Indian ISINs start with IN."
+        return errors
+
+    async def _saved_message(self, model: Any, session: AsyncSession) -> tuple[bool, str]:
+        title = f'"{short(model.name)}"'
+        if model.active:
+            return True, f"Saved. {title} is in the chart's company list."
+        return False, f"Saved. {title} is hidden from the company list."
+
+    async def insert_model(self, request: Request, data: dict[str, Any]) -> Any:
+        try:
+            return await super().insert_model(request, data)
+        except ModelValidationError as error:
+            raise ModelValidationError(
+                "This could not be saved. Is this symbol already in the list for this market?"
+            ) from error
+
+    async def edit_context(self, request: Request) -> dict[str, Any]:
+        return {"adjustment_choices": ADJUSTMENT_CHOICES}
+
+    @action(
+        "upload-prices",
+        method="POST",
+        include_in_schema=False,
+        add_in_list=False,
+        add_in_detail=False,
+    )
+    async def upload_prices(self, request: Request) -> Response:
+        pk = request.query_params.get("pks", "")
+        async with self.session_maker() as session:
+            company = await session.get(MarketCompany, int(pk)) if pk.isdigit() else None
+            context: dict[str, Any] = {
+                # Copied: saving the prices commits, which expires the row.
+                "company": {"id": company.id, "name": company.name} if company else None,
+                "warnings": [],
+                "count": 0,
+                "problem": None,
+            }
+            if company is None:
+                context["problem"] = "This company was not found. Open it from the list again."
+            else:
+                context["problem"] = await self._load_upload(request, session, company, context)
+        response: Response = await request.app.state.templates.TemplateResponse(
+            request,
+            "sqladmin/market_upload.html",
+            context,
+            status_code=200 if not context["problem"] else 400,
+        )
+        return response
+
+    async def _load_upload(
+        self,
+        request: Request,
+        session: AsyncSession,
+        company: MarketCompany,
+        context: dict[str, Any],
+    ) -> str | None:
+        form = await request.form()
+        upload = form.get("file")
+        source = str(form.get("source") or "").strip()
+        adjustment = str(form.get("adjustment") or "splits")
+        replace = form.get("replace") == "y"
+        if not isinstance(upload, UploadFile) or not upload.filename:
+            return "Choose a CSV file first."
+        if not source:
+            return "Fill in where the prices came from."
+        if adjustment not in ADJUSTMENT_CHOICES:
+            return "Choose how the prices are adjusted."
+        content = await upload.read(CSV_LIMIT + 1)
+        if len(content) > CSV_LIMIT:
+            return "The file is larger than 5 MB. Split it into smaller files."
+        name = "The file"
+        market, symbol = company.market, company.symbol
+        try:
+            text = decode_csv(content, name)
+            bars = parse_csv(text, name)
+            if not bars:
+                return "The file has no prices under its first line."
+            count, warnings = await load(
+                session, market, symbol, source, bars, adjustment, replace=replace
+            )
+        except LoadError as error:
+            await session.rollback()
+            return f"Nothing was loaded. {error}."
+        context["count"], context["warnings"] = count, warnings
+        return None
+
+
+ADJUSTMENT_CHOICES = {
+    "splits": "Adjusted for splits and bonus issues (not dividends)",
+    "raw": "As traded, not adjusted",
+}
+
+
+class MarketDataAdmin(ContentView, model=MarketDataSettings):
+    name = "Market data"
+    name_plural = "Market data"
+    category = "Market chart"
+    icon = "fa-solid fa-chart-line"
+    can_create = False
+    can_delete = False
+    has_slug = False
+    title_field = "data_mode"
+    column_list = ["data_mode", "provider_name", "provider_kind"]
+    column_default_sort = [("id", False)]  # noqa: RUF012
+    sections = {
+        "Which prices our own chart shows": ["data_mode"],
+        "The licence for real prices": [
+            "provider_name",
+            "attribution",
+            "licence_reference",
+            "licence_confirmed",
+        ],
+        "How real prices arrive": ["provider_kind", "api_key"],
+    }
+    labels = {
+        "data_mode": "Prices",
+        "provider_name": "Data provider",
+        "attribution": "Credit line",
+        "licence_reference": "Licence reference",
+        "licence_confirmed": "The licence allows showing these prices on this public website",
+        "provider_kind": "Where prices come from",
+        "api_key": "Provider API key",
+    }
+    help = {
+        "data_mode": 'Sample prices: invented, and the chart says "Sample prices, not real". '
+        "Real prices: only after every box in the licence part below is filled in and ticked. "
+        'This only matters when the chart on Home is set to "Our own chart" on the profile page.',
+        "provider_name": "The company you have the licence from, for example Twelve Data. "
+        "It is shown under the chart.",
+        "attribution": "The credit the licence asks for, copied word for word. "
+        "It is shown under the chart exactly as you type it.",
+        "licence_reference": "Your contract or order number, so you can find the licence again. "
+        "Not shown on the site.",
+        "licence_confirmed": "Tick only when the licence says, in writing, that you may show the "
+        "prices on a public website. Ask your lawyer if you are not sure.",
+        "provider_kind": "CSV files: upload them on each company's page under Chart companies. "
+        'Twelve Data or Massive: paste the key from your account below, then use "Fetch now".',
+        "api_key": "Paste the key from your provider account. It is kept secret: it is never shown "
+        "again, here or on the site. Leave empty to keep the saved key. Type REMOVE to delete it.",
+    }
+    choices = {"data_mode": DATA_MODE_CHOICES, "provider_kind": PROVIDER_CHOICES}
+    long_text = {"attribution": 2}
+    form_overrides = {"api_key": PasswordField}  # noqa: RUF012
+    column_formatters = {  # noqa: RUF012
+        "data_mode": choice_label(DATA_MODE_CHOICES),
+        "provider_kind": choice_label(PROVIDER_CHOICES),
+    }
+    edit_template = "sqladmin/market_data_edit.html"
+
+    async def on_model_change(
+        self,
+        data: dict[str, Any],
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
+    ) -> None:
+        key = (data.pop("api_key", None) or "").strip()
+        await super().on_model_change(data, model, is_created, request, session)
+        if key == REMOVE_KEY:
+            data["api_key"] = None
+        elif key:
+            data["api_key"] = key
+
+    def check(self, data: dict[str, Any]) -> dict[str, str]:
+        if data.get("data_mode") != "real":
+            return {}
+        needed = {
+            "provider_name": "Fill this in to show real prices.",
+            "attribution": "Fill this in to show real prices.",
+            "licence_reference": "Fill this in to show real prices.",
+        }
+        errors = {name: message for name, message in needed.items() if not data.get(name)}
+        if not data.get("licence_confirmed"):
+            errors["licence_confirmed"] = (
+                "Tick this to show real prices, once the licence allows it."
+            )
+        if errors:
+            errors["data_mode"] = (
+                "Real prices need every box in the licence part filled in and ticked. Until then, keep sample prices."
+            )
+        return errors
+
+    async def _saved_message(self, model: Any, session: AsyncSession) -> tuple[bool, str]:
+        if model.data_mode == "real":
+            return True, "Saved. Our own chart shows real prices."
+        return True, "Saved. Our own chart shows sample prices."
+
+    async def edit_context(self, request: Request) -> dict[str, Any]:
+        async with self.session_maker() as session:
+            settings = await session.scalar(
+                select(MarketDataSettings).order_by(MarketDataSettings.id)
+            )
+        task = FETCHES.get("running")
+        return {
+            "has_key": bool(settings and settings.api_key),
+            "last_fetch_at": settings.last_fetch_at.astimezone(INDIA)
+            if settings and settings.last_fetch_at
+            else None,
+            "last_fetch_result": settings.last_fetch_result if settings else None,
+            "fetch_refusal": market_fetch.refusal(settings),
+            "fetch_running": bool(task and not task.done()),
+        }
+
+    @action(
+        "fetch-now", method="POST", include_in_schema=False, add_in_list=False, add_in_detail=False
+    )
+    async def fetch_now(self, request: Request) -> Response:
+        context = await self.edit_context(request)
+        started = False
+        if not context["fetch_refusal"] and not context["fetch_running"]:
+            FETCHES["running"] = asyncio.create_task(run_fetch(self.session_maker))
+            started = True
+        response: Response = await request.app.state.templates.TemplateResponse(
+            request, "sqladmin/market_fetch.html", context | {"started": started}
+        )
+        return response
+
+
+FETCHES: dict[str, "asyncio.Task[None]"] = {}
+"""The fetch started from the admin, so a second click does not start another."""
+
+
+async def run_fetch(sessions: Any) -> None:
+    try:
+        async with sessions() as session:
+            await market_fetch.fetch(session)
+    except Exception as error:
+        logger.error("Market fetch failed: %s", type(error).__name__)
+
+
 VIEWS = [
     EnquiryAdmin,
     ProfileAdmin,
@@ -777,4 +1119,6 @@ VIEWS = [
     FaqAdmin,
     TestimonialAdmin,
     SiteSettingsAdmin,
+    MarketCompanyAdmin,
+    MarketDataAdmin,
 ]

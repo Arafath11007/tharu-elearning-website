@@ -32,7 +32,7 @@ from tests.conftest import ORIGIN, PASSWORD
 
 PAGES = [
     "enquiry", "profile", "schedule-block", "credential", "milestone", "course", "module",
-    "lesson", "faq", "testimonial", "site-settings",
+    "lesson", "faq", "testimonial", "site-settings", "market-company", "market-data-settings",
 ]  # fmt: skip
 
 
@@ -113,7 +113,7 @@ async def test_every_page_opens_after_login(admin: AsyncClient, seeded: AsyncSes
             continue
         assert (await admin.get(f"/admin/{page}/edit/1")).status_code == 200, page
     for page in PAGES:
-        if page not in ("enquiry", "profile", "site-settings"):
+        if page not in ("enquiry", "profile", "site-settings", "market-data-settings"):
             assert (await admin.get(f"/admin/{page}/create")).status_code == 200, page
     details = await admin.get("/admin/enquiry/details/1")
     assert "Hello" in details.text

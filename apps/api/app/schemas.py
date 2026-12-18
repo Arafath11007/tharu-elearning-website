@@ -20,6 +20,7 @@ LevelFilter = Literal["beginner", "intermediate"]
 ChartSource = Literal["off", "tradingview", "own"]
 Currency = Literal["INR", "USD"]
 Adjustment = Literal["raw", "splits"]
+BarKind = Literal["sample", "real"]
 ClockTime = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 
 
@@ -135,11 +136,29 @@ class BarOut(Out):
     volume: int
 
 
+class CompanyOut(Out):
+    market: MarketFilter
+    symbol: str = Field(description="EXCHANGE:TICKER, the key for /market/bars.")
+    name: str
+    exchange: str = Field(description="The plain label to show, for example BSE or Nasdaq.")
+
+
+class CompanyList(Out):
+    items: list[CompanyOut]
+
+
 class MarketBars(Out):
     market: MarketFilter
     symbol: str
     currency: Currency
-    source: str | None = Field(description="Where the prices came from. Null when bars is empty.")
+    kind: BarKind = Field(
+        description="The site's data mode. sample: invented prices, label them as such."
+    )
+    source: str | None = Field(description="Where the bars came from. Null when bars is empty.")
+    provider_name: str | None = Field(description="Set in real mode only, shown in the caption.")
+    attribution: str | None = Field(
+        description="Set in real mode only, shown in the caption exactly as written."
+    )
     adjustment: Adjustment | None = Field(
         description="splits: adjusted for splits and bonus issues, not dividends. raw: as "
         "traded. Null when bars is empty."

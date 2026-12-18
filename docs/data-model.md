@@ -89,16 +89,29 @@ Not content, so it has no slug, status or sort order.
 
 Every foreign key has an index.
 
+## `market_companies`
+
+The companies in the market chart's picker, edited in the admin under "Chart companies". Not content: `active` instead of `status`, and no slug.
+
+`id`, `market` (`text`, check: `india`, `us`), `symbol` (`text`, `EXCHANGE:TICKER` as TradingView writes it), `name`, `isin` (`text`, nullable; the admin checks the format and check digit), `exchange_label` (`text`, shown), `sort_order` (`integer`), `active` (`boolean`, default `true`), `created_at`, `updated_at`. Unique on `market`, `symbol`. Companies are hidden, never deleted, so their prices stay.
+
+## `market_data_settings`
+
+One row, edited in the admin under "Market data".
+
+`id`, `data_mode` (`text`, check: `sample`, `real`, default `sample`), `provider_name`, `attribution`, `licence_reference` (`text`, nullable), `licence_confirmed` (`boolean`, default `false`), `provider_kind` (`text`, check: `file_upload`, `twelve_data`, `massive`, default `file_upload`), `api_key` (`text`, nullable; secret, never returned or shown), `last_fetch_at` (`timestamptz`, nullable), `last_fetch_result` (`text`, nullable), `created_at`, `updated_at`. Check: `real` needs the provider name, attribution and licence reference filled in and the licence confirmed.
+
 ## `market_bars`
 
-Daily prices for our own market chart. Not content: no `slug`, `status` or `sort_order`, and not in the admin. Loaded only by `python -m app.market_import`.
+Daily prices for our own market chart. Not content: no `slug`, `status` or `sort_order`. Loaded by the seed (sample), `python -m app.market_import`, the admin's CSV upload and `python -m app.market_fetch` (real).
 
-`id`, `market` (`text`, check: `india`, `us`), `symbol` (`text`, as in the web app's company list), `date` (`date`, the exchange's trading day), `open`, `high`, `low`, `close` (`numeric(14,4)`, in INR or USD by market; check: low above 0 and high and low contain open and close), `volume` (`bigint`, not below 0), `source` (`text`), `adjustment` (`text`, check: `raw`, `splits`, default `splits`; the importer keeps one mode per symbol), `created_at`, `updated_at`. Unique on `market`, `symbol`, `date`; loading a day again replaces it. The API never returns a bar newer than today minus 35 days in the market's time zone, whatever the table holds.
+`id`, `market` (`text`, check: `india`, `us`), `symbol` (`text`, a company's symbol), `kind` (`text`, check: `sample`, `real`, default `real`), `date` (`date`, the exchange's trading day), `open`, `high`, `low`, `close` (`numeric(14,4)`, in INR or USD by market; check: low above 0 and high and low contain open and close), `volume` (`bigint`, not below 0), `source` (`text`), `adjustment` (`text`, check: `raw`, `splits`, default `splits`), `created_at`, `updated_at`. Unique on `market`, `symbol`, `kind`, `date`; loading a day again replaces it. Per symbol and kind there is one source and one adjustment. The API serves only the kind that matches `data_mode`, and never a bar newer than today minus 35 days in the market's time zone.
 
 ## Seed
 
 - `market-foundations` (India), `reading-price-action` (both), `risk-and-position-sizing` (both), `us-stocks-from-india` (US), in that path order.
 - Each row is inserted only if its slug is missing. Running the seed again never overwrites an edit.
+- Market: the 44 companies of `apps/web/lib/companies.ts` (as of 18 December 2026) go in only while `market_companies` is empty, so a company removed by hand does not come back. Each company without sample prices gets 260 weekdays of invented ones, from `app/seed/companies.json`'s base price, deterministic per symbol, ending 36 days before the seed runs. The settings row starts in `sample` mode. This part runs on every start, also on a site that already has content.
 - Facts on remittance, tax and currency that need checking are listed in `docs/content-to-verify.md`.
 
 ## Room for later

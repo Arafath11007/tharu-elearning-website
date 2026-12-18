@@ -11,6 +11,7 @@ from app.db import get_session
 from app.errors import RateLimitedError
 from app.rate_limit import client_key
 from app.schemas import (
+    CompanyList,
     CourseDetail,
     CourseList,
     EnquiryIn,
@@ -79,6 +80,13 @@ async def list_faqs(session: Session) -> FaqList:
 @router.get("/market/bars", responses=NOT_FOUND | INVALID, tags=["market"])
 async def get_market_bars(session: Session, market: MarketFilter, symbol: str) -> MarketBars:
     return await services.get_market_bars(session, market, symbol)
+
+
+@router.get("/market/companies", responses=INVALID, tags=["market"])
+async def list_market_companies(
+    session: Session, market: MarketFilter | None = None
+) -> CompanyList:
+    return await services.list_market_companies(session, market)
 
 
 @router.post(

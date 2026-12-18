@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import repositories
 from app.errors import InvalidFieldError, NotFoundError
-from app.market_symbols import SYMBOLS
 from app.models import (
     Credential,
     Enquiry,
@@ -18,6 +17,8 @@ from app.models import (
 from app.schemas import (
     AnnouncementOut,
     BarOut,
+    CompanyList,
+    CompanyOut,
     CourseDetail,
     CourseList,
     CourseSummary,
@@ -164,16 +165,34 @@ def latest_bar_date(market: str, now: datetime) -> date:
 async def get_market_bars(
     session: AsyncSession, market: str, symbol: str, now: datetime | None = None
 ) -> MarketBars:
-    if symbol not in SYMBOLS[market]:
+    if not await repositories.active_company_exists(session, market, symbol):
         raise NotFoundError
+    settings = await repositories.market_data_settings(session)
+    real = settings is not None and settings.data_mode == "real"
+    kind = "real" if real else "sample"
     until = latest_bar_date(market, now or datetime.now(UTC))
-    rows = await repositories.market_bars(session, market, symbol, until, MAX_BARS)
+    rows = await repositories.market_bars(session, market, symbol, kind, until, MAX_BARS)
     return MarketBars(
         market=market,
         symbol=symbol,
         currency=CURRENCIES[market],
+        kind=kind,
+        provider_name=settings.provider_name if real and settings else None,
+        attribution=settings.attribution if real and settings else None,
         source=rows[-1].source if rows else None,
         adjustment=rows[-1].adjustment if rows else None,
         last_date=rows[-1].date if rows else None,
         bars=[BarOut.model_validate(row) for row in rows],
+    )
+
+
+async def list_market_companies(session: AsyncSession, market: str | None) -> CompanyList:
+    rows = await repositories.active_companies(session, market)
+    return CompanyList(
+        items=[
+            CompanyOut(
+                market=row.market, symbol=row.symbol, name=row.name, exchange=row.exchange_label
+            )
+            for row in rows
+        ]
     )

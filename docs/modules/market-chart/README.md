@@ -17,27 +17,76 @@ Production stays `off` until the owner clears the open questions. Client present
 ## How the own chart gets its prices
 
 ```
-data source → importer → market_bars table → GET /api/v1/market/bars → OwnChart (browser)
+seed (sample) ─┐
+CSV upload  ───┼→ market_bars (kind sample or real) → GET /api/v1/market/bars → OwnChart (browser)
+importer    ───┤                ↑ "Market data" chooses which kind is served
+fetch       ───┘
 ```
 
 - **The 35-day rule.** The API never returns a bar newer than today minus 35 days: SEBI's 30 days plus a margin of five, so a stricter reading is covered. Today is counted in `Asia/Kolkata` for India and `America/New_York` for the US. The rule is the constant `BAR_AGE` in `apps/api/app/services.py`, used by `latest_bar_date()`, and it applies whatever the table holds.
-- **The endpoint.** `GET /api/v1/market/bars?market=india|us&symbol=BSE:RELIANCE` returns daily bars, oldest first, up to 500, along with the currency, the source, the adjustment (`splits` or `raw`) and the last date. A symbol that isn't listed returns 404. A listed symbol with no prices returns `bars: []`, and Home then shows the practice chart with "No prices loaded yet". The full contract is in [docs/api.md](../../api.md).
-- **The importer.** It is a set of source adapters, `apps/api/app/market_import.py`. The only adapter today reads a CSV file. It fetches nothing from the internet.
+- **The companies.** `GET /api/v1/market/companies` lists the active companies of the admin's "Chart companies". The picker uses it for both chart sources. Each company has an ISIN, the stable key a provider adapter maps through; Bajaj Finance and Kotak Mahindra Bank are empty until checked on bseindia.com.
+- **The endpoint.** `GET /api/v1/market/bars?market=india|us&symbol=BSE:RELIANCE` returns daily bars, oldest first, up to 500, with the currency, the kind, the source, the provider name and credit line (real only), the adjustment and the last date. A symbol that isn't an active company returns 404. A company without bars of the current kind returns `bars: []`. The full contract is in [docs/api.md](../../api.md).
+- **Sample or real.** "Market data" in the admin sets `data_mode`. In `sample` mode the endpoint serves only the seed's invented prices, with the source "Sample data", and the web labels them "Sample prices, not real". In `real` mode it serves only real prices, and the caption shows the provider name and the credit line exactly as typed. The admin refuses `real` until the provider name, the credit line and the licence reference are filled in and the licence tick is set.
+- **The rules every load follows** (`load()` in `apps/api/app/market_import.py`, used by the command line, the admin upload and the fetch): the company must be in the list; no Saturday, Sunday or future dates; high and low contain open and close; one source and one adjustment per company (`splits` by default: adjusted for splits and bonus issues, not dividends; `raw`: as traded, as in exchange files); "replace" deletes the company's real bars first, to change either. Warnings, which still load: a close more than 40 % from the day before (usually a split not adjusted), more than 2 decimals in INR or 4 in USD, and days newer than the 35-day limit (stored, shown once old enough).
 
-  ```
-  # inside the api container (uv has no cache folder there, so use python directly)
-  docker compose exec api python -m app.market_import csv /path/in/container.csv \
-    --market india --symbol BSE:TCS --source "BSE bhavcopy" --adjustment splits
-  # on the host, in apps/api
-  uv run python -m app.market_import csv FILE --market india --symbol BSE:TCS --source "..."
-  ```
+## Admin steps
 
-  The CSV header is `date,open,high,low,close,volume`, with dates as `YYYY-MM-DD`. The importer checks the symbol, header, dates, numbers and repeated dates, and refuses files over 20 MB, Saturday or Sunday dates and dates in the future. It prints a warning, and still loads, for a close more than 40 % away from the day before (usually a split or bonus not adjusted) and for prices with more than 2 decimals in INR or 4 in USD. Loading a day again replaces it. The database also refuses impossible bars: high and low must contain open and close, and volume can't be negative.
+### Sample prices (the default)
 
-  `--adjustment` is `splits` (the default: prices and volume adjusted for splits and bonus issues, not dividends) or `raw` (as traded, as in exchange bhavcopy files). A symbol keeps one mode and one source; an import with another is refused, because mixing them draws a false jump and the caption could name only one source. Add `--replace` to delete the symbol's bars first and load the file instead, for example after a corporate action, when the whole adjusted series is loaded again. Exchange files are raw: apply the corporate actions before loading them as `splits`.
+1. "Market chart" → "Market data": Prices = "Sample prices". Save.
+2. Profile page → "What the chart on Home shows" = "Our own chart". Save.
+3. Home shows invented prices for every company, labelled "Sample prices, not real".
 
-  Each company has its ISIN in `market_symbols.py`, the stable key an adapter maps the exchange's own codes through (BSE scrip code, NSE symbol). Bajaj Finance and Kotak Mahindra Bank are `None` until checked on bseindia.com.
-- **A real source.** Write one adapter per provider in `market_import.py`, after the owner has chosen a provider and has a licence. Run it by hand or monthly. Shown prices are always at least 35 days old, so a monthly run is enough.
+### Real prices
+
+1. Get a data licence that allows public display (see [data-sources.md](data-sources.md)).
+2. "Market data": fill in Data provider (shown under the chart), Credit line (copied word for word from the licence), Licence reference, and tick "The licence allows showing these prices on this public website". Choose where prices come from. Set Prices = "Real prices". Save. The page refuses real prices while anything is missing.
+3. Load prices, in either way below. Until a company has real prices, its chart shows "No prices loaded yet".
+
+### Companies
+
+"Market chart" → "Chart companies": add, edit, reorder (Position) or hide (untick "Show in the company list"). The symbol is `EXCHANGE:TICKER` in capitals as TradingView writes it (`BSE`, `NSE`, `NASDAQ` or `NYSE`), with `&` written `_`. The ISIN is checked, including its check digit. Companies are never deleted, so their prices stay. Saving refreshes the website.
+
+## Getting real prices in
+
+### 1. CSV upload in the admin
+
+On a company's page under "Chart companies", "Upload real prices": a CSV of up to 5 MB with the header `date,open,high,low,close,volume`, dates as `YYYY-MM-DD`. Fill in where the prices came from and the adjustment, and tick "Replace" to change the source or the adjustment. The page shows the number of days loaded and every warning. Any error loads nothing.
+
+The same from the command line, for larger files (20 MB):
+
+```
+# inside the api container (uv has no cache folder there, so use python directly)
+docker compose exec api python -m app.market_import csv /path/in/container.csv \
+  --market india --symbol BSE:TCS --source "BSE bhavcopy" --adjustment splits [--replace]
+# on the host, in apps/api
+uv run python -m app.market_import csv FILE --market india --symbol BSE:TCS --source "..."
+```
+
+### 2. A provider's API
+
+In "Market data", choose Twelve Data or Massive, paste the API key and save. The key is write-only: it is never shown again, not returned by any API and not logged; leave the box empty to keep it, type `REMOVE` to delete it. Then press "Fetch now", or run the command. A fetch runs only in real mode with the licence ticked and a key saved. It asks for each active company's days after its last stored real bar (three years the first time), stores them as real prices with the provider name as the source, and saves the date and the result, shown on the page. A problem with one company is listed and the rest go on; reaching the provider's request limit stops the run. Requests time out after 20 seconds.
+
+```
+docker compose exec api python -m app.market_fetch                     # every active company
+docker compose exec api python -m app.market_fetch --market us --symbol NASDAQ:AAPL
+```
+
+- **Twelve Data** (`app/market_fetch.py`, `TwelveData`): `GET https://api.twelvedata.com/time_series`, `interval=1day`, `adjust=splits`, `order=asc`, key in the header `Authorization: apikey …`. India goes through the ISIN with `mic_code=XBOM` (the ticker when the ISIN is empty); the US through the ticker with `mic_code` `XNAS` or `XNYS`. One request per company, 8 seconds apart (the free plan's 8 a minute). Public display needs the Redistribution add-on (data-sources.md). Check with Twelve Data that ISIN lookup is in the plan.
+- **Massive** (formerly Polygon; `Massive`): `GET https://api.massive.com/v2/aggs/ticker/{TICKER}/range/1/day/{from}/{to}`, `adjusted=true` (splits), `sort=asc`, following `next_url`, key in the header `Authorization: Bearer …`. US companies only; Indian ones are reported as a problem. 12 seconds apart (the free plan's 5 a minute). Confirm the header login on the account: the docs page checked on 18 December 2026 did not show it.
+
+Tests use mocked HTTP only (`tests/test_market_data.py`); nothing calls a provider.
+
+### Monthly cron
+
+Shown prices are at least 35 days old, so once a month is enough. On the server, as the user that runs Docker:
+
+```
+# m h dom mon dow   (06:00 on the 2nd of each month)
+0 6 2 * * cd /srv/edufex && docker compose exec -T api python -m app.market_fetch >> /var/log/edufex-market-fetch.log 2>&1
+```
+
+The command exits with 1 when the fetch was refused or had problems, so cron's mail or a monitor can report it. The log holds only counts and company names, never the key.
 
 ## Operations
 
@@ -48,13 +97,13 @@ data source → importer → market_bars table → GET /api/v1/market/bars → O
 | Part | Files |
 |---|---|
 | Setting | `apps/api/app/models.py` (profile `market_chart_source`), migration `0005`, admin `apps/api/app/admin/views.py` |
-| Prices | migrations `0006` (`market_bars`) and `0007` (`adjustment`), `schemas.py`, `routers`, `services.py` (`BAR_AGE`, `latest_bar_date`), `repositories`, `market_import.py`, `market_symbols.py` |
+| Prices | migrations `0006` (`market_bars`) and `0007` (`adjustment`), `schemas.py`, `routers`, `services.py` (`BAR_AGE`, `latest_bar_date`), `repositories`, `market_import.py`, migration `0008` (`market_companies`, `market_data_settings`, `kind`), `market_fetch.py`, `seed/market.py`, `seed/companies.json`, admin `views.py` (`MarketCompanyAdmin`, `MarketDataAdmin`) |
 | Website | `apps/web/components/market-desk.tsx` (picker, Move/Done, fallback, focus), `market-chart.tsx` (provider interface, `chart(source, props)`), `tradingview-chart.tsx`, `own-chart.tsx`, `company-picker.tsx`, `apps/web/lib/companies.ts` |
 | Tests | `apps/api/tests/test_market.py`, `apps/web/tests/market-desk.test.tsx`, `e2e/tests/market-chart.spec.ts` (all three sources) |
 
 ## How to…
 
-- **Add a company:** add it to `apps/web/lib/companies.ts` and `apps/api/app/market_symbols.py`. A test fails if the two lists drift apart. Then import its prices if `own` is in use.
+- **Add a company:** in the admin, "Chart companies" → "New". Check that TradingView opens the symbol. It gets sample prices on the next restart; load real ones as above.
 - **Add a provider (another chart):** write a component with the props in `market-chart.tsx` and add it to `chart()`. Add a choice to the setting through a migration and the contract. The picker, Move/Done, fallback and focus handling in `market-desk.tsx` stay as they are.
 - **Switch for a presentation:** open the admin, choose the source and save. Switch back to `off` afterwards if this is the production database.
 

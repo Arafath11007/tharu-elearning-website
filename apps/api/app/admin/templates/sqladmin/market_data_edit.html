@@ -1,0 +1,24 @@
+{% extends "sqladmin/edit.html" %}
+{% block edit_form %}
+<p class="mb-3">API key: {% if has_key %}<strong>a key is saved</strong> (hidden){% else %}<strong>no key saved</strong>{% endif %}.</p>
+{{ super() }}
+<section class="form-page mt-5" aria-labelledby="fetch-heading">
+  <h2 id="fetch-heading">Fetch prices from the provider</h2>
+  {% if last_fetch_at %}
+  <p>Last fetch: {{ last_fetch_at.strftime("%d %b %Y, %H:%M") }} India time.</p>
+  <p>Result: {{ last_fetch_result }}</p>
+  {% else %}
+  <p>No fetch has run yet.</p>
+  {% endif %}
+  {% if fetch_running %}
+  <p>A fetch is running now. Open this page again in a few minutes to see the result.</p>
+  {% elif fetch_refusal %}
+  <p>{{ fetch_refusal }} Save first if you changed anything above.</p>
+  {% else %}
+  <p>Fetches the new days for every company in the list. It can take several minutes, because providers allow only a few requests a minute. Save first if you changed anything above.</p>
+  <form action="{{ model_view._url_for_action(request, 'fetch-now') }}" method="POST">
+    <button type="submit" class="btn">Fetch now</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

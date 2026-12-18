@@ -297,6 +297,69 @@
         }
       }
     },
+    "/api/v1/market/companies": {
+      "get": {
+        "tags": [
+          "market"
+        ],
+        "summary": "List Market Companies",
+        "operationId": "list_market_companies",
+        "parameters": [
+          {
+            "name": "market",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "india",
+                    "us"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Market"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyList"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid body or query value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/enquiries": {
       "post": {
         "tags": [
@@ -478,6 +541,56 @@
           "volume"
         ],
         "title": "BarOut"
+      },
+      "CompanyList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "CompanyList"
+      },
+      "CompanyOut": {
+        "properties": {
+          "market": {
+            "type": "string",
+            "enum": [
+              "india",
+              "us"
+            ],
+            "title": "Market"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol",
+            "description": "EXCHANGE:TICKER, the key for /market/bars."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "exchange": {
+            "type": "string",
+            "title": "Exchange",
+            "description": "The plain label to show, for example BSE or Nasdaq."
+          }
+        },
+        "type": "object",
+        "required": [
+          "market",
+          "symbol",
+          "name",
+          "exchange"
+        ],
+        "title": "CompanyOut"
       },
       "CourseDetail": {
         "properties": {
@@ -1131,6 +1244,15 @@
             ],
             "title": "Currency"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sample",
+              "real"
+            ],
+            "title": "Kind",
+            "description": "The site's data mode. sample: invented prices, label them as such."
+          },
           "source": {
             "anyOf": [
               {
@@ -1141,7 +1263,31 @@
               }
             ],
             "title": "Source",
-            "description": "Where the prices came from. Null when bars is empty."
+            "description": "Where the bars came from. Null when bars is empty."
+          },
+          "provider_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Name",
+            "description": "Set in real mode only, shown in the caption."
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution",
+            "description": "Set in real mode only, shown in the caption exactly as written."
           },
           "adjustment": {
             "anyOf": [
@@ -1186,7 +1332,10 @@
           "market",
           "symbol",
           "currency",
+          "kind",
           "source",
+          "provider_name",
+          "attribution",
           "adjustment",
           "last_date",
           "bars"

@@ -18,15 +18,30 @@ from app.market_import import (
     CsvSource,
     LoadError,
     check_series,
-    check_symbol,
+    find_company,
     main,
+    parse_csv,
     save_bars,
 )
-from app.market_symbols import ISINS, SYMBOLS
-from app.models import MarketBar
-from tests.conftest import API_DIR, DATABASE_URL, alembic_config, recreate_database
+from app.models import MarketBar, MarketCompany, MarketDataSettings
+from app.seed.market import companies
+from tests.conftest import DATABASE_URL, alembic_config, recreate_database
 
-COMPANIES = API_DIR.parent / "web" / "lib" / "companies.ts"
+PROVIDER = {"provider_name": "Example Data Ltd", "attribution": "Prices: Example Data Ltd."}
+
+
+async def add_market(session: AsyncSession, mode: str = "real") -> None:
+    """The seeded companies, without sample prices, and the data mode."""
+    for row in companies():
+        session.add(MarketCompany(**{k: v for k, v in row.items() if k != "sample_base_price"}))
+    licence = {"licence_reference": "Order 1", "licence_confirmed": True} | PROVIDER
+    session.add(MarketDataSettings(data_mode=mode, **(licence if mode == "real" else {})))
+    await session.commit()
+
+
+@pytest.fixture(autouse=True)
+async def real_market(session: AsyncSession) -> None:
+    await add_market(session)
 
 
 def bar(day: date, close: str = "100") -> Bar:
@@ -111,7 +126,10 @@ async def test_endpoint_returns_bars_with_source_and_currency(
         "market": "india",
         "symbol": "BSE:M_M",
         "currency": "INR",
+        "kind": "real",
         "source": "BSE bhavcopy",
+        "provider_name": "Example Data Ltd",
+        "attribution": "Prices: Example Data Ltd.",
         "adjustment": "splits",
         "last_date": "2025-03-03",
         "bars": [
@@ -130,7 +148,10 @@ async def test_endpoint_returns_an_empty_list_without_data(
         "market": "us",
         "symbol": "NYSE:KO",
         "currency": "USD",
+        "kind": "real",
         "source": None,
+        "provider_name": "Example Data Ltd",
+        "attribution": "Prices: Example Data Ltd.",
         "adjustment": None,
         "last_date": None,
         "bars": [],
@@ -165,22 +186,7 @@ async def test_endpoint_is_422_naming_the_bad_query_value(
     assert response.json()["error"]["fields"] == [{"field": field, "message": message}]
 
 
-# The symbol list
-
-
-def company_symbols() -> dict[str, set[str]]:
-    source = COMPANIES.read_text(encoding="utf-8")
-    india, us = (
-        source[source.index("india: {") : source.index("us: {")],
-        source[source.index("us: {") :],
-    )
-    found = re.compile(r'symbol: "([^"]+)"')
-    return {"india": set(found.findall(india)), "us": set(found.findall(us))}
-
-
-@pytest.mark.skipif(not COMPANIES.exists(), reason="Needs the web app's company list")
-def test_symbols_match_the_web_company_list() -> None:
-    assert {market: set(symbols) for market, symbols in SYMBOLS.items()} == company_symbols()
+# The seeded companies
 
 
 def isin_check_digit_is_right(isin: str) -> bool:
@@ -194,7 +200,7 @@ def isin_check_digit_is_right(isin: str) -> bool:
 
 def test_isins_are_well_formed_and_from_the_right_country() -> None:
     country = {"india": "IN", "us": "US"}
-    known = [(market, isin) for market, isins in ISINS.items() for isin in isins.values() if isin]
+    known = [(row["market"], row["isin"]) for row in companies() if row["isin"]]
     assert len(known) >= 40
     for market, isin in known:
         assert re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}\d", isin), isin
@@ -220,7 +226,11 @@ def test_series_refuses_weekend_dates() -> None:
 def test_series_refuses_future_dates_in_the_market_zone() -> None:
     # 20:00 UTC on Thursday 17 Dec is Friday 18 Dec in Kolkata, still Thursday in New York.
     now = datetime(2026, 12, 17, 20, tzinfo=UTC)
-    assert check_series("india", [bar(date(2026, 12, 18))], now) == []
+    warnings = check_series("india", [bar(date(2026, 12, 18))], now)
+    assert warnings == [
+        "1 days are after 2026-11-13, newer than the 35-day limit. "
+        "They are stored and show on the site once they are old enough"
+    ]
     with pytest.raises(LoadError, match="2026-12-18 is in the future"):
         check_series("us", [bar(date(2026, 12, 18))], now)
 
@@ -249,7 +259,7 @@ def write(tmp_path: Path, content: str) -> Path:
     return path
 
 
-def test_csv_adapter_reads_and_sorts_days(tmp_path: Path) -> None:
+async def test_csv_adapter_reads_and_sorts_days(tmp_path: Path) -> None:
     path = write(
         tmp_path,
         "\ufeffDate,Open,High,Low,Close,Volume\n"
@@ -257,7 +267,8 @@ def test_csv_adapter_reads_and_sorts_days(tmp_path: Path) -> None:
         "\n"
         "2025-01-02, 100.25 ,101,99,100,1500\n",
     )
-    bars = CsvSource(path, "Hand file").bars("india", "BSE:TCS")
+    company = MarketCompany(market="india", symbol="BSE:TCS")
+    bars = await CsvSource(path, "Hand file").bars(company)
     assert bars == [
         Bar(date(2025, 1, 2), Decimal("100.25"), Decimal(101), Decimal(99), Decimal(100), 1500),
         Bar(date(2025, 1, 3), Decimal(101), Decimal(103), Decimal("100.5"), Decimal(102), 2000),
@@ -293,13 +304,15 @@ def test_csv_adapter_reads_and_sorts_days(tmp_path: Path) -> None:
 )
 def test_csv_adapter_refuses_bad_files(tmp_path: Path, content: str, message: str) -> None:
     with pytest.raises(LoadError, match=message):
-        CsvSource(write(tmp_path, content), "Hand file").bars("india", "BSE:TCS")
+        parse_csv(write(tmp_path, content).read_text("utf-8"), "prices.csv")
 
 
-def test_importer_refuses_symbols_outside_the_list() -> None:
-    check_symbol("india", "BSE:TCS")
-    with pytest.raises(LoadError, match="not in the us company list"):
-        check_symbol("us", "BSE:TCS")
+async def test_importer_refuses_symbols_outside_the_list(session: AsyncSession) -> None:
+    assert (await find_company(session, "india", "BSE:TCS")).name == "Tata Consultancy Services"
+    with pytest.raises(LoadError, match="not in the us company list. Add it in the admin"):
+        await find_company(session, "us", "BSE:TCS")
+    with pytest.raises(LoadError, match="Unknown market"):
+        await find_company(session, "both", "BSE:TCS")
 
 
 async def test_saving_twice_replaces_days_without_duplicates(session: AsyncSession) -> None:

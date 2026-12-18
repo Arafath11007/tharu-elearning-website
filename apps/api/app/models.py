@@ -38,6 +38,9 @@ ALERT_STATUSES = ("off", "pending", "sent", "failed")
 CHART_SOURCES = ("off", "tradingview", "own")
 BAR_MARKETS = ("india", "us")
 ADJUSTMENTS = ("raw", "splits")
+BAR_KINDS = ("sample", "real")
+DATA_MODES = BAR_KINDS
+PROVIDER_KINDS = ("file_upload", "twelve_data", "massive")
 
 
 def one_of(column: str, values: tuple[str, ...]) -> CheckConstraint:
@@ -329,7 +332,8 @@ class MarketBar(Base):
     __table_args__ = (
         one_of("market", BAR_MARKETS),
         one_of("adjustment", ADJUSTMENTS),
-        UniqueConstraint("market", "symbol", "date"),
+        one_of("kind", BAR_KINDS),
+        UniqueConstraint("market", "symbol", "kind", "date"),
         CheckConstraint(
             "low > 0 AND low <= open AND low <= close AND high >= open AND high >= close",
             name="prices",
@@ -350,6 +354,59 @@ class MarketBar(Base):
     # raw: as traded. splits: adjusted for splits and bonus issues, not dividends.
     # The importer keeps it the same for every bar of a symbol.
     adjustment: Mapped[str] = mapped_column(server_default="splits")
+    # sample: invented by the seed. real: from a provider. The API serves one kind at a time.
+    kind: Mapped[str] = mapped_column(server_default="real")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        server_default=func.now(), server_onupdate=FetchedValue()
+    )
+
+
+class MarketCompany(Base):
+    """A company a visitor can open in the market chart. Edited in the admin."""
+
+    __tablename__ = "market_companies"
+    __table_args__ = (one_of("market", BAR_MARKETS), UniqueConstraint("market", "symbol"))
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    market: Mapped[str]
+    symbol: Mapped[str]
+    name: Mapped[str]
+    isin: Mapped[str | None]
+    exchange_label: Mapped[str]
+    sort_order: Mapped[int] = mapped_column(Integer, server_default="0")
+    active: Mapped[bool] = mapped_column(server_default="true")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        server_default=func.now(), server_onupdate=FetchedValue()
+    )
+
+
+class MarketDataSettings(Base):
+    """One row: sample or real prices, the licence behind real ones, and how they are fetched."""
+
+    __tablename__ = "market_data_settings"
+    __table_args__ = (
+        one_of("data_mode", DATA_MODES),
+        one_of("provider_kind", PROVIDER_KINDS),
+        CheckConstraint(
+            "data_mode = 'sample' OR (licence_confirmed AND provider_name IS NOT NULL "
+            "AND attribution IS NOT NULL AND licence_reference IS NOT NULL)",
+            name="real_needs_licence",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    data_mode: Mapped[str] = mapped_column(server_default="sample")
+    provider_name: Mapped[str | None]
+    attribution: Mapped[str | None]
+    licence_reference: Mapped[str | None]
+    licence_confirmed: Mapped[bool] = mapped_column(server_default="false")
+    provider_kind: Mapped[str] = mapped_column(server_default="file_upload")
+    # Secret. Never returned by the API, never shown in the admin, never logged.
+    api_key: Mapped[str | None]
+    last_fetch_at: Mapped[datetime | None]
+    last_fetch_result: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), server_onupdate=FetchedValue()

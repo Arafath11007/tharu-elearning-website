@@ -1,0 +1,398 @@
+[
+  {
+    "market": "india",
+    "symbol": "BSE:ASIANPAINT",
+    "name": "Asian Paints",
+    "isin": "INE021A01026",
+    "exchange_label": "BSE",
+    "sort_order": 10,
+    "sample_base_price": 2400
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:AXISBANK",
+    "name": "Axis Bank",
+    "isin": "INE238A01034",
+    "exchange_label": "BSE",
+    "sort_order": 20,
+    "sample_base_price": 1100
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:BAJFINANCE",
+    "name": "Bajaj Finance",
+    "isin": null,
+    "exchange_label": "BSE",
+    "sort_order": 30,
+    "sample_base_price": 900
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:BHARTIARTL",
+    "name": "Bharti Airtel",
+    "isin": "INE397D01024",
+    "exchange_label": "BSE",
+    "sort_order": 40,
+    "sample_base_price": 1900
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:HCLTECH",
+    "name": "HCL Technologies",
+    "isin": "INE860A01027",
+    "exchange_label": "BSE",
+    "sort_order": 50,
+    "sample_base_price": 1600
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:HDFCBANK",
+    "name": "HDFC Bank",
+    "isin": "INE040A01034",
+    "exchange_label": "BSE",
+    "sort_order": 60,
+    "sample_base_price": 950
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:HINDUNILVR",
+    "name": "Hindustan Unilever",
+    "isin": "INE030A01027",
+    "exchange_label": "BSE",
+    "sort_order": 70,
+    "sample_base_price": 2400
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:ICICIBANK",
+    "name": "ICICI Bank",
+    "isin": "INE090A01021",
+    "exchange_label": "BSE",
+    "sort_order": 80,
+    "sample_base_price": 1350
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:INFY",
+    "name": "Infosys",
+    "isin": "INE009A01021",
+    "exchange_label": "BSE",
+    "sort_order": 90,
+    "sample_base_price": 1500
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:ITC",
+    "name": "ITC",
+    "isin": "INE154A01025",
+    "exchange_label": "BSE",
+    "sort_order": 100,
+    "sample_base_price": 420
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:KOTAKBANK",
+    "name": "Kotak Mahindra Bank",
+    "isin": null,
+    "exchange_label": "BSE",
+    "sort_order": 110,
+    "sample_base_price": 2000
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:LT",
+    "name": "Larsen & Toubro",
+    "isin": "INE018A01030",
+    "exchange_label": "BSE",
+    "sort_order": 120,
+    "sample_base_price": 3600
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:M_M",
+    "name": "Mahindra & Mahindra",
+    "isin": "INE101A01026",
+    "exchange_label": "BSE",
+    "sort_order": 130,
+    "sample_base_price": 3200
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:MARUTI",
+    "name": "Maruti Suzuki",
+    "isin": "INE585B01010",
+    "exchange_label": "BSE",
+    "sort_order": 140,
+    "sample_base_price": 12500
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:NTPC",
+    "name": "NTPC",
+    "isin": "INE733E01010",
+    "exchange_label": "BSE",
+    "sort_order": 150,
+    "sample_base_price": 340
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:RELIANCE",
+    "name": "Reliance Industries",
+    "isin": "INE002A01018",
+    "exchange_label": "BSE",
+    "sort_order": 160,
+    "sample_base_price": 1400
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:SBIN",
+    "name": "State Bank of India",
+    "isin": "INE062A01020",
+    "exchange_label": "BSE",
+    "sort_order": 170,
+    "sample_base_price": 800
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:SUNPHARMA",
+    "name": "Sun Pharma",
+    "isin": "INE044A01036",
+    "exchange_label": "BSE",
+    "sort_order": 180,
+    "sample_base_price": 1700
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:TCS",
+    "name": "Tata Consultancy Services",
+    "isin": "INE467B01029",
+    "exchange_label": "BSE",
+    "sort_order": 190,
+    "sample_base_price": 3200
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:TATASTEEL",
+    "name": "Tata Steel",
+    "isin": "INE081A01020",
+    "exchange_label": "BSE",
+    "sort_order": 200,
+    "sample_base_price": 160
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:TITAN",
+    "name": "Titan",
+    "isin": "INE280A01028",
+    "exchange_label": "BSE",
+    "sort_order": 210,
+    "sample_base_price": 3400
+  },
+  {
+    "market": "india",
+    "symbol": "BSE:WIPRO",
+    "name": "Wipro",
+    "isin": "INE075A01022",
+    "exchange_label": "BSE",
+    "sort_order": 220,
+    "sample_base_price": 250
+  },
+  {
+    "market": "us",
+    "symbol": "NASDAQ:GOOGL",
+    "name": "Alphabet",
+    "isin": "US02079K3059",
+    "exchange_label": "Nasdaq",
+    "sort_order": 10,
+    "sample_base_price": 180
+  },
+  {
+    "market": "us",
+    "symbol": "NASDAQ:AMZN",
+    "name": "Amazon",
+    "isin": "US0231351067",
+    "exchange_label": "Nasdaq",
+    "sort_order": 20,
+    "sample_base_price": 210
+  },
+  {
+    "market": "us",
+    "symbol": "NASDAQ:AAPL",
+    "name": "Apple",
+    "isin": "US0378331005",
+    "exchange_label": "Nasdaq",
+    "sort_order": 30,
+    "sample_base_price": 220
+  },
+  {
+    "market": "us",
+    "symbol": "NYSE:BAC",
+    "name": "Bank of America",
+    "isin": "US0605051046",
+    "exchange_label": "NYSE",
+    "sort_order": 40,
+    "sample_base_price": 45
+  },
+  {
+    "market": "us",
+    "symbol": "NYSE:KO",
+    "name": "Coca-Cola",
+    "isin": "US1912161007",
+    "exchange_label": "NYSE",
+    "sort_order": 50,
+    "sample_base_price": 70
+  },
+  {
+    "market": "us",
+    "symbol": "NASDAQ:COST",
+    "name": "Costco",
+    "isin": "US22160K1051",
+    "exchange_label": "Nasdaq",
+    "sort_order": 60,
+    "sample_base_price": 950
+  },
+  {
+    "market": "us",
+    "symbol": "NYSE:DIS",
+    "name": "Disney",
+    "isin": "US2546871060",
+    "exchange_label": "NYSE",
+    "sort_order": 70,
+    "sample_base_price": 110
+  },
+  {
+    "market": "us",
+    "symbol": "NYSE:XOM",
+    "name": "ExxonMobil",
+    "isin": "US30231G1022",
+    "exchange_label": "NYSE",
+    "sort_order": 80,
+    "sample_base_price": 110
+  },
+  {
+    "market": "us",
+    "symbol": "NYSE:JNJ",
+    "name": "Johnson & Johnson",
+    "isin": "US4781601046",
+    "exchange_label": "NYSE",
+    "sort_order": 90,
+    "sample_base_price": 160
+  },
+  {
+    "market": "us",
+    "symbol": "NYSE:JPM",
+    "name": "JPMorgan Chase",
+    "isin": "US46625H1005",
+    "exchange_label": "NYSE",
+    "sort_order": 100,
+    "sample_base_price": 260
+  },
+  {
+    "market": "us",
+    "symbol": "NYSE:MA",
+    "name": "Mastercard",
+    "isin": "US57636Q1040",
+    "exchange_label": "NYSE",
+    "sort_order": 110,
+    "sample_base_price": 550
+  },
+  {
+    "market": "us",
+    "symbol": "NYSE:MCD",
+    "name": "McDonald’s",
+    "isin": "US5801351017",
+    "exchange_label": "NYSE",
+    "sort_order": 120,
+    "sample_base_price": 300
+  },
+  {
+    "market": "us",
+    "symbol": "NASDAQ:META",
+    "name": "Meta",
+    "isin": "US30303M1027",
+    "exchange_label": "Nasdaq",
+    "sort_order": 130,
+    "sample_base_price": 650
+  },
+  {
+    "market": "us",
+    "symbol": "NASDAQ:MSFT",
+    "name": "Microsoft",
+    "isin": "US5949181045",
+    "exchange_label": "Nasdaq",
+    "sort_order": 140,
+    "sample_base_price": 480
+  },
+  {
+    "market": "us",
+    "symbol": "NASDAQ:NFLX",
+    "name": "Netflix",
+    "isin": "US64110L1061",
+    "exchange_label": "Nasdaq",
+    "sort_order": 150,
+    "sample_base_price": 110
+  },
+  {
+    "market": "us",
+    "symbol": "NYSE:NKE",
+    "name": "Nike",
+    "isin": "US6541061031",
+    "exchange_label": "NYSE",
+    "sort_order": 160,
+    "sample_base_price": 70
+  },
+  {
+    "market": "us",
+    "symbol": "NASDAQ:NVDA",
+    "name": "Nvidia",
+    "isin": "US67066G1040",
+    "exchange_label": "Nasdaq",
+    "sort_order": 170,
+    "sample_base_price": 170
+  },
+  {
+    "market": "us",
+    "symbol": "NYSE:PFE",
+    "name": "Pfizer",
+    "isin": "US7170811035",
+    "exchange_label": "NYSE",
+    "sort_order": 180,
+    "sample_base_price": 25
+  },
+  {
+    "market": "us",
+    "symbol": "NYSE:PG",
+    "name": "Procter & Gamble",
+    "isin": "US7427181091",
+    "exchange_label": "NYSE",
+    "sort_order": 190,
+    "sample_base_price": 160
+  },
+  {
+    "market": "us",
+    "symbol": "NASDAQ:TSLA",
+    "name": "Tesla",
+    "isin": "US88160R1014",
+    "exchange_label": "Nasdaq",
+    "sort_order": 200,
+    "sample_base_price": 350
+  },
+  {
+    "market": "us",
+    "symbol": "NYSE:V",
+    "name": "Visa",
+    "isin": "US92826C8394",
+    "exchange_label": "NYSE",
+    "sort_order": 210,
+    "sample_base_price": 340
+  },
+  {
+    "market": "us",
+    "symbol": "NASDAQ:WMT",
+    "name": "Walmart",
+    "isin": "US9311421039",
+    "exchange_label": "Nasdaq",
+    "sort_order": 220,
+    "sample_base_price": 100
+  }
+]

@@ -80,6 +80,8 @@ class ContentView(ModelView):
     """What goes with an entry that is removed."""
     parent: ClassVar[str | None] = None
     """The relationship within which slugs are unique."""
+    has_slug: ClassVar[bool] = True
+    """False for settings and lists that are not content, which have no slug or status."""
 
     can_view_details = False
     can_export = False
@@ -182,7 +184,7 @@ class ContentView(ModelView):
         if "sort_order" in data and data["sort_order"] is None:
             last = await session.scalar(select(func.max(type(self).model.sort_order)))  # type: ignore[attr-defined]
             data["sort_order"] = (last or 0) + 10
-        if is_created:
+        if is_created and self.has_slug:
             data["slug"] = await self._free_slug(data, session)
 
     def check(self, data: dict[str, Any]) -> dict[str, str]:

@@ -13,6 +13,8 @@ from app.models import (
     Faq,
     Lesson,
     MarketBar,
+    MarketCompany,
+    MarketDataSettings,
     Milestone,
     Module,
     Profile,
@@ -143,16 +145,42 @@ async def pending_alerts(session: AsyncSession) -> Sequence[int]:
 
 
 async def market_bars(
-    session: AsyncSession, market: str, symbol: str, until: date, limit: int
+    session: AsyncSession, market: str, symbol: str, kind: str, until: date, limit: int
 ) -> list[MarketBar]:
-    """The latest bars up to and including until, oldest first."""
+    """The latest bars of one kind up to and including until, oldest first."""
     query = (
         select(MarketBar)
-        .where(MarketBar.market == market, MarketBar.symbol == symbol, MarketBar.date <= until)
+        .where(
+            MarketBar.market == market,
+            MarketBar.symbol == symbol,
+            MarketBar.kind == kind,
+            MarketBar.date <= until,
+        )
         .order_by(MarketBar.date.desc())
         .limit(limit)
     )
     return list(reversed((await session.scalars(query)).all()))
+
+
+async def active_company_exists(session: AsyncSession, market: str, symbol: str) -> bool:
+    query = select(MarketCompany.id).where(
+        MarketCompany.market == market, MarketCompany.symbol == symbol, MarketCompany.active
+    )
+    return await session.scalar(query) is not None
+
+
+async def active_companies(session: AsyncSession, market: str | None) -> Sequence[MarketCompany]:
+    query = select(MarketCompany).where(MarketCompany.active)
+    if market:
+        query = query.where(MarketCompany.market == market)
+    # "india" sorts before "us".
+    query = query.order_by(MarketCompany.market, MarketCompany.sort_order, MarketCompany.name)
+    return (await session.scalars(query)).all()
+
+
+async def market_data_settings(session: AsyncSession) -> MarketDataSettings | None:
+    query = select(MarketDataSettings).order_by(MarketDataSettings.id).limit(1)
+    return await session.scalar(query)
 
 
 async def database_answers(session: AsyncSession) -> None:

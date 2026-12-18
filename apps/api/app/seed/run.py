@@ -24,6 +24,7 @@ from app.models import (
     SiteSettings,
 )
 from app.seed.courses import COURSES
+from app.seed.market import seed_market
 
 logger = logging.getLogger("edufex")
 
@@ -37,6 +38,8 @@ async def seed(session: AsyncSession, media_dir: Path, *, only_if_empty: bool = 
     Containers start with only_if_empty, so content the teacher deleted does not
     come back on the next restart.
     """
+    # Its own rules for what is missing, so an existing site gets it too.
+    await seed_market(session)
     if only_if_empty and await session.scalar(select(Profile.id).limit(1)):
         logger.info("Seed skipped: the site already has content")
         return

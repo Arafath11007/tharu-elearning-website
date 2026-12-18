@@ -1,8 +1,10 @@
 """Loads daily prices into market_bars for our own market chart.
 
-Each place prices come from is a source adapter: an object with a name and a
-bars() method. Only the CSV adapter exists so far; the adapters for real data
-sources follow once the owner has chosen from docs/modules/market-chart/data-sources.md.
+Each place prices come from is a source adapter: an object with a name and an
+async bars() method for one company. The CSV adapter is here; the provider adapters
+(Twelve Data, Massive) are in app/market_fetch.py. Every adapter's bars go through
+load(), which holds the rules, so the command line, the admin upload and the fetch
+all check the same things.
 
 Run, inside the api container or in apps/api:
     uv run python -m app.market_import csv --market india --symbol BSE:RELIANCE \\
@@ -15,9 +17,12 @@ with dates as YYYY-MM-DD. Loading a day again replaces that day's prices.
 (splits, the default) or as traded (raw). A symbol keeps one mode and one source: to change
 either, add --replace, which deletes its bars before loading the file.
 
-Weekend and future dates stop the import. Moves of more than 40 % from one close
-to the next, and prices with more decimals than the currency uses, are printed as
-warnings: check those days against the company's corporate actions.
+Bars are stored as real prices; the seed alone stores sample ones. The company must
+be in the admin's company list. Weekend and future dates stop the import.
+Moves of more than 40 % from one close to the next, and prices with more decimals
+than the currency uses, are printed as warnings: check those days against the
+company's corporate actions. So are days
+newer than the 35-day limit: they are stored, and show once they are old enough.
 """
 
 import argparse
@@ -37,9 +42,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import get_settings
 from app.db import make_engine
-from app.market_symbols import SYMBOLS
-from app.models import MarketBar
-from app.services import MARKET_ZONES
+from app.models import BAR_MARKETS, MarketBar, MarketCompany
+from app.services import MARKET_ZONES, latest_bar_date
 
 logger = logging.getLogger("edufex")
 
@@ -69,7 +73,7 @@ class Source(Protocol):
 
     name: str
 
-    def bars(self, market: str, symbol: str) -> Iterable[Bar]: ...
+    async def bars(self, company: MarketCompany) -> Iterable[Bar]: ...
 
 
 def check_bar(bar: Bar, where: str) -> Bar:
@@ -80,6 +84,51 @@ def check_bar(bar: Bar, where: str) -> Bar:
     return bar
 
 
+def parse_csv(text: str, name: str) -> list[Bar]:
+    """Bars from the text of a CSV file. name is used in messages."""
+    rows = list(csv.reader(text.splitlines()))
+    if not rows or [cell.strip().lower() for cell in rows[0]] != CSV_HEADER:
+        raise LoadError(f"{name}: the first line must be {','.join(CSV_HEADER)}")
+    bars: dict[date, Bar] = {}
+    for number, row in enumerate(rows[1:], start=2):
+        if not any(cell.strip() for cell in row):
+            continue
+        where = f"{name} line {number}"
+        if len(row) != len(CSV_HEADER):
+            raise LoadError(f"{where}: needs {len(CSV_HEADER)} values")
+        try:
+            day = date.fromisoformat(row[0].strip())
+        except ValueError:
+            raise LoadError(f"{where}, date: write it as YYYY-MM-DD") from None
+        prices = []
+        for column, cell in zip(CSV_HEADER[1:5], row[1:5], strict=True):
+            try:
+                price = Decimal(cell.strip())
+            except InvalidOperation:
+                price = Decimal("NaN")
+            if not price.is_finite():
+                raise LoadError(f"{where}, {column}: {cell.strip()!r} is not a number")
+            prices.append(price)
+        open_, high, low, close = prices
+        try:
+            volume = int(row[5].strip())
+        except ValueError:
+            raise LoadError(f"{where}, volume: must be a whole number") from None
+        if day in bars:
+            raise LoadError(f"{where}: {day} appears twice")
+        bars[day] = check_bar(Bar(day, open_, high, low, close, volume), where)
+    return sorted(bars.values(), key=lambda bar: bar.date)
+
+
+def decode_csv(content: bytes, name: str) -> str:
+    if len(content) > MAX_CSV_BYTES:
+        raise LoadError(f"{name}: larger than 20 MB")
+    try:
+        return content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise LoadError(f"{name}: not a text file. Save it as CSV (UTF-8)") from None
+
+
 class CsvSource:
     """A file someone prepared by hand: date,open,high,low,close,volume."""
 
@@ -87,42 +136,10 @@ class CsvSource:
         self.path = path
         self.name = name
 
-    def bars(self, market: str, symbol: str) -> list[Bar]:
+    async def bars(self, company: MarketCompany) -> list[Bar]:
         if self.path.stat().st_size > MAX_CSV_BYTES:
             raise LoadError(f"{self.path.name}: larger than 20 MB")
-        with self.path.open(newline="", encoding="utf-8-sig") as file:
-            rows = list(csv.reader(file))
-        if not rows or [cell.strip().lower() for cell in rows[0]] != CSV_HEADER:
-            raise LoadError(f"{self.path.name}: the first line must be {','.join(CSV_HEADER)}")
-        bars: dict[date, Bar] = {}
-        for number, row in enumerate(rows[1:], start=2):
-            if not any(cell.strip() for cell in row):
-                continue
-            where = f"{self.path.name} line {number}"
-            if len(row) != len(CSV_HEADER):
-                raise LoadError(f"{where}: needs {len(CSV_HEADER)} values")
-            try:
-                day = date.fromisoformat(row[0].strip())
-            except ValueError:
-                raise LoadError(f"{where}, date: write it as YYYY-MM-DD") from None
-            prices = []
-            for column, cell in zip(CSV_HEADER[1:5], row[1:5], strict=True):
-                try:
-                    price = Decimal(cell.strip())
-                except InvalidOperation:
-                    price = Decimal("NaN")
-                if not price.is_finite():
-                    raise LoadError(f"{where}, {column}: {cell.strip()!r} is not a number")
-                prices.append(price)
-            open_, high, low, close = prices
-            try:
-                volume = int(row[5].strip())
-            except ValueError:
-                raise LoadError(f"{where}, volume: must be a whole number") from None
-            if day in bars:
-                raise LoadError(f"{where}: {day} appears twice")
-            bars[day] = check_bar(Bar(day, open_, high, low, close, volume), where)
-        return sorted(bars.values(), key=lambda bar: bar.date)
+        return parse_csv(decode_csv(self.path.read_bytes(), self.path.name), self.path.name)
 
 
 def check_series(market: str, bars: Sequence[Bar], now: datetime | None = None) -> list[str]:
@@ -145,14 +162,27 @@ def check_series(market: str, bars: Sequence[Bar], now: datetime | None = None) 
                 "since the day before; check for a split or bonus issue"
             )
         previous = bar
+    until = latest_bar_date(market, now or datetime.now(UTC))
+    recent = [bar for bar in bars if bar.date > until]
+    if recent:
+        warnings.append(
+            f"{len(recent)} days are after {until}, newer than the 35-day limit. "
+            "They are stored and show on the site once they are old enough"
+        )
     return warnings
 
 
-def check_symbol(market: str, symbol: str) -> None:
-    if market not in SYMBOLS:
+async def find_company(session: AsyncSession, market: str, symbol: str) -> MarketCompany:
+    if market not in BAR_MARKETS:
         raise LoadError(f"Unknown market {market!r}: use india or us")
-    if symbol not in SYMBOLS[market]:
-        raise LoadError(f"{symbol!r} is not in the {market} company list (app/market_symbols.py)")
+    company = await session.scalar(
+        select(MarketCompany).where(MarketCompany.market == market, MarketCompany.symbol == symbol)
+    )
+    if company is None:
+        raise LoadError(
+            f"{symbol!r} is not in the {market} company list. Add it in the admin first"
+        )
+    return company
 
 
 async def save_bars(
@@ -164,6 +194,7 @@ async def save_bars(
     adjustment: str = "splits",
     *,
     replace: bool = False,
+    kind: str = "real",
 ) -> int:
     """Adds the days that are new and replaces the ones already stored. Returns the count.
 
@@ -174,7 +205,11 @@ async def save_bars(
         raise LoadError(f"Unknown adjustment {adjustment!r}: use splits or raw")
     if not bars:
         return 0
-    this_symbol = (MarketBar.market == market, MarketBar.symbol == symbol)
+    this_symbol = (
+        MarketBar.market == market,
+        MarketBar.symbol == symbol,
+        MarketBar.kind == kind,
+    )
     if replace:
         await session.execute(delete(MarketBar).where(*this_symbol))
     stored = (
@@ -186,12 +221,12 @@ async def save_bars(
         if stored_adjustment != adjustment:
             raise LoadError(
                 f"{symbol} is stored as {stored_adjustment}, not {adjustment}. "
-                "Add --replace to delete its bars and load this file instead"
+                "Choose replace to delete its bars and load these instead"
             )
         if stored_source != source:
             raise LoadError(
                 f"{symbol} is stored from {stored_source!r}, not {source!r}. One company keeps "
-                "one source: add --replace to delete its bars and load this file instead"
+                "one source: choose replace to delete its bars and load these instead"
             )
     rows = [
         {
@@ -205,12 +240,13 @@ async def save_bars(
             "volume": bar.volume,
             "source": source,
             "adjustment": adjustment,
+            "kind": kind,
         }
         for bar in bars
     ]
     query = insert(MarketBar)
     query = query.on_conflict_do_update(
-        index_elements=["market", "symbol", "date"],
+        index_elements=["market", "symbol", "kind", "date"],
         set_={
             name: query.excluded[name]
             for name in ("open", "high", "low", "close", "volume", "source", "adjustment")
@@ -224,21 +260,44 @@ async def save_bars(
     return len(rows)
 
 
+async def load(
+    session: AsyncSession,
+    market: str,
+    symbol: str,
+    source: str,
+    bars: Sequence[Bar],
+    adjustment: str = "splits",
+    *,
+    replace: bool = False,
+    now: datetime | None = None,
+) -> tuple[int, list[str]]:
+    """Checks and stores real bars for one company. Returns the count and the warnings."""
+    await find_company(session, market, symbol)
+    if not source.strip():
+        raise LoadError("Name where the prices came from")
+    warnings = check_series(market, bars, now)
+    count = await save_bars(
+        session, market, symbol, source.strip(), bars, adjustment, replace=replace
+    )
+    return count, warnings
+
+
 async def run(
     source: Source, market: str, symbol: str, adjustment: str = "splits", replace: bool = False
 ) -> int:
-    check_symbol(market, symbol)
-    bars = list(source.bars(market, symbol))
-    for warning in check_series(market, bars):
-        print(f"Warning: {warning}")
     engine = make_engine(get_settings().database_url.get_secret_value())
     try:
         async with async_sessionmaker(engine)() as session:
-            return await save_bars(
+            company = await find_company(session, market, symbol)
+            bars = list(await source.bars(company))
+            count, warnings = await load(
                 session, market, symbol, source.name, bars, adjustment, replace=replace
             )
     finally:
         await engine.dispose()
+    for warning in warnings:
+        print(f"Warning: {warning}")
+    return count
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -246,7 +305,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     adapters = parser.add_subparsers(dest="adapter", required=True)
     from_csv = adapters.add_parser("csv", help="Load one company from a CSV file")
     from_csv.add_argument("file", type=Path)
-    from_csv.add_argument("--market", required=True, choices=sorted(SYMBOLS))
+    from_csv.add_argument("--market", required=True, choices=BAR_MARKETS)
     from_csv.add_argument("--symbol", required=True, help="As in the company list, BSE:RELIANCE")
     from_csv.add_argument("--source", required=True, help="Where the file came from, shown")
     from_csv.add_argument(
@@ -258,7 +317,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     from_csv.add_argument(
         "--replace",
         action="store_true",
-        help="Delete the company's stored bars first, to change its source or adjustment",
+        help="Delete the company's stored real bars first, to change its source or adjustment",
     )
     args = parser.parse_args(argv)
 
