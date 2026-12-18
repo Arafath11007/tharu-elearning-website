@@ -54,3 +54,35 @@ export async function clearRateLimits(): Promise<void> {
   }
   throw new Error("The API did not come back after a restart");
 }
+
+export type ChartSource = "off" | "tradingview" | "own";
+
+/** Switches the chart on Home and refreshes the site. Returns what it was, to put back. */
+export async function setChartSource(source: ChartSource): Promise<ChartSource> {
+  const [before] = sql("SELECT market_chart_source FROM profiles");
+  sql(`UPDATE profiles SET market_chart_source = '${source}'`);
+  await refreshSite();
+  return before as ChartSource;
+}
+
+/** Loads invented daily prices for one company through the API's importer, ending well over 31 days ago. */
+export function loadSamplePrices(market: "india" | "us", symbol: string, days = 80): void {
+  const lines = ["date,open,high,low,close,volume"];
+  const day = new Date(Date.UTC(2026, 0, 5));
+  for (let index = 0; lines.length <= days; day.setUTCDate(day.getUTCDate() + 1)) {
+    if (day.getUTCDay() % 6 === 0) continue;
+    const open = 100 + 8 * Math.sin(index / 6) + (index % 5);
+    const close = open + (index % 3 === 0 ? -2.5 : 1.75);
+    lines.push(`${day.toISOString().slice(0, 10)},${open.toFixed(2)},${(Math.max(open, close) + 1.2).toFixed(2)},${(Math.min(open, close) - 1.1).toFixed(2)},${close.toFixed(2)},${1000 + index * 37}`);
+    index++;
+  }
+  const file = `/tmp/${MARK}-prices.csv`;
+  compose(["exec", "-T", "api", "sh", "-c", `cat > ${file}`], `${lines.join("\n")}\n`);
+  // The image has its packages installed and no writable uv cache, so plain python.
+  compose(["exec", "-T", "api", "python", "-m", "app.market_import", "csv", file, "--market", market, "--symbol", symbol, "--source", "Sample data"]);
+  compose(["exec", "-T", "api", "rm", file]);
+}
+
+export function removeSamplePrices(symbol: string): void {
+  sql(`DELETE FROM market_bars WHERE symbol = '${symbol}' AND source = 'Sample data'`);
+}

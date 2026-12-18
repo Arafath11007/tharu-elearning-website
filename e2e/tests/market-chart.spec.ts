@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect, test } from "@playwright/test";
+import { type ChartSource, loadSamplePrices, removeSamplePrices, setChartSource } from "../stack";
 
 const TRADINGVIEW = /^https:\/\/([\w-]+\.)*tradingview(-widget)?\.com\//;
 const plot = (page: Page) => page.locator(".plot");
@@ -153,4 +154,76 @@ test("a dismissed announcement stays away", async ({ page }) => {
   await expect(bar).toBeHidden();
   await page.goto("/courses");
   await expect(bar).toBeHidden();
+});
+
+// These change the source in the database and put it back. One worker runs the tests, so nothing else sees the change.
+const watchTradingView = (page: Page) => {
+  const asked: string[] = [];
+  page.on("request", (request) => { if (TRADINGVIEW.test(request.url())) asked.push(request.url()); });
+  return asked;
+};
+
+test.describe("with the chart off", () => {
+  let before: ChartSource;
+  test.beforeAll(async () => { before = await setChartSource("off"); });
+  test.afterAll(async () => { if (before) await setChartSource(before); });
+
+  test("Home shows the practice chart and asks TradingView and our prices for nothing", async ({ page }) => {
+    const asked = watchTradingView(page);
+    const bars: string[] = [];
+    page.on("request", (request) => { if (request.url().includes("/market/bars")) bars.push(request.url()); });
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "practice");
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(1500);
+    expect(asked).toEqual([]);
+    expect(bars).toEqual([]);
+    await expect(page.getByRole("button", { name: /^Company shown/ })).toHaveCount(0);
+  });
+});
+
+test.describe("with our own chart", () => {
+  let before: ChartSource;
+  test.beforeAll(async () => {
+    loadSamplePrices("india", "BSE:ASIANPAINT");
+    before = await setChartSource("own");
+  });
+  test.afterAll(async () => {
+    removeSamplePrices("BSE:ASIANPAINT");
+    if (before) await setChartSource(before);
+  });
+
+  test("draws our prices with their date and source, and asks TradingView for nothing", async ({ page }) => {
+    const asked = watchTradingView(page);
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+    await expect(plot(page).locator(".own-chart canvas").first()).toBeVisible();
+    const note = page.locator(".chart-note").filter({ visible: true });
+    await expect(note).toContainText(/End-of-day prices to \d+ \w+ 2026, at least 31 days old\. An example, not a recommendation\. Source: Sample data\./);
+    await expect(note.getByRole("link", { name: "TradingView Lightweight Charts" })).toBeVisible();
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await page.getByRole("button", { name: /^Move/ }).click();
+    await expect(page.getByRole("button", { name: "Done" })).toBeFocused();
+    await page.waitForLoadState("networkidle");
+    expect(asked).toEqual([]);
+  });
+
+  test("a company without prices says so, and another can be chosen", async ({ page }) => {
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+    await page.getByRole("button", { name: /^Company shown/ }).click();
+    await page.getByRole("option", { name: /^Axis Bank/ }).click();
+    await expect(page.getByText("No prices loaded yet for Axis Bank. This is a practice chart: the company and prices are invented.")).toBeVisible();
+    await expect(page.locator(".practice")).toBeVisible();
+    await page.getByRole("button", { name: /^Company shown/ }).click();
+    await page.getByRole("option", { name: /^Asian Paints/ }).click();
+    await expect(plot(page)).toHaveAttribute("data-state", "ready");
+  });
+
+  test("when our prices do not arrive, the practice chart takes over", async ({ page }) => {
+    await page.route(/\/api\/v1\/market\/bars/, (route) => route.abort());
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "practice", { timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Try the market chart again" })).toBeVisible();
+  });
 });

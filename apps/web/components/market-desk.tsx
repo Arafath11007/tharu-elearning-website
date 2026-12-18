@@ -4,8 +4,11 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import Link from "next/link";
 import { LOADER_END } from "@/lib/boot";
 import { type Company, type Market, COMPANIES } from "@/lib/companies";
+import { longDate } from "@/lib/format";
 import { CompanyPicker } from "./company-picker";
-import { MarketChart } from "./market-chart";
+import type { ChartProps, ChartSource, Drawn } from "./market-chart";
+import { OwnChart } from "./own-chart";
+import { TradingViewChart } from "./tradingview-chart";
 
 const MARKETS: { market: Market; label: string }[] = [{ market: "india", label: "India" }, { market: "us", label: "US" }];
 
@@ -31,16 +34,26 @@ function whenIdle(start: () => void): () => void {
   };
 }
 
+/** The chart provider for a source. `off` has none: then nothing is asked from outside. */
+export function chart(source: ChartSource, { key, ...props }: ChartProps & { key: string }): ReactNode {
+  if (source === "own") return <OwnChart key={key} {...props} />;
+  if (source === "tradingview") return <TradingViewChart key={key} {...props} />;
+  return null;
+}
+
 /**
- * The market switch and the chart under the headline. `enabled` is the switch in the admin: when it is off, nothing here
- * asks TradingView for anything. The practice chart is always in the page and is what shows whenever the other cannot.
+ * The market switch and the chart under the headline. `source` is the switch in the admin: when it is `off`, nothing here
+ * asks anyone for anything, and only `tradingview` asks TradingView. The practice chart is always in the page and is what
+ * shows whenever the other cannot.
  *
  * The chart waits in "idle" until something calls `setState("loading")`. A consent button would do that instead of `whenIdle`.
  */
-export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: ReactNode }) {
+export function MarketDesk({ source, practice }: { source: ChartSource; practice: ReactNode }) {
+  const own = source === "own";
   const [market, setMarket] = useState<Market>("india");
   const [chosen, setChosen] = useState({ india: COMPANIES.india.list[0], us: COMPANIES.us.list[0] });
-  const [state, setState] = useState<"off" | "idle" | "loading" | "ready" | "failed">(enabled ? "idle" : "off");
+  const [state, setState] = useState<"off" | "idle" | "loading" | "ready" | "empty" | "failed">(source === "off" ? "off" : "idle");
+  const [drawn, setDrawn] = useState<Drawn | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [moving, setMoving] = useState(false);
   const [listOpen, setListOpen] = useState(false);
@@ -49,7 +62,10 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
   const moveButton = useRef<HTMLButtonElement>(null);
 
   const company = chosen[market];
-  const practising = state === "off" || state === "failed";
+  // The company button stays when a company has no prices, so the visitor can choose another.
+  const controls = state !== "off" && state !== "failed";
+  const practising = !controls || state === "empty";
+  const age = (side: Market) => (own ? "End-of-day prices, at least 31 days old" : COMPANIES[side].age);
 
   // The boot script has already coloured the page. This is for arriving from another page, and for the controls.
   useLayoutEffect(() => {
@@ -63,7 +79,7 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
     };
   }, []);
 
-  useEffect(() => (enabled ? whenIdle(() => setState("loading")) : undefined), [enabled]);
+  useEffect(() => (source === "off" ? undefined : whenIdle(() => setState("loading"))), [source]);
 
   /*
    * A click in TradingView's chart gives its frame the focus, and the frame keeps Tab to itself (WCAG 2.1.2). So after a
@@ -92,14 +108,19 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
     setMarket(side);
     setMoving(false);
     if (state === "off" || state === "idle") return;
+    load();
+  }
+
+  function load() {
     setAttempt(attempt + 1);
+    setDrawn(null);
     setState("loading");
   }
 
   function choose(side: Market, next: Company) {
     setChosen((now) => ({ ...now, [side]: next }));
     show(side);
-    setAnnouncement(`Showing ${next.name}. ${COMPANIES[side].age}.`);
+    setAnnouncement(`Showing ${next.name}. ${age(side)}.`);
   }
 
   function fail() {
@@ -108,9 +129,19 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
     setAnnouncement("The market chart did not load. This is a practice chart.");
   }
 
+  function ready(about?: Drawn) {
+    setDrawn(about ?? null);
+    setState("ready");
+  }
+
+  function empty() {
+    setMoving(false);
+    setState("empty");
+    setAnnouncement(`No prices loaded yet for ${company.name}. This is a practice chart.`);
+  }
+
   function retry() {
-    setAttempt(attempt + 1);
-    setState("loading");
+    load();
     // The button that was pressed goes away.
     requestAnimationFrame(() => companyButton.current?.focus());
   }
@@ -128,7 +159,7 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
           ))}
         </fieldset>
 
-        {practising ? null : (
+        {controls ? (
           <>
             <button ref={companyButton} type="button" className="company-button needs-js" aria-haspopup="dialog" onClick={() => setListOpen(true)}>
               <span className="sr-only">Company shown: </span>
@@ -142,17 +173,30 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
             <button ref={moveButton} type="button" className="move-button needs-js" data-on={moving ? "" : undefined} disabled={state !== "ready"} onClick={() => setMoving(!moving)}>
               {moving ? "Done" : <>Move<span className="max-md:sr-only">&nbsp;the chart</span></>}
             </button>
-            <p className="chart-note needs-js">
-              {MARKETS.map((side) => <span key={side.market} className={`for-${side.market}`}>{COMPANIES[side.market].age}</span>)}. An example, not a
-              recommendation.{" "}
-              <span className="md:inline-block">Chart by <a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank">TradingView</a>.</span>{" "}
-              {/* A phone has no room for this one. The company list has it too. */}
-              <Link href="/privacy#market-chart" className="inline-block max-md:hidden">What TradingView receives</Link>
-            </p>
+            {own ? (
+              state === "empty" ? null : (
+                <p className="chart-note needs-js">
+                  End-of-day prices{drawn ? ` to ${longDate(drawn.lastDate, true)}` : ""}, at least 31 days old. An example, not a recommendation.
+                  {drawn ? ` Source: ${drawn.source}.` : ""}{" "}
+                  {/* The licence of Lightweight Charts asks for this link. */}
+                  <span className="md:inline-block">Drawn with <a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank">TradingView Lightweight Charts</a>.</span>
+                </p>
+              )
+            ) : (
+              <p className="chart-note needs-js">
+                {MARKETS.map((side) => <span key={side.market} className={`for-${side.market}`}>{COMPANIES[side.market].age}</span>)}. An example, not a
+                recommendation.{" "}
+                <span className="md:inline-block">Chart by <a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank">TradingView</a>.</span>{" "}
+                {/* A phone has no room for this one. The company list has it too. */}
+                <Link href="/privacy#market-chart" className="inline-block max-md:hidden">What TradingView receives</Link>
+              </p>
+            )}
           </>
-        )}
+        ) : null}
         <p className={`chart-note ${practising ? "" : "only-without-js"}`}>
-          {state === "failed" ? "The market chart did not load. This is a practice chart: the" : "Practice chart. The"} company and prices are
+          {state === "failed" ? "The market chart did not load. This is a practice chart: the" : null}
+          {state === "empty" ? `No prices loaded yet for ${company.name}. This is a practice chart: the` : null}
+          {state !== "failed" && state !== "empty" ? "Practice chart. The" : null} company and prices are
           invented. An example, not a recommendation.{" "}
           {state === "failed" ? <button type="button" className="text-button standalone" onClick={retry}>Try the market chart again</button> : null}
         </p>
@@ -163,9 +207,9 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
         className="plot" data-state={practising ? "practice" : state} data-moving={moving ? "" : undefined}
         onPointerLeave={(event) => event.pointerType === "mouse" && setMoving(false)}
       >
-        {state === "loading" || state === "ready" ? (
-          <MarketChart key={`${company.symbol} ${attempt}`} market={market} company={company} moving={moving} onReady={() => setState("ready")} onFail={fail} />
-        ) : null}
+        {state === "loading" || state === "ready" ? chart(source, {
+          key: `${company.symbol} ${attempt}`, market, company, moving, onReady: ready, onFail: fail, onEmpty: empty,
+        }) : null}
         {practice}
         <div className="plot-loading" aria-hidden="true">
           <svg viewBox="0 0 84 56">
@@ -173,7 +217,7 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
             <path pathLength="1" d="M42 10v8M42 34v10M34 18h16v16H34z" />
             <path pathLength="1" d="M70 2v8M70 30v14M62 10h16v20H62z" />
           </svg>
-          <p>{MARKETS.map((side) => <span key={side.market} className={`for-${side.market}`}>Loading the {chosen[side.market].name} chart from TradingView</span>)}</p>
+          <p>{MARKETS.map((side) => <span key={side.market} className={`for-${side.market}`}>Loading the {chosen[side.market].name} chart{own ? "" : " from TradingView"}</span>)}</p>
         </div>
         {/* Until the visitor asks to move the chart, the page scrolls over it. The button does the same for a keyboard. */}
         {state === "ready" && !moving ? <div className="plot-tap" aria-hidden="true" onClick={() => setMoving(true)} /> : null}
@@ -181,7 +225,7 @@ export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: 
 
       {listOpen ? (
         <CompanyPicker
-          market={market} chosen={company} onChoose={choose}
+          market={market} chosen={company} own={own} onChoose={choose}
           onClose={() => {
             setListOpen(false);
             companyButton.current?.focus();

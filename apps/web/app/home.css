@@ -69,14 +69,14 @@
   .chart-note { flex: 1 1 9rem; font-size: 0.875rem; line-height: 1.4; color: var(--on-2); a, button { color: var(--on); } @media (48rem <= width < 64rem) { flex-basis: 100%; } @media (width >= 64rem) { flex: 1; text-align: right; } }
 
   .plot { position: relative; flex: 1; min-height: 19rem; overflow: clip; background: var(--ground); @media (width >= 64rem) { min-height: 24rem; } }
-  .plot > iframe {
+  .plot > :is(iframe, .own-chart) {
     position: absolute; left: -1px; top: -1px; width: calc(100% + 3px); height: calc(100% + 2px); max-width: none;
     border: 0; opacity: 0; color-scheme: normal; transition: opacity 250ms var(--ease-soft);
   }
-  .plot[data-state="ready"] > iframe { opacity: 1; }
+  .plot[data-state="ready"] > :is(iframe, .own-chart) { opacity: 1; }
   /* The chart starts under the logo and runs to the right edge of the window. */
   @media (width >= 75rem) {
-    .plot > iframe { left: calc(var(--side) - 12px); width: calc(100% - var(--side) + 14px); }
+    .plot > :is(iframe, .own-chart) { left: calc(var(--side) - 12px); width: calc(100% - var(--side) + 14px); }
     .plot:not([data-state="practice"])::after { content: ""; position: absolute; inset: 0 auto 0 0; z-index: 1; width: calc(var(--side) - 10px); background: var(--ground); }
   }
   .plot-tap { position: absolute; inset: 0; z-index: 2; cursor: pointer; touch-action: pan-y; }
@@ -96,7 +96,7 @@
   .plot[data-state="practice"] .plot-loading { display: none; }
   @media (scripting: enabled) { .plot:not([data-state="practice"]) .practice { display: none; } }
   @media (scripting: none) { .plot-loading { display: none; } }
-  [data-scripts="failed"] .plot { .practice { display: block !important; } > iframe, .plot-loading, .plot-tap { display: none; } }
+  [data-scripts="failed"] .plot { .practice { display: block !important; } > :is(iframe, .own-chart), .plot-loading, .plot-tap { display: none; } }
   .practice, .practice > div { position: absolute; inset: 0; }
 
   /* Our own charts. The shapes are drawn once on the page and reused. */

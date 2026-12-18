@@ -1,7 +1,28 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const drawing = vi.hoisted(() => ({ series: [] as unknown[], options: [] as unknown[] }));
+vi.mock("lightweight-charts", () => ({
+  ColorType: { Solid: "solid" },
+  CandlestickSeries: "candles",
+  createChart: (_box: HTMLElement, options: unknown) => {
+    drawing.options.push(options);
+    return {
+      addSeries: (_kind: string, style: unknown) => {
+        drawing.series.push(style);
+        return { setData: () => {} };
+      },
+      timeScale: () => ({ setVisibleLogicalRange: () => {} }),
+      applyOptions: (next: unknown) => drawing.options.push(next),
+      remove: () => {},
+    };
+  },
+}));
 import { LOADER_END } from "@/lib/boot";
-import { MarketDesk } from "@/components/market-desk";
+import type { ChartSource } from "@/components/market-chart";
+import { MarketDesk, chart } from "@/components/market-desk";
+import { OwnChart } from "@/components/own-chart";
+import { TradingViewChart } from "@/components/tradingview-chart";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "performance"] });
@@ -18,8 +39,8 @@ afterEach(() => {
   delete document.documentElement.dataset.loader;
 });
 
-const open = (enabled = true) => {
-  const result = render(<MarketDesk enabled={enabled} practice={<p>practice chart</p>} />);
+const open = (source: ChartSource = "tradingview") => {
+  const result = render(<MarketDesk source={source} practice={<p>practice chart</p>} />);
   act(() => vi.advanceTimersByTime(300));
   return result;
 };
@@ -33,7 +54,7 @@ const says = (message: string, from: Window | null = frame()!.contentWindow) =>
 const settings = () => JSON.parse(decodeURIComponent(new URL(frame()!.src).hash.slice(1)));
 
 it("asks TradingView for nothing while the switch is off, and still changes market", () => {
-  open(false);
+  open("off");
   fireEvent.click(screen.getByRole("radio", { name: "US" }));
   act(() => vi.advanceTimersByTime(60_000));
   expect(frame()).toBeNull();
@@ -44,7 +65,7 @@ it("asks TradingView for nothing while the switch is off, and still changes mark
 });
 
 it("loads the first company after the page is ready, and shows the chart once it has drawn", () => {
-  render(<MarketDesk enabled practice={null} />);
+  render(<MarketDesk source="tradingview" practice={null} />);
   expect(frame()).toBeNull();
   act(() => vi.advanceTimersByTime(300));
   expect(new URL(frame()!.src).origin).toBe("https://www.tradingview-widget.com");
@@ -138,7 +159,66 @@ it("says when nothing matches", () => {
 });
 
 it("gives the header back its day colours when the visitor leaves Home", () => {
-  const { unmount } = open(false);
+  const { unmount } = open("off");
   unmount();
   expect(document.documentElement).not.toHaveAttribute("data-market");
+});
+
+it("picks the chart provider from the admin's source", () => {
+  const props = { key: "k", market: "india" as const, company: { symbol: "BSE:ITC", name: "ITC" }, moving: false, onReady() {}, onFail() {}, onEmpty() {} };
+  expect(chart("off", props)).toBeNull();
+  expect((chart("tradingview", props) as { type: unknown }).type).toBe(TradingViewChart);
+  expect((chart("own", props) as { type: unknown }).type).toBe(OwnChart);
+});
+
+const BARS = {
+  market: "india", symbol: "BSE:ASIANPAINT", currency: "INR", source: "Sample data", last_date: "2026-11-13",
+  bars: [{ date: "2026-11-13", open: 10, high: 12, low: 9, close: 11, volume: 5 }],
+};
+const answer = (body: unknown, status = 200) =>
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status })));
+const settle = () => act(async () => {
+  for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+  await vi.dynamicImportSettled();
+});
+
+it("draws our own chart from our prices, with its date, source and credit, and never a TradingView frame", async () => {
+  drawing.series.length = 0;
+  document.documentElement.style.setProperty("--ground", "#ffffff");
+  document.documentElement.style.setProperty("--on", "#2a0f18");
+  answer(BARS);
+  open("own");
+  expect(screen.getByText("Loading the Asian Paints chart")).toBeInTheDocument();
+  await settle();
+  expect(vi.mocked(fetch).mock.calls[0][0]).toBe(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/market/bars?market=india&symbol=BSE%3AASIANPAINT`);
+  expect(plot()).toHaveAttribute("data-state", "ready");
+  expect(frame()).toBeNull();
+  expect(screen.getByText(/End-of-day prices to 13 November 2026, at least 31 days old\. An example, not a recommendation\. Source: Sample data\./)).toBeVisible();
+  expect(screen.getByRole("link", { name: "TradingView Lightweight Charts" })).toHaveAttribute("href", "https://www.tradingview.com/");
+  expect(screen.queryByRole("link", { name: "What TradingView receives" })).toBeNull();
+  // Hollow up, filled down, one ink: no colour of its own.
+  const [style] = drawing.series as Record<string, string>[];
+  expect(style.borderUpColor).toBe(style.borderDownColor);
+  expect(style.downColor).toBe(style.borderUpColor);
+  expect(style.upColor).not.toBe(style.downColor);
+  fireEvent.click(screen.getByRole("button", { name: /^Move/ }));
+  expect(drawing.options.at(-1)).toEqual({ handleScroll: true, handleScale: true });
+});
+
+it("says plainly when a company has no prices yet, and keeps the company button", async () => {
+  answer({ ...BARS, source: null, last_date: null, bars: [] });
+  open("own");
+  await settle();
+  expect(plot()).toHaveAttribute("data-state", "practice");
+  expect(screen.getByText(/^No prices loaded yet for Asian Paints\. This is a practice chart: the company and prices are/)).toBeVisible();
+  expect(screen.getByRole("button", { name: /^Company shown/ })).toBeVisible();
+  expect(screen.getByRole("button", { name: /^Move/ })).toBeDisabled();
+});
+
+it("falls back to the practice chart when our prices do not arrive", async () => {
+  answer({ code: "server_error" }, 500);
+  open("own");
+  await settle();
+  expect(plot()).toHaveAttribute("data-state", "practice");
+  expect(screen.getByRole("button", { name: "Try the market chart again" })).toBeVisible();
 });

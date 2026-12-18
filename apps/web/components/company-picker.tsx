@@ -5,12 +5,12 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { type Company, type Market, COMPANIES, matchesCompany, ticker } from "@/lib/companies";
 import { Cross } from "./icons";
 
-type Props = { market: Market; chosen: Company; onChoose: (market: Market, company: Company) => void; onClose: () => void };
+type Props = { market: Market; chosen: Company; own: boolean; onChoose: (market: Market, company: Company) => void; onClose: () => void };
 
 const TOTAL = COMPANIES.india.list.length + COMPANIES.us.list.length;
 const idOf = (company: Company) => `company-${company.symbol.replace(/\W/g, "-")}`;
 
-export function CompanyPicker({ market, chosen, onChoose, onClose }: Props) {
+export function CompanyPicker({ market, chosen, own, onChoose, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   // Choosing a company can change `market` before this unmounts, which must not open the dialog again.
@@ -72,7 +72,7 @@ export function CompanyPicker({ market, chosen, onChoose, onClose }: Props) {
         </div>
         <p className="type-small">
           Large, well-known companies in alphabetical order. They are examples to explore, not Rajesh&apos;s picks.{" "}
-          <Link href="/privacy#market-chart" className="inline-block">What TradingView receives</Link>
+          {own ? null : <Link href="/privacy#market-chart" className="inline-block">What TradingView receives</Link>}
         </p>
         <input
           ref={search} type="text" role="combobox" aria-expanded="true" aria-controls="companies" aria-autocomplete="list"
@@ -87,7 +87,7 @@ export function CompanyPicker({ market, chosen, onChoose, onClose }: Props) {
         <div id="companies" role="listbox" aria-label="Companies">
           {groups.map(({ side, title, age, found }) => (
             <div key={side} role="group" aria-labelledby={`companies-${side}`}>
-              <div id={`companies-${side}`} className="company-group">{title} <span>{age}</span></div>
+              <div id={`companies-${side}`} className="company-group">{title} <span>{own ? "End-of-day, at least 31 days old" : age}</span></div>
               <div className="company-columns" role="presentation">
                 {found.map((company) => (
                   <div

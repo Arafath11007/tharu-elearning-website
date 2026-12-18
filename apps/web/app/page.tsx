@@ -42,7 +42,7 @@ export default async function Home() {
             </div>
           </div>
         </div>
-        <MarketDesk enabled={profile.market_chart_enabled} practice={<PracticeChart />} />
+        <MarketDesk source={profile.market_chart_source} practice={<PracticeChart />} />
       </section>
 
       <section id="rajesh" className="teacher page band" aria-labelledby="teacher-title">
