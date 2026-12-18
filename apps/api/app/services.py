@@ -14,6 +14,7 @@ from app.models import (
     SiteSettings,
 )
 from app.schemas import (
+    AnnouncementOut,
     CourseDetail,
     CourseList,
     CourseSummary,
@@ -63,13 +64,22 @@ async def get_profile(session: AsyncSession) -> ProfileOut:
     ]
     milestones = await repositories.published_rows(session, Milestone)
     credentials = await repositories.published_rows(session, Credential)
+    profile = profiles[0]
+    announcement = None
+    if profile.announcement_text:
+        announcement = AnnouncementOut(
+            text=profile.announcement_text,
+            link_label=profile.announcement_link_label,
+            link_path=profile.announcement_link_path,
+        )
     return ProfileOut.model_validate(
-        columns(profiles[0])
+        columns(profile)
         | {
             "schedule": schedule,
             "milestones": [MilestoneOut.model_validate(row) for row in milestones],
             "credentials": [CredentialOut.model_validate(row) for row in credentials],
             "testimonials": testimonials,
+            "announcement": announcement,
             "site": SiteOut.model_validate(settings[0]),
         }
     )

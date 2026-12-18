@@ -28,7 +28,8 @@ Use the admin. Saving there refreshes the website straight away.
 
 | To change | Go to |
 |---|---|
-| Name, story, years of experience, photo, approach | Profile and photo |
+| Name, story, years of experience, photo, approach | Profile, photo, announcement, chart |
+| Announcement bar, market chart on Home | Profile, photo, announcement, chart |
 | Weekly timetable and live hours | Weekly timetable |
 | Work history and track record | Career and teaching history |
 | Registrations and certificates | Certificates and registrations |
@@ -39,6 +40,8 @@ Use the admin. Saving there refreshes the website straight away.
 - Tick boxes that start with **Show as** ("Not published yet", "Example hours", "Placeholder photo") keep example entries clearly marked on the site. Untick one only when the entry is real.
 - **Draft** entries are not shown on the website.
 - Rajesh gets an email for each enquiry once a mail server is set (see [Put it online](#put-it-online)) and **Send enquiry alerts to** is filled in under Site settings. Until then, check the admin regularly.
+
+The market chart on Home is off at first, and a practice chart with invented prices shows instead. To switch it on, open **Profile, photo, announcement, chart**, tick **Show the market chart** under "Market chart on Home" and save. On the public website, do this only after a lawyer has confirmed it is allowed.
 
 A change made directly in the database appears after about a minute, on the second visit.
 
@@ -71,7 +74,7 @@ The website builds its pages each time its container starts, so the API must be 
 
 - Replace the photo, story, years of experience, timetable and course promises with real ones. [docs/content-to-verify.md](docs/content-to-verify.md) lists what to confirm.
 - Add real registrations and certificates, or leave the section marked "Not published yet".
-- Have a lawyer review the Disclaimer, Privacy, Terms and Refunds pages, and the rules on price data in lessons.
+- Have a lawyer review the Disclaimer, Privacy, Terms and Refunds pages, and the rules on price data in lessons and in the market chart on Home. Keep that chart off until then.
 - Decide how long enquiries are kept, and who answers them.
 - Open questions are in [docs/project/status.md](docs/project/status.md).
 

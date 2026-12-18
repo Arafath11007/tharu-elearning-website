@@ -1,13 +1,13 @@
 [
   {
-    "slug": "recorded-or-live",
-    "question": "Are the courses live or recorded?",
-    "answer": "Mostly recorded. You study the lessons in your own time, and the number of weeks shown is a suggested pace. Some courses include live sessions or are fully live. Each course page says which."
-  },
-  {
     "slug": "need-experience",
     "question": "Do I need any experience?",
     "answer": "No. Market foundations starts from the beginning. The other courses list what you should know under \"Before you start\". If you are not sure, ask Rajesh before you choose."
+  },
+  {
+    "slug": "recorded-or-live",
+    "question": "Are the courses live or recorded?",
+    "answer": "Mostly recorded. You study the lessons in your own time, and the number of weeks shown is a suggested pace. Some courses also include live sessions with Rajesh. Each course page says which."
   },
   {
     "slug": "stock-tips",
@@ -22,7 +22,7 @@
   {
     "slug": "join-and-pay",
     "question": "How do I join a course, and how do I pay?",
-    "answer": "Send an enquiry from the course page. Rajesh replies by email, answers your questions and explains how to join, how to pay and how you get the lessons. Nothing is charged on this site, and an enquiry does not commit you to a course."
+    "answer": "Send a message from the course page. Rajesh replies by email, answers your questions and explains how to join, how to pay and how you get the lessons. Nothing is charged on this site, and a message does not commit you to a course."
   },
   {
     "slug": "will-i-make-money",

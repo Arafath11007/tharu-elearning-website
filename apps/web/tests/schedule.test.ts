@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ScheduleBlock } from "@/lib/api/client";
 import {
-  IST, NEW_YORK, assignRows, dayItems, describeSession, instant, newYorkNote, nextDate, nextSession, stackLabels, weeklyLine,
+  IST, NEW_YORK, dayItems, describeSession, instant, newYorkNote, nextDate, nextSession, weeklyLine, marketDay,
 } from "@/lib/schedule";
+import { weekGrid } from "@/lib/week";
 
 const block = (over: Partial<ScheduleBlock>): ScheduleBlock => ({
   slug: "live-class", kind: "live_class", label: "Live class", weekdays: [2, 4],
@@ -115,9 +116,55 @@ describe("the drawn day", () => {
     const [item] = dayItems([block({ is_placeholder: true, weekdays: [6] })], "2026-12-19");
     expect(item).toMatchObject({ name: "Example: Live class", example: true });
   });
+});
 
-  it("keeps labels apart", () => {
-    expect(assignRows([{ at: 0, width: 100 }, { at: 50, width: 100 }, { at: 120, width: 50 }])).toEqual([0, 1, 0]);
-    expect(stackLabels([{ at: 0, height: 36 }, { at: 10, height: 36 }, { at: 90, height: 36 }], { at: 100, height: 18 })).toEqual([0, 40, 122]);
+describe("the hours on Home", () => {
+  it.each([
+    ["winter", "2026-12-16", "8 pm", "8 pm to 2:30 am"],
+    ["summer", "2027-07-14", "7 pm", "7 pm to 1:30 am"],
+    ["the first weekday after New York's clocks go forward", "2027-03-15", "7 pm", "7 pm to 1:30 am"],
+  ])("follow New York in %s", (_, date, opens, text) => {
+    const { us, india, closed } = marketDay(at(date, "12:00"));
+    expect(us).toMatchObject({ opens, text });
+    expect(india).toMatchObject({ start: 195, end: 570, opens: "9:15 am", text: "9:15 am to 3:30 pm" });
+    expect(closed).toBe(false);
+  });
+
+  it("count the small hours as part of the night before", () => {
+    // Saturday 1:30 am in India is still Friday's US session.
+    expect(marketDay(at("2026-12-19", "01:30"))).toMatchObject({ closed: false, at: 19.5 * 60, clock: "1:30 am" });
+    expect(marketDay(at("2026-12-21", "05:00")).closed).toBe(true);
+  });
+
+  it("show Monday's hours at a weekend", () => {
+    // New York's clocks change on Sunday 14 March 2027, so Saturday already shows the new hour.
+    expect(marketDay(at("2027-03-13", "12:00"))).toMatchObject({ closed: true, us: { opens: "7 pm" } });
+  });
+});
+
+describe("Rajesh's week as a grid", () => {
+  const now = at("2026-12-16", "12:00");
+  // 6 am to 3 am is 21 hours.
+  const hour = (after: number) => (after / 21) * 100;
+
+  it("draws both markets, with New York's own clock", () => {
+    const [india, us] = weekGrid([], now).sessions;
+    expect(india.left).toBeCloseTo(hour(3.25));
+    expect(us.left).toBeCloseTo(hour(14));
+    expect(us.left + us.width).toBeCloseTo(hour(20.5));
+    expect(weekGrid([], at("2027-07-14", "12:00")).sessions[1].left).toBeCloseTo(hour(13));
+  });
+
+  it("puts a block after midnight on the night before", () => {
+    const { rows } = weekGrid([block({ weekdays: [1], start: "01:00", end: "02:00" })], now);
+    expect(rows.filter((row) => row.blocks.length).map((row) => row.name)).toEqual(["Sunday"]);
+    expect(rows[6].blocks[0].left).toBeCloseTo(hour(19));
+  });
+
+  it("starts earlier for an early block, and turns to night at 6 pm", () => {
+    const early = weekGrid([block({ weekdays: [3], start: "05:00", end: "06:00" })], now);
+    expect(early.cut).toBeCloseTo((15 / 24) * 100);
+    expect(early.rows[2].blocks[0].left).toBeCloseTo((2 / 24) * 100);
+    expect(weekGrid([], now).cut).toBeCloseTo(hour(12));
   });
 });

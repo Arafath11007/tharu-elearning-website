@@ -3,29 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const LINKS = [
-  ["/courses", "Courses"],
-  ["/about", "About"],
-  ["/contact", "Contact"],
-] as const;
+const LINKS = [["/courses", "Courses"], ["/about", "About"]] as const;
 
 export function SiteNav() {
   const path = usePathname();
+  const current = (href: string) => (path === href ? "page" : path.startsWith(`${href}/`) ? "true" : undefined);
   return (
     <nav aria-label="Main">
-      <ul className="flex flex-wrap gap-x-6 lg:gap-x-8">
-        {LINKS.map(([href, label]) => (
-          <li key={href}>
-            <Link
-              href={href}
-              aria-current={path === href ? "page" : undefined}
-              className="type-ui inline-flex min-h-11 items-center text-ink no-underline hover:text-cobalt-deep hover:underline aria-[current=page]:underline aria-[current=page]:decoration-cobalt aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
-            >
-              {label}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {LINKS.map(([href, label]) => <Link key={href} href={href} aria-current={current(href)}>{label}</Link>)}
+      <Link href="/contact" className="button" aria-current={current("/contact")} aria-label="Ask a question">
+        Ask<span className="hidden md:inline">&nbsp;a question</span>
+      </Link>
     </nav>
   );
 }

@@ -1,8 +1,9 @@
 import type { CourseSummary } from "./api/client";
+import { duration, plural, roundTo15 } from "./format";
 
 export const MARKETS = ["india", "us"] as const;
 export const LEVELS = ["beginner", "intermediate"] as const;
-export const PACES = [1, 2, 3, 5] as const;
+export const PACES = [1, 2, 3, 4] as const;
 export type Pace = (typeof PACES)[number] | null;
 export type Filters = {
   market: (typeof MARKETS)[number] | null;
@@ -43,7 +44,7 @@ export function readQuery(search: string): Filters & { pace: Pace } {
   return {
     market: pick(MARKETS, query.get("market")),
     level: pick(LEVELS, query.get("level")),
-    pace: pick(PACES, query.get("pace")),
+    pace: pick(PACES, query.get("hours")),
   };
 }
 
@@ -51,22 +52,33 @@ export function writeQuery({ market, level, pace }: Filters & { pace: Pace }): s
   const query = new URLSearchParams();
   if (market) query.set("market", market);
   if (level) query.set("level", level);
-  if (pace) query.set("pace", String(pace));
+  if (pace) query.set("hours", String(pace));
   const text = query.toString();
   return text ? `?${text}` : "";
 }
 
-export function weeksToFinish(
-  course: Pick<CourseSummary, "delivery" | "duration_weeks" | "total_minutes">,
-  pace: Pace,
-): number {
-  if (!pace || course.delivery === "live") return course.duration_weeks;
-  return Math.max(1, Math.ceil(course.total_minutes / 60 / pace));
+/** The study minutes of each week: as suggested, or filled to the hours the visitor has. Live dates cannot move. */
+export function weekBlocks({ delivery, weeks }: { delivery: CourseSummary["delivery"]; weeks: number[] }, pace: Pace): number[] {
+  if (!pace || delivery === "live") return weeks;
+  const full = pace * 60;
+  const total = weeks.reduce((sum, minutes) => sum + minutes, 0);
+  return Array.from({ length: Math.ceil(total / full) }, (_, index) => Math.min(full, total - index * full));
 }
 
-/** Weeks on the fixed scale: the longest any course on the page can take. */
-export const weekScale = (courses: Parameters<typeof weeksToFinish>[0][]) =>
-  Math.max(1, ...courses.flatMap((course) => [course.duration_weeks, weeksToFinish(course, 1)]));
+export const minutesIn = (week: { lessons: { duration_minutes: number }[] }) => week.lessons.reduce((sum, lesson) => sum + lesson.duration_minutes, 0);
+
+/** "4 weeks, about 1 h 15 min a week" */
+export const suggestedPace = ({ duration_weeks, total_minutes }: Pick<CourseSummary, "duration_weeks" | "total_minutes">) =>
+  plural(duration_weeks, "week") + (total_minutes ? `, about ${duration(roundTo15(total_minutes / duration_weeks))} a week` : "");
+
+/**
+ * The ground of a course's two panels. Left is the market's own colour, right the page beside it. A course on both
+ * markets is day on the left and night on the right.
+ */
+export const marketGrounds = (market: CourseSummary["market"]) => ({
+  left: market === "us" ? "panel on-ink" : "panel on-turmeric",
+  right: market === "india" ? "panel" : "panel on-ink-deep",
+});
 
 /** The minutes axis of the lesson chart ends just above the longest lesson. */
 export function minutesAxis(longest: number): { step: number; top: number } {

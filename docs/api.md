@@ -47,7 +47,7 @@ Every error, including validation, has this shape:
 
 ## `GET /api/v1/profile`
 
-Rajesh's profile plus everything else that is one-of-a-kind on the site. One request covers the header, footer, About page and the non-course parts of Home.
+Rajesh's profile plus everything else that is one-of-a-kind on the site. One request covers the announcement bar, header, footer, About page and the non-course parts of Home.
 
 ```json
 {
@@ -85,6 +85,8 @@ Rajesh's profile plus everything else that is one-of-a-kind on the site. One req
     }
   ],
   "testimonials": [],
+  "announcement": { "text": "string", "link_label": "See the courses", "link_path": "/courses" },
+  "market_chart_enabled": false,
   "site": {
     "site_name": "EduFex",
     "tagline": "string",
@@ -101,6 +103,8 @@ Rajesh's profile plus everything else that is one-of-a-kind on the site. One req
 - `credentials`: `kind` is `registration`, `certificate`, `education` or `membership`.
 - For milestones and credentials, `is_placeholder: true` must render as a clearly marked empty slot, never as a real entry. For schedule blocks it shows the block with a visible "Example hours" label, and no next live session is announced from it as fact.
 - `story` and other text must not repeat `years_trading`, so changing the number in one place is enough.
+- `announcement` is the slim bar at the top of every page. It is `null` when its text is blank, and then no bar is shown. `text` is plain text of up to 90 characters. `link_label` (up to 30 characters) and `link_path` are both set or both `null`. `link_path` is a page on this site: it starts with a single `/` and never contains `//`, a backslash or a space.
+- `market_chart_enabled` is never `null`. `true` shows the TradingView market chart on Home. `false`, the default, shows the practice chart with invented prices instead, and the page loads nothing from TradingView.
 - Exchange hours are not in the API. The web app calculates them: NSE and BSE 09:15 to 15:30 `Asia/Kolkata`, NYSE and Nasdaq 09:30 to 16:00 `America/New_York`.
 - `testimonials` items are `{ "quote", "author_name", "course_title" }`; `course_title` can be `null`. It is empty until real ones exist, and the section does not render.
 
@@ -209,7 +213,7 @@ Success is `201`:
 
 `/admin` on the API host is a server-rendered admin, not part of the JSON contract. It has one account, set through environment variables.
 
-- Edits: profile and photo, schedule, milestones, credentials, site settings, courses, modules, lessons, FAQs, testimonials.
+- Edits: profile and photo, announcement bar and market chart switch (both on the profile page), schedule, milestones, credentials, site settings, courses, modules, lessons, FAQs, testimonials.
 - Enquiries: read, filter, and set a status of `new`, `contacted` or `closed`. The visitor's own words cannot be edited. An enquiry can be deleted, after a confirmation, so a person's request for deletion can be met.
 - Login attempts are rate limited. The session cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` in production.
 
@@ -232,7 +236,7 @@ Each stored enquiry sends one email to the address in Site settings, "Send enqui
 
 | Page | Requests |
 |---|---|
-| All (header, footer) | `/profile` |
+| All (announcement bar, header, footer) | `/profile` |
 | Home | `/profile`, `/courses`, `/courses/{slug}` for each course, `/faqs` |
 | About | `/profile` |
 | Courses | `/courses` |

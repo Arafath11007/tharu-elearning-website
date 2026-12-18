@@ -358,6 +358,119 @@ async def test_stand_in_photo_keeps_its_mark(
     assert (await client.get("/api/v1/profile")).json()["photo_is_placeholder"] is True
 
 
+def announcement(text: str, label: str = "", path: str = "") -> dict[str, str]:
+    return {
+        "announcement_text": text,
+        "announcement_link_label": label,
+        "announcement_link_path": path,
+    }
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        (announcement(""), None),
+        (announcement("   ", "Courses", "/courses"), None),
+        (announcement("News"), {"text": "News", "link_label": None, "link_path": None}),
+        (announcement("News", "  ", " "), {"text": "News", "link_label": None, "link_path": None}),
+        (
+            announcement(f" {'é' * 90} ", "x" * 30, "/courses?market=us&level=beginner#top"),
+            {
+                "text": "é" * 90,
+                "link_label": "x" * 30,
+                "link_path": "/courses?market=us&level=beginner#top",
+            },
+        ),
+        (announcement("N", "Home", "/"), {"text": "N", "link_label": "Home", "link_path": "/"}),
+    ],
+)
+async def test_announcement_is_saved_and_refreshes_the_site(
+    app: FastAPI,
+    admin: AsyncClient,
+    client: AsyncClient,
+    seeded: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    change: dict[str, str],
+    expected: dict[str, str | None] | None,
+) -> None:
+    refreshes: list[bool] = []
+    monkeypatch.setattr(app.state.revalidator, "trigger", lambda: refreshes.append(True))
+    response = await edit(admin, "profile/edit/1", change=change)
+    assert response.status_code == 302, response.text
+    assert (await client.get("/api/v1/profile")).json()["announcement"] == expected
+    assert refreshes == [True]
+
+
+async def test_market_chart_switch_works_both_ways_and_refreshes_the_site(
+    app: FastAPI,
+    admin: AsyncClient,
+    client: AsyncClient,
+    seeded: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    refreshes: list[bool] = []
+    monkeypatch.setattr(app.state.revalidator, "trigger", lambda: refreshes.append(True))
+    page = (await admin.get("/admin/profile/edit/1")).text
+    assert "Market chart on Home" in page
+    assert "Practice trade heading" in page
+    assert "until your lawyer has confirmed" in page
+    values = form_values(page)
+    assert "market_chart_enabled" not in values  # off until someone ticks it
+
+    ticked = values | {"market_chart_enabled": ["y"]}
+    assert (await admin.post("/admin/profile/edit/1", data=ticked)).status_code == 302
+    assert (await client.get("/api/v1/profile")).json()["market_chart_enabled"] is True
+    assert "market_chart_enabled" in form_values((await admin.get("/admin/profile/edit/1")).text)
+
+    assert (await admin.post("/admin/profile/edit/1", data=values)).status_code == 302
+    assert (await client.get("/api/v1/profile")).json()["market_chart_enabled"] is False
+    assert refreshes == [True, True]
+
+
+async def test_menu_names_the_announcement_and_chart(
+    admin: AsyncClient, seeded: AsyncSession
+) -> None:
+    assert "Profile, photo, announcement, chart" in (await admin.get("/admin/")).text
+
+
+BAD_PATH = "Enter a page of this site, starting with one /"
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (announcement("x" * 91), "This has 91 characters. Shorten it to 90 or fewer."),
+        (announcement("N", "x" * 31, "/"), "This has 31 characters. Shorten it to 30 or fewer."),
+        (announcement("One\nTwo"), "Keep this on one line."),
+        (announcement("N", "Courses"), "Add the link page, or empty the link words too."),
+        (announcement("N", "", "/courses"), "Add the link words, or empty the link page too."),
+        # A hidden bar keeps its link, so the link must still be complete.
+        (announcement("", "Courses"), "Add the link page, or empty the link words too."),
+        *(
+            (announcement("N", "Courses", path), BAD_PATH)
+            for path in (
+                "courses", "//evil.example", "///evil.example", "/\\evil.example",
+                "\\\\evil.example", "/a/..//evil.example", "https://evil.example",
+                "javascript:alert(1)", "mailto:a@example.com", "/\t/evil.example",
+                "/\n/evil.example", "/two words", "/a\x1fb",
+            )
+        ),
+    ],
+)  # fmt: skip
+async def test_wrong_announcement_is_refused(
+    admin: AsyncClient,
+    client: AsyncClient,
+    seeded: AsyncSession,
+    change: dict[str, str],
+    message: str,
+) -> None:
+    before = (await client.get("/api/v1/profile")).json()
+    response = await edit(admin, "profile/edit/1", change=change)
+    assert response.status_code == 400
+    assert message in html.unescape(response.text)
+    assert (await client.get("/api/v1/profile")).json() == before
+
+
 async def test_half_filled_row_is_refused(admin: AsyncClient, seeded: AsyncSession) -> None:
     change = {"approach__title": ["One"], "approach__body": [""]}
     response = await edit(admin, "profile/edit/1", change=change)

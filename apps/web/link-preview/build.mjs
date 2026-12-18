@@ -1,42 +1,36 @@
 // Draws link-preview.png, the picture that WhatsApp and others show beside a link.
-// The headline comes from the API. Run this again after changing it: node link-preview/build.mjs
+// Run this again after changing the headline, the palette or the fonts: node link-preview/build.mjs
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { EXAMPLES } from "../lib/chart.ts";
+import { chartPaths } from "../lib/chart.ts";
+import { HOME_HEADLINE } from "../lib/site.ts";
 
 const web = join(import.meta.dirname, "..");
-const { headline } = await (await fetch(`${process.env.API_URL ?? "http://localhost:8000"}/api/v1/profile`)).json();
 const tokens = readFileSync(join(web, "app/tokens.css"), "utf8");
 const colour = (name) => tokens.match(new RegExp(`--color-${name}: (#\\w+)`))[1];
-const { candles, stop, entry, exit } = EXAMPLES.india;
-
-// Candles every 45, so all 24 span the picture. Prices 418 to 385 fill the lower half.
-const SLOT = 45;
-const x = (day) => 60 + SLOT * (day - 0.5);
-const y = (price) => 282 + ((418 - price) / (418 - 385)) * 258;
-const drawn = candles.map(([open, high, low, close], index) => {
-  const tone = colour(close >= open ? "gain" : "loss");
-  const top = y(Math.max(open, close));
-  return `<path d="M${x(index + 1)} ${y(high)}V${y(low)}" stroke="${tone}" stroke-width="2.5"/>
-<rect x="${x(index + 1) - 14}" y="${top}" width="28" height="${y(Math.min(open, close)) - top}" fill="${close >= open ? colour("paper") : tone}" stroke="${tone}" stroke-width="2.5"/>`;
-}).join("");
+const [ink, turmeric, white] = ["ink", "turmeric", "white"].map(colour);
+const candles = (market, line, filled) => {
+  const { wicks, rising, falling } = chartPaths(market);
+  return `<svg class="${market}" viewBox="0 60 680 860" preserveAspectRatio="none" stroke="${line}"><path d="${wicks}"/><path d="${rising}" fill="${filled}"/><path d="${falling}" fill="${line}"/></svg>`;
+};
 
 const font = pathToFileURL(join(web, "fonts/display.woff2"));
 const page = `<!doctype html><meta charset="utf-8"><style>
 @font-face { font-family: d; src: url("${font}"); }
-body { margin: 0; width: 1200px; height: 630px; overflow: hidden; position: relative; color: ${colour("ink")}; font-family: d; font-weight: 700; letter-spacing: -0.01em;
-  background: linear-gradient(to right, ${colour("grid")} 1px, transparent 1px) 16px 0 / 24px 24px, linear-gradient(${colour("grid")} 1px, transparent 1px) 0 16px / 24px 24px, ${colour("paper")}; }
-h1 { position: absolute; left: 64px; top: 64px; width: 900px; margin: 0; font-size: 88px; line-height: 84px; text-wrap: balance; }
-svg { position: absolute; inset: 0; }
-p { position: absolute; left: 64px; bottom: 32px; margin: 0; font-size: 44px; line-height: 44px; }
-</style><h1>${headline.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</h1><svg width="1200" height="630">
-<rect x="${x(entry.day)}" y="${y(entry.price)}" width="${x(exit.day) - x(entry.day)}" height="${y(stop.price) - y(entry.price)}" fill="${colour("marigold-wash")}"/>
-${drawn}
-<path d="M${x(stop.day)} ${y(stop.price)}H${x(exit.day)}" stroke="${colour("cobalt")}" stroke-width="3"/>
-</svg><p>EduFex</p>`;
+body { margin: 0; width: 1200px; height: 630px; overflow: hidden; position: relative; background: linear-gradient(90deg, ${turmeric} 50%, ${ink} 0); font: 800 92px/.92 d; letter-spacing: -0.035em; }
+h1 { margin: 0; font: inherit; color: ${ink}; }
+h1 span { position: absolute; top: 56px; left: 56px; width: 500px; }
+h1 span + span { left: 656px; color: ${white}; }
+svg { position: absolute; left: 0; bottom: 60px; width: 600px; height: 290px; }
+svg.us { left: 600px; bottom: 110px; height: 240px; }
+path { vector-effect: non-scaling-stroke; stroke-width: 2.5; }
+p { position: absolute; right: 56px; bottom: 40px; margin: 0; font-size: 48px; line-height: 1; letter-spacing: -0.02em; color: ${turmeric}; }
+</style><h1><span>${HOME_HEADLINE.india}</span> <span>${HOME_HEADLINE.us}</span></h1>
+${candles("india", ink, turmeric)}${candles("us", white, ink)}
+<p>EduFex</p>`;
 
 const work = mkdtempSync(join(tmpdir(), "link-preview-"));
 writeFileSync(join(work, "page.html"), page);

@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -76,6 +77,10 @@ CREDENTIAL_CHOICES = {
 ENQUIRY_CHOICES = {"new": "New", "contacted": "Contacted", "closed": "Closed"}
 ALERT_LABELS = {"off": "Off", "pending": "Sending", "sent": "Sent", "failed": "Not sent"}
 
+ANNOUNCEMENT_LIMITS = {"announcement_text": 90, "announcement_link_label": 30}
+# "//", a backslash or a space could lead a browser to another site.
+SITE_PATH = re.compile(r"(?!.*//)/[^\\\s\x00-\x1f\x7f]*")
+
 NOT_YET = ("Not published yet", "Your entry")
 NOT_YET_HELP = (
     "Ticked: the site shows an empty slot instead of this entry. "
@@ -86,8 +91,8 @@ STATUS_FILTER = StaticValuesFilter("status", list(STATUS_CHOICES.items()), title
 
 
 class ProfileAdmin(ContentView, model=Profile):
-    name = "Profile and photo"
-    name_plural = "Profile and photo"
+    name = "Profile, photo, announcement, chart"
+    name_plural = "Profile, photo, announcement, chart"
     category = "About the teacher"
     icon = "fa-solid fa-user"
     can_create = False
@@ -99,10 +104,16 @@ class ProfileAdmin(ContentView, model=Profile):
         "Photo": ["photo_url", "photo_alt", "photo_is_placeholder"],
         "How you work": ["approach", "markets", "class_steps"],
         "Vision and mission": ["vision", "mission"],
+        "Announcement bar": [
+            "announcement_text",
+            "announcement_link_label",
+            "announcement_link_path",
+        ],
+        "Market chart on Home": ["market_chart_enabled"],
     }
     labels = {
         "name": "Name",
-        "headline": "Headline",
+        "headline": "Practice trade heading",
         "short_bio": "Short introduction",
         "story": "Your story",
         "years_trading": "Years of trading experience",
@@ -114,9 +125,13 @@ class ProfileAdmin(ContentView, model=Profile):
         "class_steps": "How a class works",
         "vision": "Vision",
         "mission": "Mission",
+        "announcement_text": "Announcement",
+        "announcement_link_label": "Link words",
+        "announcement_link_path": "Link page",
+        "market_chart_enabled": "Show the market chart",
     }
     help = {
-        "headline": "The large sentence at the top of the home page.",
+        "headline": "The large sentence above the practice trade on the home page.",
         "short_bio": f"One or two sentences on the home page. {NO_YEARS}",
         "story": f"Shown on the About page. {PARAGRAPHS} {NO_YEARS}",
         "years_trading": "Change it here and the whole site follows.",
@@ -126,6 +141,15 @@ class ProfileAdmin(ContentView, model=Profile):
         "photo_is_placeholder": "Ticked: the site says that this is not your own photo. "
         "Choosing a new photo above unticks it for you.",
         "approach": "Never mention profit, returns or win rates.",
+        "announcement_text": "One short line at the top of every page, up to 90 characters. "
+        "Leave it empty to hide the bar. State a fact: no profit claims and no false hurry.",
+        "announcement_link_label": "The words visitors select, up to 30 characters, "
+        "for example: See the courses. Leave both link boxes empty for no link.",
+        "announcement_link_path": "The page it opens: the part after the site's name, "
+        "for example: /courses or /contact.",
+        "market_chart_enabled": "Ticked: the home page shows recent share prices from TradingView. "
+        "Keep this off until your lawyer has confirmed that it is allowed. "
+        "Not ticked: a practice chart with invented prices shows instead.",
     }
     long_text = {"short_bio": 3, "story": 12, "vision": 2, "mission": 3}
     numbers = {"years_trading": (0, 80)}
@@ -155,6 +179,26 @@ class ProfileAdmin(ContentView, model=Profile):
                 )
             if not data["photo_alt"]:
                 errors["photo_alt"] = 'Describe the photo, or keep "Placeholder photo" ticked.'
+        return errors | self._check_announcement(data)
+
+    def _check_announcement(self, data: dict[str, Any]) -> dict[str, str]:
+        errors = {}
+        for name, limit in ANNOUNCEMENT_LIMITS.items():
+            value = data[name] or ""
+            if len(value) > limit:
+                errors[name] = f"This has {len(value)} characters. Shorten it to {limit} or fewer."
+            elif re.search(r"[\x00-\x1f\x7f]", value):
+                errors[name] = "Keep this on one line."
+        label, path = data["announcement_link_label"], data["announcement_link_path"]
+        if path and not SITE_PATH.fullmatch(path):
+            errors["announcement_link_path"] = (
+                "Enter a page of this site, starting with one /, for example: /courses. "
+                "Addresses of other sites and spaces do not work here."
+            )
+        if path and not label:
+            errors["announcement_link_label"] = "Add the link words, or empty the link page too."
+        if label and not path:
+            errors["announcement_link_path"] = "Add the link page, or empty the link words too."
         return errors
 
 

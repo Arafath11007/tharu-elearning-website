@@ -110,6 +110,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnnouncementOut */
+        AnnouncementOut: {
+            /**
+             * Text
+             * @description Plain text, up to 90 characters.
+             */
+            text: string;
+            /**
+             * Link Label
+             * @description Up to 30 characters. Null without a link.
+             */
+            link_label: string | null;
+            /**
+             * Link Path
+             * @description A page on this site, such as /courses.
+             */
+            link_path: string | null;
+        };
         /** CourseDetail */
         CourseDetail: {
             /** Slug */
@@ -436,6 +454,13 @@ export interface components {
             credentials: components["schemas"]["CredentialOut"][];
             /** Testimonials */
             testimonials: components["schemas"]["TestimonialOut"][];
+            /** @description Null when there is no bar to show. */
+            announcement: components["schemas"]["AnnouncementOut"] | null;
+            /**
+             * Market Chart Enabled
+             * @description False shows the practice chart on Home instead of the market chart.
+             */
+            market_chart_enabled: boolean;
             site: components["schemas"]["SiteOut"];
         };
         /** ScheduleBlockOut */

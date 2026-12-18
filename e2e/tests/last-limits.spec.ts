@@ -18,8 +18,10 @@ test("the eleventh enquiry is refused, and the form says how long to wait", asyn
   await page.getByLabel("Your name").fill("E2E late");
   await page.getByLabel("Email").fill(late);
   await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Send enquiry" }).click();
-  await expect(page.getByRole("group", { name: /Too many enquiries came from your network\. Wait \d+ minutes/ })).toBeFocused();
+  await page.getByRole("button", { name: "Send message" }).click();
+  const notice = page.getByRole("group", { name: "Too many messages came from your network." });
+  await expect(notice).toBeFocused();
+  await expect(notice).toContainText(/Wait \d+ minutes/);
   await expect(page.getByLabel("Email")).toHaveValue(late);
   expect(enquiriesFrom(email)).toHaveLength(10);
   expect(enquiriesFrom(late)).toHaveLength(0);

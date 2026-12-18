@@ -79,6 +79,12 @@ class TestimonialOut(Out):
     course_title: str | None
 
 
+class AnnouncementOut(Out):
+    text: str = Field(description="Plain text, up to 90 characters.")
+    link_label: str | None = Field(description="Up to 30 characters. Null without a link.")
+    link_path: str | None = Field(description="A page on this site, such as /courses.")
+
+
 class SiteOut(Out):
     site_name: str
     tagline: str
@@ -106,6 +112,10 @@ class ProfileOut(Out):
     milestones: list[MilestoneOut]
     credentials: list[CredentialOut]
     testimonials: list[TestimonialOut]
+    announcement: AnnouncementOut | None = Field(description="Null when there is no bar to show.")
+    market_chart_enabled: bool = Field(
+        description="False shows the practice chart on Home instead of the market chart."
+    )
     site: SiteOut
 
 

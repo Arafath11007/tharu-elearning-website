@@ -166,3 +166,56 @@ How section 7 applies to the teacher area:
 - Real registrations, certificates and records have not been supplied. Until they are, the page shows visibly marked empty slots ("Certificate to be added"). Never invent an issuer, number, date, employer or result.
 - "Track record" means career and teaching history, and documents that can be checked. It does not show returns, profit, win rates or P&L. Anything more needs the owner's decision after legal advice.
 - A placeholder entry must never look like a real credential, including in screenshots.
+
+## 11. Redesign requested by the owner, 17 December 2026
+
+The owner wants the UI and UX redesigned so it looks like a bespoke, professionally engineered product. **This section wins over everything above it on visual design.** Section 7 (compliance) and section 10 still apply in full.
+
+Asked for:
+
+1. **Design system first,** in CSS variables and Tailwind: one neutral surface ramp, one high-contrast ink, one restrained accent. No neon gradients, no multi-colour icons. A distinctive display font with a clean body font, -0.03em tracking on large headings, generous body line height. Section padding of 96 to 128 px on desktop. Asymmetric or editorial layouts, not repeated three-column icon grids.
+2. **Page architecture:** slim dismissible announcement bar; sticky glass header with minimal navigation, a crisp logo and one main button; high-impact hero with a clear promise, subheading, two actions and an interactive product-focused centrepiece; feature and proof sections as a structured bento or alternating splits with real micro-interactions; polished multi-column footer with a closing call to action.
+3. **Components and motion:** start from shadcn primitives where they fit. Staggered hero reveal, section entrances on scroll, tactile hover states, 150 to 400 ms with ease-out curves, and `prefers-reduced-motion` respected.
+4. **Visual check:** screenshots at 1440 x 900 and 390 x 844, read critically for alignment, contrast, overflow and template clichés, and fixed before finishing.
+
+How conflicts are settled:
+
+- **Aesthetic:** the owner left the choice open. The strategist chooses it and records why.
+- **One accent:** this ends cobalt plus marigold plus gain and loss colours. Candles must work without red and green, for example hollow and filled.
+- **Proof:** no testimonials, numbers or logos exist, so none are invented. Proof comes from Rajesh's record, his method, sample teaching and the syllabus. Empty slots still look empty.
+- **Announcement:** its text and link are set in the admin, and the bar is absent when the text is blank. It must state a fact, never false urgency.
+- **Newsletter:** nothing sends one, so the footer has the call to action instead.
+- **`design-revision` MCP:** not available on this machine. shadcn is.
+
+## 12. Owner's feedback on the redesign sample, 17 December 2026
+
+"Better than the previous one, but still not up to the level yet." **This section wins over everything above it.**
+
+1. **The first screen opens on a market chart with the banner text,** and the visitor chooses which stock it shows.
+2. **Reference for quality and feel:** https://in.tradingview.com/, as the personal portfolio of one trader. Inspired by it, not copied.
+3. **A UI/UX engineer agent** designs and checks the interface.
+
+This replaces "no live or recent market data" for the chooser chart only. Lessons, examples and Rajesh's annotations still use synthetic prices.
+
+Facts checked on 17 December 2026:
+
+- TradingView's free embed works for BSE symbols ("End-of-day data") and for NASDAQ and NYSE ("15 min delayed"). NSE symbols return "This symbol isn't available here". Its attribution must stay visible.
+- SEBI circular of 8 May 2026, in force from 1 July 2026: a person engaged solely in education should not use price data of the preceding thirty days "to speak/talk/display the name of any security ... indicating the future price, advice or recommendation". Whether a neutral public chart is covered needs the lawyer.
+
+So the chart stays neutral: no notes, signals or opinions from Rajesh on it; its data age is stated; it can be switched off before launch, leaving a complete first screen with the synthetic practice chart.
+
+## 13. Design approved by the owner, 17 December 2026
+
+The owner approved `docs/redesign/home-v2.html` ("this is really good. lets go forward with this design"), including the headline "Mumbai by day. New York by night." Build it across the whole site. **This section wins over everything above it.**
+
+Added by the owner:
+
+1. **A loading animation on the first visit,** built from trading candles.
+2. **Smooth animation while scrolling.**
+
+Limits on both:
+
+- The loader shows once per browser session, on the first page opened, and lasts as little time as it can (about 1.2 s at most). It never waits for TradingView. It is skipped with reduced motion and without JavaScript, and a failed script can never leave it covering the page.
+- Scrolling stays native: no library takes over the wheel or touch. Movement comes from what enters and reacts as the page scrolls, and from smooth in-page links. Content is readable even if the animation never runs.
+- Candles in the loader are decoration, so they must not suggest a rising market or a profit.
+- **The market chart has an on/off switch in the admin,** off by default, so it stays off in production until the lawyer clears it. Development has it on.

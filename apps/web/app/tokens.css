@@ -1,36 +1,78 @@
-/* The only place with palette values. docs/design.md section 2 says where each one may be used. */
+/* The only place with palette values. docs/design.md, section 3, says what each one is for. */
 @theme {
   --color-*: initial;
-  --color-paper: #f3f6f9;
-  --color-ink: #10263f;
-  --color-cobalt: #2352d9;
-  --color-marigold: #f0a30a;
-  --color-gain: #0f8065;
-  --color-loss: #c2413b;
-  --color-sheet: #ffffff;
-  --color-ink-muted: #4a5e75;
-  --color-rule: #cbd6e2;
-  --color-grid: #e2e9f0;
-  --color-control: #6b7f95;
-  --color-cobalt-deep: #1a3fad;
-  --color-cobalt-wash: #e3eafb;
-  --color-marigold-wash: #fbe3b0;
-  --color-ink-muted-inv: #b3c2d2;
-  --color-link-inv: #a9beff;
-  --color-rule-inv: #34506e;
+  --color-turmeric: #f7b718;
+  --color-turmeric-press: #e2a30a;
+  --color-turmeric-ink: #5c3416;
+  --color-turmeric-dim: #8a5a16;
+  --color-ink: #2a0f18;
+  --color-ink-deep: #1c0910;
+  --color-ink-up: #3f1f2a;
+  --color-ink-soft: #cfc0c4;
+  --color-ink-line: #5b3a45;
+  --color-ink-grid: #42222d;
+  --color-white: #ffffff;
+  --color-mute: #6a5a5f;
+  --color-line: #e3dcde;
+  --color-edge: #8b7b80;
+  /* The ground of a row under the pointer, and of a field that cannot be edited */
 
   --font-*: initial;
-  --font-display: var(--font-bricolage-display);
-  --font-heading: var(--font-bricolage-heading);
-  --font-body: var(--font-instrument);
+  --font-display: var(--font-anek);
+  --font-body: var(--font-schibsted);
 
   --breakpoint-*: initial;
   --breakpoint-md: 48rem;
   --breakpoint-lg: 64rem;
-  --breakpoint-xl: 90rem;
 
   --radius-*: initial;
-  --radius-press: 8px;
+  --radius-press: 6px;
 
   --ease-soft: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* A ground and everything drawn on it. Charts, controls and focus rings use only these names. */
+@layer base {
+  :root {
+    --ground: var(--color-white);
+    --on: var(--color-ink);
+    --on-2: var(--color-mute);
+    --rule: var(--color-line);
+    --edge: var(--color-edge);
+    --focus: var(--color-ink);
+    --action: var(--color-ink);
+    --action-press: var(--color-ink-up);
+    --on-action: var(--color-white);
+  }
+  /* A market from the visitor (Home) is on <html>. On other pages `night-head` marks a head that is all night. */
+  .on-ink, .on-ink-deep, html:is([data-market="us"], :has(.night-head)) .by-market {
+    --on: var(--color-white);
+    --on-2: var(--color-ink-soft);
+    --focus: var(--color-turmeric);
+    --action: var(--color-turmeric);
+    --action-press: var(--color-turmeric-press);
+    --on-action: var(--color-ink);
+  }
+  .on-turmeric { --ground: var(--color-turmeric); --on-2: var(--color-turmeric-ink); --rule: var(--color-turmeric-dim); --edge: var(--color-ink); }
+  .on-ink { --ground: var(--color-ink); --rule: var(--color-ink-line); }
+  .on-ink-deep, html:is([data-market="us"], :has(.night-head)) .by-market { --ground: var(--color-ink-deep); --rule: var(--color-ink-grid); }
+
+  /* Day and night: the header and the first screen follow the market the visitor chose. */
+  .by-market {
+    --sky: var(--color-turmeric);
+    --other-sky: var(--color-ink);
+    --on-sky: var(--color-ink);
+    --unlit: var(--color-turmeric-dim);
+    --bar: var(--color-ink);
+    --logo-fill: var(--color-white);
+    --logo-edge: currentColor;
+  }
+  html:is([data-market="us"], :has(.night-head)) .by-market {
+    --other-sky: var(--color-turmeric);
+    --sky: var(--color-ink);
+    --on-sky: var(--color-white);
+    --unlit: var(--color-edge);
+    --bar: var(--color-ink-deep);
+  }
+  .on-ink, html:is([data-market="us"], :has(.night-head)) .by-market { --logo-fill: var(--color-turmeric); --logo-edge: var(--color-turmeric); }
 }

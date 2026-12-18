@@ -30,7 +30,8 @@ DETAIL_KEYS = [
 PROFILE_KEYS = [
     "slug", "name", "headline", "short_bio", "story", "vision", "mission", "years_trading",
     "photo_url", "photo_alt", "photo_is_placeholder", "approach", "markets", "class_steps",
-    "schedule", "milestones", "credentials", "testimonials", "site",
+    "schedule", "milestones", "credentials", "testimonials", "announcement",
+    "market_chart_enabled", "site",
 ]  # fmt: skip
 NOT_FOUND = {"code": "not_found", "message": "We could not find that.", "fields": []}
 
@@ -108,6 +109,15 @@ async def test_profile_has_the_contract_shape(client: AsyncClient, seeded: Async
         "document_url", "verify_url", "is_placeholder",
     ]  # fmt: skip
     assert body["testimonials"] == []
+    assert body["announcement"] == {
+        "text": "Every syllabus is open to read.",
+        "link_label": "See the courses",
+        "link_path": "/courses",
+    }
+    assert body["market_chart_enabled"] is False
+    assert "mostly recorded courses" in body["short_bio"]
+    assert body["approach"][0]["title"] == "Decide the loss first"
+    assert body["class_steps"][1]["body"].startswith("In the chart exercises")
     assert list(body["site"]) == [
         "site_name", "tagline", "contact_email", "contact_phone", "short_disclaimer",
     ]  # fmt: skip
@@ -265,6 +275,14 @@ async def test_course_detail_uses_few_queries(
     finally:
         event.remove(engine, "before_cursor_execute", record)
     assert len(statements) == 4  # course, modules, lessons, questions
+
+
+async def test_seeded_questions_start_with_experience(
+    client: AsyncClient, seeded: AsyncSession
+) -> None:
+    items = (await client.get("/api/v1/faqs")).json()["items"]
+    assert [item["slug"] for item in items[:2]] == ["need-experience", "recorded-or-live"]
+    assert "fully live" not in items[1]["answer"]
 
 
 async def test_faqs_are_general_and_published(client: AsyncClient, session: AsyncSession) -> None:

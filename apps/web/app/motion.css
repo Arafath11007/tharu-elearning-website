@@ -1,0 +1,73 @@
+/* The loader and the scroll motion. Values are from docs/redesign/v2-motion.md. The finished state is always the default. */
+.loader { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timing-function: linear) {
+    [data-loader]:not(:has([data-no-loader])) .loader {
+      --k: 0.45; --n: 12;
+      display: block; position: fixed; inset: 0; z-index: 100; overflow: clip; contain: strict; pointer-events: none;
+      animation: loader-fade 160ms 920ms linear both, loader-end 1ms 1100ms both;
+      s { position: absolute; inset: 0; background: var(--other-sky); animation: loader-end 1ms 610ms both; }
+      :is(b, i) { position: absolute; top: 0; height: 100%; background: var(--sky); }
+      i {
+        left: calc(var(--i) * 100% / var(--n)); width: calc(100% / var(--n) + 1px);
+        animation: loader-fill 600ms calc(var(--i) * 6ms) both, loader-settle 340ms calc(620ms + var(--s) * 16ms) cubic-bezier(0.3, 0, 0.1, 1) forwards;
+      }
+      b {
+        left: calc((var(--i) + 0.5) * 100% / var(--n) - 1px); width: 2px; transform: translateY(var(--y)) scaleY(calc(var(--h) * 2));
+        animation: loader-wick 240ms calc(var(--i) * 14ms) var(--ease-soft) both, loader-end 1ms 610ms both;
+      }
+      &[data-skip] { animation: loader-fade 120ms linear both; }
+      @media (width < 48rem) { --n: 7; span:nth-of-type(n + 8) { display: none; } }
+    }
+  }
+}
+@keyframes loader-wick { from { transform: translateY(var(--y)) scaleY(0); } }
+@keyframes loader-fill {
+  0%, 10% { transform: translateY(var(--y)) scale(0.4, 0); animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+  45%, 58% { transform: translateY(var(--y)) scale(0.4, var(--h)); animation-timing-function: cubic-bezier(0.6, 0, 0.2, 1); }
+  93%, 100% { transform: none; }
+}
+@keyframes loader-settle { to { transform: translateY(calc((var(--k) - 1) * 50%)) scaleY(var(--k)); } }
+@keyframes loader-fade { to { opacity: 0; } }
+@keyframes loader-end { to { visibility: hidden; } }
+
+/* Once, when a drawing arrives. components/arrivals.tsx sets `data-motion`, then `data-seen` on each one. */
+[data-motion] [data-once] .lesson-bars i { transition: transform 420ms calc(var(--n) * 7ms) var(--ease-soft); }
+[data-motion] [data-once]:not([data-seen]) .lesson-bars i { transform: scaleY(calc(var(--m) * 0.1)); }
+
+.trade-undrawn { position: absolute; left: -2px; top: 0; bottom: 0; background: var(--ground); transform: scaleX(0); transform-origin: 100% 50%; }
+[data-motion] .trade[data-once]:not([data-seen]) {
+  .trade-undrawn { transform: none; }
+  .level, .trade-risk-label { opacity: 0; }
+  .trade-risk { transform: scaleY(0); }
+}
+[data-motion] .trade[data-seen] {
+  .trade-undrawn { transition: transform 800ms steps(40); }
+  .level, .trade-risk-label { transition: opacity 200ms 780ms linear; }
+  .trade-risk { transform-origin: 50% 0; transition: transform 300ms 900ms var(--ease-soft); }
+}
+
+[data-motion] .paths[data-once]:not([data-seen]) li::before { transform: scaleX(0); }
+[data-motion] .paths[data-seen] li::before { transition: transform 400ms calc(var(--n) * 80ms) var(--ease-soft); }
+
+/* Tied to the scroll position, in browsers that can. */
+.stage-wipe { position: absolute; inset: 0 -1px 0 0; background: var(--ground); transform: scaleX(0); transform-origin: 100% 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .teacher-photo { view-timeline: --portrait; .photo::before { animation: plate linear both; animation-timeline: --portrait; animation-range: entry 35% cover 48%; } }
+    .hours { view-timeline: --hours; }
+    .half-night { animation: night linear both; animation-timeline: --hours; animation-range: entry 12% entry 78%; }
+    .stages { view-timeline: --stages; }
+    .stage-wipe { animation: draw-across linear both; animation-timeline: --stages; animation-range: entry 30% cover 50%; }
+    .stages li::before {
+      animation: leader linear both; animation-timeline: --stages;
+      animation-range: entry calc(45% + var(--n) * 12%) cover calc(30% + var(--n) * 6%);
+    }
+  }
+}
+@keyframes plate { from { transform: translateY(100%); } }
+@keyframes night { from { transform: translateX(100%); } }
+@keyframes draw-across { from { transform: none; } to { transform: scaleX(0); } }
+@keyframes leader { from { transform: scaleY(0); } }
+
+@media print { .loader, .stage-wipe, .trade-undrawn { display: none !important; } }

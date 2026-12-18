@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import { LiveHours } from "@/components/live-hours";
+import Link from "next/link";
+import { RuleDrawing } from "@/components/rule-drawing";
 import { TeacherRecord } from "@/components/record";
 import { TeacherPhoto } from "@/components/teacher-photo";
+import { TeacherWeek } from "@/components/teacher-week";
 import { getProfile } from "@/lib/api/client";
 import { paragraphs } from "@/lib/format";
 import { renderTime } from "@/lib/now";
+import { ABOUT_HEADING } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "About Rajesh",
@@ -16,69 +19,55 @@ export default async function About() {
   const profile = await getProfile();
   const [opening, ...story] = paragraphs(profile.story);
   const now = renderTime();
-  const sections = [
-    ["#record", "Experience and certificates"],
-    ...(profile.approach.length ? [["#approach", "How he trades"]] : []),
-    ["#timetable", "Weekly timetable"],
-  ];
   return (
     <>
-      <div className="page pt-10 md:pt-18">
-        <h1 className="type-title">About Rajesh</h1>
-        <div className="cols mt-8 md:mt-12">
-          <div className="md:col-span-3 lg:col-span-4">
-            <TeacherPhoto {...profile} sizes="(min-width: 1024px) 408px, 100vw" eager />
-          </div>
-          <div className="mt-8 md:col-start-4 md:col-span-5 md:mt-0 lg:col-start-5 lg:col-span-7">
-            <p className="type-opening">{opening}</p>
-            <div className="lg:mr-[calc(100%/7)]">
-              <div className="read mt-6 space-y-5">{story.map((text, index) => <p key={index}>{text}</p>)}</div>
-              <nav aria-labelledby="on-page" className="mt-8 border-t border-rule pt-4">
-                <h2 id="on-page" className="type-ui">On this page</h2>
-                <ul className="flex flex-wrap gap-x-8">
-                  {sections.map(([href, label]) => (
-                    <li key={href}><a href={href} className="inline-flex min-h-11 items-center">{label}</a></li>
-                  ))}
-                </ul>
-              </nav>
-            </div>
-          </div>
-        </div>
+      <div className="page-head panel on-turmeric page" data-head="">
+        <h1 className="type-page">{ABOUT_HEADING.map((line) => <span key={line} className="block">{line} </span>)}</h1>
       </div>
+      <RuleDrawing />
+
+      <section className="teacher teacher-story page band" aria-labelledby="story">
+        <div className="teacher-portrait"><TeacherPhoto {...profile} sizes="(min-width: 1024px) 320px, 272px" /></div>
+        <div>
+          <h2 id="story" className="sr-only">His story</h2>
+          <p className="teacher-quote">{opening}</p>
+          <p className="mt-5 font-semibold">{profile.name}, trader and teacher</p>
+          <div className="mt-10 max-w-[38em] space-y-5">{story.map((text, index) => <p key={index}>{text}</p>)}</div>
+          <nav aria-label="On this page" className="mt-8 flex flex-wrap gap-x-8">
+            <a href="#record" className="standalone">Experience and certificates</a>
+            {profile.approach.length ? <a href="#rules" className="standalone">How he decides</a> : null}
+            <a href="#week" className="standalone">His week</a>
+          </nav>
+        </div>
+      </section>
 
       <TeacherRecord profile={profile} now={now} />
 
       {profile.approach.length ? (
-        <section id="approach" className="section page scroll-mt-6" aria-labelledby="approach-title">
-          <h2 id="approach-title" className="type-item">How he trades</h2>
-          <ul className="mt-6 space-y-12">
-            {profile.approach.map((point) => (
-              <li key={point.title} className="cols">
-                <h3 className="type-section lg:col-span-6">{point.title}</h3>
-                <p className="read mt-3 lg:col-start-8 lg:col-span-5 lg:mt-2">{point.body}</p>
-              </li>
-            ))}
-          </ul>
+        <section id="rules" className="rules panel on-turmeric page band" aria-labelledby="rules-title">
+          <h2 id="rules-title" className="type-display">How he decides</h2>
+          <ul>{profile.approach.map((point) => <li key={point.title}><h3>{point.title}</h3><p>{point.body}</p></li>)}</ul>
         </section>
       ) : null}
 
-      <LiveHours schedule={profile.schedule} renderedAt={now} />
+      <TeacherWeek name={profile.name} schedule={profile.schedule} renderedAt={now} />
 
-      <section className="section page" aria-labelledby="vision-title">
-        <div className="cols">
-          <h2 id="vision-title" className="type-item">Vision</h2>
-          <p className="vision mt-2 lg:col-span-10">{profile.vision}</p>
+      <div className="on-ink page">
+        <div className="vision">
+          <section aria-labelledby="vision-title"><h2 id="vision-title">Vision</h2><p>{profile.vision}</p></section>
+          <section aria-labelledby="mission-title"><h2 id="mission-title">Mission</h2><p className="type-lead">{profile.mission}</p></section>
         </div>
-      </section>
-      <section className="page mt-12" aria-labelledby="mission-title">
-        <div className="cols">
-          <div className="lg:col-start-5 lg:col-span-7">
-            <h2 id="mission-title" className="type-item">Mission</h2>
-            <p className="type-lead mt-2">{profile.mission}</p>
+        <section className="next-step" aria-labelledby="next-title">
+          <div>
+            <h2 id="next-title">Learn the rule on a chart.</h2>
+            <p className="mt-4 text-ink-soft">Every course lists its lessons and price, so you can read before you ask.</p>
           </div>
-        </div>
-      </section>
-      <div className="section" />
+          <p className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Link href="/courses" className="button">See the courses</Link>
+            <Link href="/contact" className="standalone">Ask a question</Link>
+          </p>
+        </section>
+      </div>
     </>
   );
 }

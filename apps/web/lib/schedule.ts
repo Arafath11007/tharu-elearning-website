@@ -33,7 +33,7 @@ function wallClock(at: number, zone: string) {
 const offset = (at: number, zone: string) =>
   wallClock(at, zone) - Math.floor(at / MINUTE) * MINUTE;
 
-const minutesOf = (time: string) => {
+export const minutesOf = (time: string) => {
   const [hour, minute] = time.split(":").map(Number);
   return hour * 60 + minute;
 };
@@ -179,6 +179,20 @@ export function dayItems(schedule: ScheduleBlock[], date: string): DayItem[] {
   return items.sort((a, b) => a.start - b.start);
 }
 
+/** The exchange hours Home draws. At a weekend they are Monday's. Positions are minutes after 6 am in India. */
+export function marketDay(now: number) {
+  const at = (wallClock(now, IST) / MINUTE - DAY_START) % DAY;
+  // Before 6 am the night still belongs to the day before.
+  const today = dateIn(now - DAY_START * MINUTE, IST);
+  const closed = weekdayOf(today) > 5;
+  const items = dayItems([], closed ? addDays(today, 8 - weekdayOf(today)) : today);
+  const hours = (lane: DayItem["lane"]) => {
+    const { start, end } = items.find((item) => item.lane === lane)!;
+    return { start, end, opens: clock(start + DAY_START), text: clockRange(start + DAY_START, end + DAY_START) };
+  };
+  return { at, closed, clock: clock(at + DAY_START), india: hours("india"), us: hours("us") };
+}
+
 // New York's clock
 
 /** Explains the next change of New York's clocks after this date. */
@@ -193,34 +207,4 @@ export function newYorkNote(date: string): string {
     `New York is on ${summer ? "summer" : "winter"} time. From ${longDate(change, true)} the US session ` +
     `starts and ends an hour ${summer ? "later" : "earlier"} in India, because New York changes its clocks and India does not.`
   );
-}
-
-// Labels that must not touch
-
-/** Puts each label in the first row where it does not touch an earlier one. */
-export function assignRows(labels: { at: number; width: number }[], rows = 3, gap = 12): number[] {
-  const ends = Array<number>(rows).fill(-Infinity);
-  return labels.map(({ at, width }) => {
-    const free = ends.findIndex((end) => at >= end + gap);
-    const row = free === -1 ? ends.indexOf(Math.min(...ends)) : free;
-    ends[row] = at + width;
-    return row;
-  });
-}
-
-/** Moves each label down until it clears the one above and the reserved band. */
-export function stackLabels(
-  labels: { at: number; height: number }[],
-  reserved: { at: number; height: number },
-  gap = 4,
-): number[] {
-  let free = 0;
-  return labels.map(({ at, height }) => {
-    let top = Math.max(at, free);
-    if (top + height + gap > reserved.at && top < reserved.at + reserved.height + gap) {
-      top = reserved.at + reserved.height + gap;
-    }
-    free = top + height + gap;
-    return top;
-  });
 }

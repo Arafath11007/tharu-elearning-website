@@ -1,0 +1,193 @@
+"use client";
+
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { LOADER_END } from "@/lib/boot";
+import { type Company, type Market, COMPANIES } from "@/lib/companies";
+import { CompanyPicker } from "./company-picker";
+import { MarketChart } from "./market-chart";
+
+const MARKETS: { market: Market; label: string }[] = [{ market: "india", label: "India" }, { market: "us", label: "US" }];
+
+/** Runs once the page has loaded, the loader has gone and the browser is free, so the chart competes with neither. */
+function whenIdle(start: () => void): () => void {
+  let stop = () => {};
+  const wait = () => {
+    if ("loader" in document.documentElement.dataset) return addEventListener(LOADER_END, wait, { once: true });
+    if ("requestIdleCallback" in window) {
+      const id = requestIdleCallback(start, { timeout: 2000 });
+      stop = () => cancelIdleCallback(id);
+    } else {
+      const id = setTimeout(start, 200);
+      stop = () => clearTimeout(id);
+    }
+  };
+  if (document.readyState === "complete") wait();
+  else addEventListener("load", wait, { once: true });
+  return () => {
+    removeEventListener("load", wait);
+    removeEventListener(LOADER_END, wait);
+    stop();
+  };
+}
+
+/**
+ * The market switch and the chart under the headline. `enabled` is the switch in the admin: when it is off, nothing here
+ * asks TradingView for anything. The practice chart is always in the page and is what shows whenever the other cannot.
+ *
+ * The chart waits in "idle" until something calls `setState("loading")`. A consent button would do that instead of `whenIdle`.
+ */
+export function MarketDesk({ enabled, practice }: { enabled: boolean; practice: ReactNode }) {
+  const [market, setMarket] = useState<Market>("india");
+  const [chosen, setChosen] = useState({ india: COMPANIES.india.list[0], us: COMPANIES.us.list[0] });
+  const [state, setState] = useState<"off" | "idle" | "loading" | "ready" | "failed">(enabled ? "idle" : "off");
+  const [attempt, setAttempt] = useState(0);
+  const [moving, setMoving] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+  const companyButton = useRef<HTMLButtonElement>(null);
+  const moveButton = useRef<HTMLButtonElement>(null);
+
+  const company = chosen[market];
+  const practising = state === "off" || state === "failed";
+
+  // The boot script has already coloured the page. This is for arriving from another page, and for the controls.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const opening = (root.dataset.market as Market | undefined) ?? window.openingMarket?.() ?? "india";
+    root.dataset.market = opening;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMarket(opening);
+    return () => {
+      delete root.dataset.market;
+    };
+  }, []);
+
+  useEffect(() => (enabled ? whenIdle(() => setState("loading")) : undefined), [enabled]);
+
+  /*
+   * A click in TradingView's chart gives its frame the focus, and the frame keeps Tab to itself (WCAG 2.1.2). So after a
+   * click the focus comes back to the "Done" button. The mouse still moves the chart. Tab from the button goes into
+   * the frame and out again, and that way is left alone.
+   */
+  useEffect(() => {
+    if (!moving) return;
+    let tabbed = 0;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Tab") tabbed = performance.now();
+    };
+    const onBlur = () => setTimeout(() => {
+      if (document.activeElement?.tagName === "IFRAME" && performance.now() - tabbed > 500) moveButton.current?.focus({ preventScroll: true });
+    });
+    addEventListener("keydown", onKey, true);
+    addEventListener("blur", onBlur);
+    return () => {
+      removeEventListener("keydown", onKey, true);
+      removeEventListener("blur", onBlur);
+    };
+  }, [moving]);
+
+  function show(side: Market) {
+    document.documentElement.setAttribute("data-market", side);
+    setMarket(side);
+    setMoving(false);
+    if (state === "off" || state === "idle") return;
+    setAttempt(attempt + 1);
+    setState("loading");
+  }
+
+  function choose(side: Market, next: Company) {
+    setChosen((now) => ({ ...now, [side]: next }));
+    show(side);
+    setAnnouncement(`Showing ${next.name}. ${COMPANIES[side].age}.`);
+  }
+
+  function fail() {
+    setMoving(false);
+    setState("failed");
+    setAnnouncement("The market chart did not load. This is a practice chart.");
+  }
+
+  function retry() {
+    setAttempt(attempt + 1);
+    setState("loading");
+    // The button that was pressed goes away.
+    requestAnimationFrame(() => companyButton.current?.focus());
+  }
+
+  return (
+    <div className="desk">
+      <div className="desk-controls page">
+        <fieldset className="switch needs-js" data-follows="">
+          <legend className="sr-only">Market</legend>
+          {MARKETS.map((option) => (
+            <label key={option.market}>
+              <input type="radio" name="market" value={option.market} checked={market === option.market} onChange={() => show(option.market)} />
+              {option.label}
+            </label>
+          ))}
+        </fieldset>
+
+        {practising ? null : (
+          <>
+            <button ref={companyButton} type="button" className="company-button needs-js" aria-haspopup="dialog" onClick={() => setListOpen(true)}>
+              <span className="sr-only">Company shown: </span>
+              {/* Both are in the page, so the right one shows before JavaScript runs. */}
+              {MARKETS.map((side) => <b key={side.market} className={`for-${side.market}`}>{chosen[side.market].name}</b>)}
+              <span>
+                <span className="max-lg:sr-only">Change</span>
+                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 6l5 5 5-5" /></svg>
+              </span>
+            </button>
+            <button ref={moveButton} type="button" className="move-button needs-js" data-on={moving ? "" : undefined} disabled={state !== "ready"} onClick={() => setMoving(!moving)}>
+              {moving ? "Done" : <>Move<span className="max-md:sr-only">&nbsp;the chart</span></>}
+            </button>
+            <p className="chart-note needs-js">
+              {MARKETS.map((side) => <span key={side.market} className={`for-${side.market}`}>{COMPANIES[side.market].age}</span>)}. An example, not a
+              recommendation.{" "}
+              <span className="md:inline-block">Chart by <a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank">TradingView</a>.</span>{" "}
+              {/* A phone has no room for this one. The company list has it too. */}
+              <Link href="/privacy#market-chart" className="inline-block max-md:hidden">What TradingView receives</Link>
+            </p>
+          </>
+        )}
+        <p className={`chart-note ${practising ? "" : "only-without-js"}`}>
+          {state === "failed" ? "The market chart did not load. This is a practice chart: the" : "Practice chart. The"} company and prices are
+          invented. An example, not a recommendation.{" "}
+          {state === "failed" ? <button type="button" className="text-button standalone" onClick={retry}>Try the market chart again</button> : null}
+        </p>
+        <p className="sr-only" role="status">{announcement}</p>
+      </div>
+
+      <div
+        className="plot" data-state={practising ? "practice" : state} data-moving={moving ? "" : undefined}
+        onPointerLeave={(event) => event.pointerType === "mouse" && setMoving(false)}
+      >
+        {state === "loading" || state === "ready" ? (
+          <MarketChart key={`${company.symbol} ${attempt}`} market={market} company={company} moving={moving} onReady={() => setState("ready")} onFail={fail} />
+        ) : null}
+        {practice}
+        <div className="plot-loading" aria-hidden="true">
+          <svg viewBox="0 0 84 56">
+            <path pathLength="1" d="M14 4v10M14 40v12M6 14h16v26H6z" />
+            <path pathLength="1" d="M42 10v8M42 34v10M34 18h16v16H34z" />
+            <path pathLength="1" d="M70 2v8M70 30v14M62 10h16v20H62z" />
+          </svg>
+          <p>{MARKETS.map((side) => <span key={side.market} className={`for-${side.market}`}>Loading the {chosen[side.market].name} chart from TradingView</span>)}</p>
+        </div>
+        {/* Until the visitor asks to move the chart, the page scrolls over it. The button does the same for a keyboard. */}
+        {state === "ready" && !moving ? <div className="plot-tap" aria-hidden="true" onClick={() => setMoving(true)} /> : null}
+      </div>
+
+      {listOpen ? (
+        <CompanyPicker
+          market={market} chosen={company} onChoose={choose}
+          onClose={() => {
+            setListOpen(false);
+            companyButton.current?.focus();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

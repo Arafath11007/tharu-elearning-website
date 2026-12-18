@@ -2,21 +2,18 @@
 
 import { type CSSProperties, useId, useState } from "react";
 import type { Lesson } from "@/lib/api/client";
-import { minutesAxis } from "@/lib/courses";
+import { minutesAxis, minutesIn } from "@/lib/courses";
 import { capitalise, duration, plural } from "@/lib/format";
-import { openWeek } from "@/lib/open-week";
+import { openWeek } from "./week-controls";
 
 export type ChartWeek = {
   slug: string;
   number: number;
-  title: string;
   lessons: Pick<Lesson, "kind" | "duration_minutes">[];
 };
 
 const KINDS = ["video", "exercise", "reading", "live"] as const;
 const TARGET = 44;
-
-const minutesIn = (week: ChartWeek) => week.lessons.reduce((sum, lesson) => sum + lesson.duration_minutes, 0);
 
 /** The chart width, in rem, below which the narrowest week is less than 44 px wide. */
 const smallest = (weeks: ChartWeek[], lessons: number, gap: number, axis: number) =>
@@ -41,7 +38,7 @@ export function LessonChart({ weeks: all }: { weeks: ChartWeek[] }) {
   return (
     <div className="lessons-box" style={{ containerType: "inline-size" }}>
       {/* Week buttons turn into plain numbers when a finger could not hit them. */}
-      <style>{`@container (width < ${smallest(weeks, lessons, 4, 52)}rem){${plain}}@media (width >= 48rem){@container (width < ${smallest(weeks, lessons, 8, 66)}rem){${plain}}}`}</style>
+      <style>{`@container (width < ${smallest(weeks, lessons, 6, 52)}rem){${plain}}`}</style>
       <div className={`lessons ${box}`} style={{ "--max": top } as CSSProperties}>
         <div className="lesson-scale" aria-hidden="true">
           {Array.from({ length: steps }, (_, step) => (
@@ -53,7 +50,7 @@ export function LessonChart({ weeks: all }: { weeks: ChartWeek[] }) {
             <div key={week.slug} className="lesson-week" data-on={on === week.slug ? "" : undefined}>
               {week.lessons.map((lesson, index) => (
                 <span
-                  key={index} className={`lesson-bar kind-${lesson.kind}`}
+                  key={index} data-kind={lesson.kind}
                   style={{ "--m": lesson.duration_minutes } as CSSProperties}
                 />
               ))}
@@ -76,23 +73,20 @@ export function LessonChart({ weeks: all }: { weeks: ChartWeek[] }) {
                 onFocus={() => setOn(week.slug)}
                 onBlur={() => setOn(null)}
               >
-                <span><span className="hidden lg:inline">Week </span>{week.number}</span>
+                <span><span className="hidden md:inline">Week </span>{week.number}</span>
               </a>
               <span className="week-label"><span className="sr-only">Week </span>{week.number}</span>
             </div>
           ))}
         </div>
       </div>
-      <ul className="type-small mt-4 flex flex-wrap gap-x-6 gap-y-2">
+      <p className="key mt-4" aria-hidden="true">
         {KINDS.filter((kind) => weeks.some((week) => week.lessons.some((lesson) => lesson.kind === kind))).map((kind) => (
-          <li key={kind} className="flex items-center gap-2">
-            <span className={`kind-key kind-${kind}`} aria-hidden="true" />
-            {capitalise(kind)}
-          </li>
+          <span key={kind}><i data-kind={kind} />{capitalise(kind)}</span>
         ))}
-      </ul>
-      <p className="tabular mt-3 min-h-13 md:min-h-7 lg:pr-40">
-        {shown ? `Week ${shown.number}: ${shown.title}, ${facts(shown)}` : `Busiest week: week ${busiest.number}, ${duration(minutesIn(busiest))}.`}
+        <span className="text-ink-soft">
+          {shown ? `Week ${shown.number}, ${facts(shown)}` : `Busiest week: week ${busiest.number}, ${duration(minutesIn(busiest))}`}
+        </span>
       </p>
     </div>
   );

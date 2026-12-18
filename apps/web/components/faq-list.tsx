@@ -4,15 +4,15 @@ import { DisclosureIcon } from "./disclosure";
 
 export function FaqList({ faqs }: { faqs: Faq[] }) {
   return (
-    <ul className="border-b border-rule">
-      {faqs.map((faq) => (
-        <li key={faq.slug} className="border-t border-rule">
-          <details>
-            <summary className="flex min-h-14 items-start justify-between gap-6 py-4 hover:bg-cobalt-wash">
-              <h3 className="type-item min-w-0">{faq.question}</h3>
-              <span className="pt-1.5"><DisclosureIcon /></span>
+    <ul className="border-b border-line">
+      {faqs.map((faq, index) => (
+        <li key={faq.slug} className="border-t border-line">
+          <details open={index === 0}>
+            <summary className="group flex min-h-16 items-center justify-between gap-4 py-4">
+              <h3 className="type-question min-w-0 decoration-2 underline-offset-[0.2em] group-hover:underline">{faq.question}</h3>
+              <DisclosureIcon />
             </summary>
-            <div className="fade-open read space-y-4 pb-6">
+            <div className="fade-open max-w-[62ch] space-y-4 pr-12 pb-7 max-[16rem]:pr-0">
               {paragraphs(faq.answer).map((text, index) => <p key={index}>{text}</p>)}
             </div>
           </details>

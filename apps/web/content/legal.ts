@@ -1,6 +1,6 @@
-// The text of docs/legal-copy.md, word for word. [ ] marks a blank that only the owner or a lawyer can fill.
+// The text of docs/legal-copy.md, with the market chart and storage parts from docs/redesign/copy-v2.md, sections 7 and 8. [ ] marks a blank that only the owner or a lawyer can fill.
 
-export type LegalText = { title: string; sections: { heading: string; blocks: (string | string[])[] }[] };
+export type LegalText = { title: string; sections: { heading: string; id?: string; blocks: (string | string[])[] }[] };
 
 export const LEGAL = {
   disclaimer: {
@@ -31,6 +31,12 @@ export const LEGAL = {
         ],
       },
       {
+        heading: "The market chart",
+        blocks: [
+          "The Home page can show a price chart supplied by TradingView. It opens on the first company in an alphabetical list, and you can choose another. The list is not a recommendation. Prices are delayed and may be wrong. Do not use them to make a trading decision.",
+        ],
+      },
+      {
         heading: "US markets",
         blocks: [
           "Investing abroad adds currency risk, tax duties and limits on sending money out of India. These rules change. Check the current rule with your bank or a qualified adviser before you act.",
@@ -56,8 +62,8 @@ export const LEGAL = {
       {
         heading: "What we collect",
         blocks: [
-          "When you send an enquiry we store:",
-          ["your name and email address", "your phone number, if you give it", "the course you choose, if any", "your question, if you write one", "when you agreed to this and when you sent the form", "a status showing whether we have replied"],
+          "When you send a message through the form (an enquiry), we store:",
+          ["your name and email address", "your phone number, if you give it", "the course you choose, if any", "your question, if you write one", "when you agreed to this and when you sent the form", "whether we have replied, and whether the email telling Rajesh about it was sent"],
           "The form also has a hidden field that people cannot see. If it is filled in, we treat the message as spam and store nothing.",
         ],
       },
@@ -74,9 +80,22 @@ export const LEGAL = {
         ],
       },
       {
-        heading: "Cookies",
+        heading: "The market chart on the Home page",
+        id: "market-chart",
         blocks: [
-          "This site sets no advertising or tracking cookies. [Confirm again before launch, and whenever analytics is added.]",
+          "The Home page can show a price chart from TradingView, a separate company. When the chart is on, your browser gets it directly from TradingView. This starts when you open the Home page, before you choose a company.",
+          "TradingView then receives:",
+          ["your IP address", "the address of the page you are on", "the company shown on the chart, including any you choose", "details that browsers send with every request, such as your browser type"],
+          "TradingView decides how it uses these details. Its [privacy policy](https://www.tradingview.com/privacy-policy/) explains this. Your details may be handled outside India. [Countries, and TradingView's role under Indian law: lawyer to confirm.]",
+          "We do not receive or keep a record of the company you choose. We do not send TradingView anything you write in the enquiry form.",
+          "When the chart is off, or your browser blocks it, the page shows a practice chart with invented prices.",
+        ],
+      },
+      {
+        heading: "Cookies and storage in your browser",
+        blocks: [
+          "This site sets no advertising or tracking cookies. It may remember in your browser that you closed the announcement or have seen the opening animation. That note stays on your device.",
+          "TradingView's chart may set its own cookies or store data in your browser. [List what it stores, after testing the live site. Lawyer to say whether consent is needed first.]",
         ],
       },
       {

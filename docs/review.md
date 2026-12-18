@@ -1,5 +1,248 @@
 # Test review
 
+- [Retest, 18 December 2026](#retest-18-december-2026): current.
+- [Redesign, 17 December 2026](#redesign-17-december-2026): first round.
+- [First version, 16 December 2026](#first-version-16-december-2026): closed.
+
+# Retest, 18 December 2026
+
+Tested: commit `188b9ed` plus the uncommitted V13 change in `apps/web/app/home.css`, web build `4ETK9wxXIU0eBhO0johQ9`. The running source is the same as the working tree.
+
+**Result: pass.** T15 to T22 are closed. One new minor finding is open (T23). No blocker or major finding is open, so this part of Gate C passes.
+
+## Lighthouse on Home with the chart loaded, 18 December 2026
+
+Gap 4 from the project manager. Commit `4881327`, web build `L0Cwc0Wxgf3wlxJWaeIpd`, one run, Lighthouse 13.9 mobile, first visit with the loader. Lighthouse waited 8 s after the page loaded, so the chart could arrive: it made 119 requests to TradingView (1,526 KB), and the chart was drawing.
+
+| Performance | Accessibility | Best practices | SEO | FCP ms | LCP ms | Blocking ms | Layout shift | Speed index ms |
+|---|---|---|---|---|---|---|---|---|
+| 100 | 100 | 100 | 100 | 906 | 906 | 19 | 0 | 2154 |
+
+- The chart runs in its own frame from another site, so most of its work is not counted as blocking time on our page. Its 1.5 MB still costs a visitor's data on a phone.
+- Load on the computer was 1.4 to 2.6 on 12 cores. One run only, as asked.
+
+Owner review screenshots of this build are in `docs/review/screens/v2-4881327/`.
+
+## T15 to T22, original steps repeated
+
+| ID | Result |
+|---|---|
+| T15 | Closed. "Move the chart" then a 300 px drag moved the chart in Chromium, Firefox and WebKit at 1440 px, and a finger drag moved it on a 390 px phone. After "Done" the page stays put |
+| T16 | Closed. With TradingView's WebSocket closed: practice chart and "Try again" after 10.9 s. With it silent: 9.9 s |
+| T17 | Closed. With the site's scripts blocked, the practice chart and its note show on both sides in three browsers, with no control that needs scripts. When scripts never arrive, it switches after 15 s. Blocking each of the 12 script files on its own: 8 give the practice chart, 4 leave the page working with the real chart. Nothing is left saying "Loading". Scripts that arrive after 16.5 s first give the practice chart, then the real one |
+| T18 | Closed. With text at 150% or 200%, at 390 x 844, 360 x 740, 360 x 640 and 320 x 568, and in windows of 320 x 256 and 844 x 390, the last company can be scrolled to and chosen with a click |
+| T19 | Closed. axe finds nothing in the company list at six sizes on both sides |
+| T20 | Closed. Each market's line fits on one line at every width from 1024 to 1920 px, in steps of 16, at heights 600, 800 and 1080 |
+| T21 | Closed. The chart does not move when "Move the chart" is pressed, at ten widths from 320 to 1440 |
+| T22 | Closed. In five runs each, the loader took 1,074 to 1,089 ms at normal speed, 1,100 to 1,173 ms on Home at 4x CPU slowdown, and 1,136 to 1,155 ms at 6x. On About: up to 1,100 ms. The 1,871 ms seen before did not happen again |
+
+## Side effects of the fixes
+
+| Check | Result |
+|---|---|
+| When to give up on the chart | Tested with a fake frame in 12 cases. No answer: practice at 15.0 s. Answer at 0.5 s, no prices: 8.5 s. Answer at 8 s: prices at 19.5 s are accepted, at 21 s refused at 20.0 s. Answer at 14 s: prices at 28 s are accepted, none means practice at 30.0 s. A first answer after 15 s is too late. All as the developer described |
+| Finger over the chart | Without "Move", an upward swipe scrolls the page 235 px. While moving, a sideways swipe moves the chart and not the page. After "Done", the page scrolls again |
+| Tab out of the chart | From "Done", Tab goes into the frame and out again with one press, in three browsers. After a click inside the chart it does not: see T23 |
+| TradingView after the loader | First TradingView request 1,372 to 1,389 ms, after the loader ended at 1,146 to 1,162 ms. At 4x CPU slowdown: 1,481 to 1,549 ms, after 1,223 to 1,243. With no loader (reduced motion, second page, `#` link, arriving from About, a key skipping it), the chart still starts and draws |
+| S1 wording | "We could not confirm that your message was sent." shows when the API cannot be reached and on a server error, in four browsers. Too many enquiries still shows its own message |
+| Height tolerance (0.05 px) | Loading and practice chart heights are equal in Chromium, Firefox and WebKit at 1280 and 390 px (difference 0.0000). The tolerance hides only rounding, not a jump |
+
+### T23. After a click inside the moving chart, the keyboard cannot leave it
+
+- **Steps:** at 1280 px, press "Move the chart" and click inside the chart. Then press Tab 40 times, or Shift+Tab, or Escape and Tab. Moving the pointer off the chart does not help either.
+- **Expected:** Tab leaves the chart. **Actual:** focus stays in TradingView's frame in Chromium, Firefox and WebKit. When the pointer leaves, the frame becomes `inert` with the focus still inside it, so Tab does nothing at all. A click on the page frees it.
+- **Why minor:** only someone who has just used the mouse gets here, and a click gets them out. Keyboard alone gets in and out with one Tab. It still fails WCAG 2.1.2 for people who switch between mouse and keyboard.
+- **Test:** `e2e/tests/market-chart.spec.ts`, "after a click inside the moving chart, Tab still leads out of it", fails in Chromium and Firefox until fixed.
+
+## Suites and Lighthouse
+
+| Suite | Result |
+|---|---|
+| API | 214 passed. Ruff, format and mypy clean |
+| Web | 119 passed. Types and lint clean |
+| Browser, full run in one block | 264 passed, 2 skipped (layout shift only in Chromium), none failed, in 8.6 min. The ui-ux-engineer was using the site at the same time. Nothing odd, so no rerun |
+| Browser, added for T23 | 1 test, fails as expected |
+
+Lighthouse 13.9 mobile, first visit with the loader, three runs each. Load on the computer was 2.4 to 5.9 on 12 cores.
+
+| Page | Performance (runs) | Blocking ms | LCP ms | Others |
+|---|---|---|---|---|
+| Home | 100 (100, 100, 100) | 18 | 906 | 100 |
+| About | 99 (99, 99, 99) | 18 | 2072 | 100 |
+| Courses | 100 (100, 100, 100) | 41 | 905 | 100 |
+
+Layout shift 0 everywhere. **Note:** the chart now starts after the loader. Lighthouse ended before it in all three Home runs (0 or 1 TradingView request), so these Home numbers do not include the chart. On 17 December, with the chart included, Home scored 100 simulated and 98 with a real slowdown.
+
+## Clean-up
+
+Settings are as before: market chart on, "Every syllabus is open to read." with "See the courses" to `/courses`. 0 enquiries in the database. No test details in the API or web logs.
+
+# Redesign, 17 December 2026
+
+Tested: commit `ac3f7ee`, web build `QcbsqFPr7EGcpRqpg9SwF`. The running site and API have the same source as that commit.
+
+**Result: fail.** No blocker, but two major findings are open (T15, T16), both in the market chart. Everything else asked for passes, apart from six minor findings. With the market chart switched off, as it will be at launch, neither major finding can occur.
+
+## Findings
+
+| ID | Severity | Finding | Owner | State |
+|---|---|---|---|---|
+| T15 | Major | "Move the chart" does nothing | frontend-developer | Closed 18 Dec |
+| T16 | Major | A chart that gets no prices stays blank, and counts as loaded | frontend-developer | Closed 18 Dec |
+| T17 | Minor | If the site's scripts fail, the chart area says "Loading" for ever | frontend-developer | Closed 18 Dec |
+| T18 | Minor | With text at 200%, the company list is cut off on a phone | frontend-developer | Closed 18 Dec |
+| T19 | Minor | axe: on a phone, the company list scrolls but cannot be reached with Tab | frontend-developer | Closed 18 Dec |
+| T20 | Minor | The headline needs three lines on common laptop widths | ui-ux-engineer | Closed 18 Dec |
+| T21 | Minor | Pressing "Move the chart" makes the chart jump at 1280 px | frontend-developer | Closed 18 Dec |
+| T22 | Minor | On a slow phone the loader can last longer than 1.2 s on Home | frontend-developer | Closed 18 Dec |
+| T23 | Minor | After a click inside the moving chart, the keyboard cannot leave it | frontend-developer | Open |
+
+### T15. "Move the chart" does nothing
+
+- **Steps:** open Home, wait for the market chart, press "Move the chart" (or the chart itself) and drag sideways.
+- **Expected:** the chart moves. **Actual:** the button changes to "Done" and the yellow line appears, but the chart does not react. No part of TradingView's chart can be used with mouse or touch.
+- **Evidence:** a 300 px drag changed 0 pixels in Chromium, Firefox and WebKit. A sideways finger drag in Chromium also did nothing.
+- **Cause:** `.plot-loading` fades to `opacity: 0` but still lies over the frame and takes every press (`app/home.css`, line 94). With `pointer-events: none` added in the test browser, the same drag changed about 28,300 pixels in all three.
+- **Why major:** it is a control that does not work, which `CLAUDE.md` forbids. The suite did not cover it.
+- **Test:** `e2e/tests/market-chart.spec.ts`, "Move the chart lets the visitor reach the chart...", fails until fixed. After the fix, check again that a finger scrolls the page over the chart, and that Tab can leave it.
+
+### T16. A chart that gets no prices stays blank
+
+- **Steps:** let TradingView's page load but block its WebSocket, as some company networks and blockers do. Open Home.
+- **Expected:** after 15 seconds, the practice chart with its explanation (WEB-9). **Actual:** after about 6 seconds the chart counts as loaded. The visitor sees an empty area with a spinner, under "End-of-day prices". Still the same after 40 seconds. "Try again" never appears.
+- **Cause:** `components/market-chart.tsx` treats `tv-widget-load` as success after 5 seconds, even without a price.
+- **Test:** same file, "a chart that loads but gets no prices...", fails until fixed.
+
+### T17. If the site's scripts fail, the chart area says "Loading" for ever
+
+- **Steps:** block `/_next/static/*.js` with JavaScript on, and open Home with the chart switched on.
+- **Expected:** the practice chart. **Actual:** "Loading the Asian Paints chart from TradingView" stays, with a market switch and company button that do nothing. The rest of the page and the loader are fine. With JavaScript off, the practice chart shows correctly.
+
+### T18. With text at 200%, the company list is cut off on a phone
+
+- **Steps:** Firefox, default text size 32 px, window 390 x 844. Open Home and press the company button.
+- **Expected:** the list can be read and scrolled. **Actual:** the search box ends at the lower edge and the list starts 41 px below it. The dialog cannot scroll. "Choose a company" breaks inside "company". The same happens at 320 x 256, which is 400% zoom on a laptop.
+- **Limits:** text at 150% is fine, down to 360 x 640. Typing a name and pressing Enter still works.
+
+### T19. The company list on a phone fails one axe rule
+
+- **Steps:** open the list at 390 px and run axe.
+- **Actual:** `scrollable-region-focusable` on `.company-scroll`, on both market sides. 1440 passes. The arrow keys do scroll the list from the search box, so a keyboard visitor is not stuck.
+
+### T20. The headline needs three lines on common laptop widths
+
+- **Steps:** open Home at any width from about 1040 to 1320 px, for example 1280 x 800.
+- **Actual:** "night." drops to a line of its own and pushes the chart down. It fits on two lines at 1340 and above. Decide whether this is intended.
+
+### T21. Pressing "Move the chart" makes the chart jump
+
+- At 1280 px the button becomes narrower ("Done"), the note beside it goes from three lines to two, and the chart jumps up 11 px under the pointer.
+
+### T22. On a slow phone the loader can last longer than 1.2 s on Home
+
+- With the CPU slowed 4 times, Home showed it for 1,140 to 1,492 ms in five runs, with one late frame of about 470 ms. At 6 times: 1,169 to 1,264 ms, and once 1,871. About stayed between 1,085 and 1,148.
+- At normal speed it takes 973 to 1,084 ms in three browsers. It always ended by itself.
+
+## Retest of T11 to T13
+
+| ID | Result |
+|---|---|
+| T11 | Closed. At 390 px the enquiries list is 372 px wide and reads as cards. Weeks, Lessons, Courses and Common questions too. At 768 px: 510 px. No sideways scroll |
+| T12 | Closed. A red notice shows on the admin's first page and above the list, at 390, 768 and 1280, and "Not sent" is red and visible. I marked the enquiry as failed in the database instead of stopping a mail server; the API tests cover the sending |
+| T13 | Closed. Logging in from an alert's link opens that enquiry. Links to other sites after the login are ignored |
+
+## What passed
+
+### Automated tests
+
+| Suite | Result |
+|---|---|
+| API | 214 passed. Ruff and mypy clean |
+| Web | 114 passed. Types and lint clean |
+| Browser, as committed | 232 passed, 2 skipped (only Chromium measures layout shift), none failed. Chromium, Firefox, WebKit, 360 px phone |
+| Browser, added now | 5 tests: 3 pass (switch off, announcement, half-filled link), 2 fail for T15 and T16 |
+
+### Market chart
+
+| Check | Result |
+|---|---|
+| Choosing | Mouse, keyboard and touch work for both markets, with the right colours, data age and spoken message. "M&M" and "L&T" load |
+| Frame never answers, 404, its scripts blocked, very slow network | Practice chart after about 15 s, with the reason and "Try again" |
+| Offline | Practice chart at once. "Try again" works once back online |
+| Switched off in the admin | No request to any TradingView address on Home, on both sides or when arriving from another page. The address is not in the page either. axe and width pass at 320 to 1920 |
+| Other pages | No request to TradingView |
+| Scrolling over it | Wheel and finger scroll the page |
+| Content policy | The only outside address allowed is `frame-src https://www.tradingview-widget.com` |
+| Cookies | None set. The frame stores six `localStorage` entries and one `sessionStorage` entry of its own: use these for the gap in the Privacy text |
+
+### Announcement
+
+Edits show on the site at the first load after saving. A dismissed bar stays away after reloading and on other pages, and returns when the text changes. Blank text leaves no bar and no gap. A link with only words, only a page, or another site's address is refused with a reason. HTML in it shows as text. The longest text fits at 320 px.
+
+### Loader and scrolling
+
+- Plays once, on the first page only. Not on legal pages, 404 or a link with `#`. Never with reduced motion or without JavaScript.
+- With scripts blocked or never answering, and with browser storage blocked, it still ended and left the page usable.
+- Wheel, click and key end it in 85 to 130 ms, and the input reaches the page.
+- No scroll library and no script that stops the wheel or touch. Content is complete without JavaScript, with reduced motion, and after jumping to the end.
+
+### Accessibility and layout
+
+- **axe:** 92 runs, by day and by night, at 390 and 1440, including open lists, form states and failed chart. Only T19. Contrast that axe cannot judge over gradients was only checked by eye.
+- **Keyboard:** 16 page and size combinations, about 520 stops. Every stop has a visible ring and nothing traps focus. On the eight combinations I repeated with time for scrolling to finish, no stop was off screen or behind the header. The honeypot is never reached. Escape closes the list and returns focus.
+- **Width:** no sideways scroll at 320, 360, 390, 768, 1024, 1440 and 1920, on 13 addresses and Home by night, in three browsers: 294 checks. With text doubled: 78 checks, all pass.
+
+### Lighthouse, mobile
+
+Lighthouse 13.9, Chrome, first visit with the loader, median of three. Load on the computer was between 2.7 and 4.2 on 12 cores. No run needed repeating.
+
+| Page | Performance (all runs) | Blocking ms | LCP ms |
+|---|---|---|---|
+| Home, India, chart on | 100 (100, 100, 100) | 20 | 905 |
+| Home, US, chart on | 100 (100, 100, 100) | 28 | 909 |
+| Home, chart off | 100 (100, 100, 100) | 32 | 906 |
+| Home, chart on, CPU and network really slowed | 98 (98, 98, 98) | 54 | 1722 |
+| About | 99 (99, 99, 99) | 45 | 2053 |
+| Courses | 100 (100, 100, 100) | 68 | 905 |
+| Market foundations | 100 (100, 100, 100) | 45 | 906 |
+| Reading price action | 100 (100, 99, 100) | 87 | 907 |
+| Risk and position sizing | 100 (100, 100, 100) | 43 | 906 |
+| US stocks from India | 100 (100, 100, 100) | 41 | 906 |
+| Contact | 100 (100, 100, 100) | 40 | 906 |
+| Disclaimer | 100 (100, 100, 100) | 54 | 907 |
+| Privacy | 100 (100, 100, 100) | 55 | 906 |
+| Terms | 100 (100, 100, 100) | 51 | 905 |
+| Refunds | 100 (100, 100, 100) | 51 | 906 |
+
+Accessibility, best practices and SEO were 100 wherever measured (the slowed run measured only performance). Median layout shift was 0.025 on Home with the chart on and 0 on inner pages. The chart did load in the Home runs I opened (119 TradingView requests).
+
+### Enquiries, security and compliance
+
+- **Form:** a real enquiry from a course page reached the database and the admin with every field. Errors, honeypot, limit, offline and server error pass in the browser suite.
+- **Personal data:** none of my test details appear in the API, web or database logs. The development database log still has one invented entry from 16 December, 14:46 UTC, a leftover from the test that found T6.
+- **Headers and CORS:** as specified on site and admin. Another site's address is refused.
+- **Dependencies:** `npm audit` (web, e2e, root) and `pip-audit` find nothing. No secrets found in the current files.
+- **Text:** no profit claims, win rates, calls, testimonials or false urgency on 13 pages. Risk notice everywhere, "invented" and "not a recommendation" on the charts, placeholders marked.
+
+### New York times
+
+Home is right on ten dates from March 2026 to November 2027, on both sides of each clock change, for visitors in India, Los Angeles and Auckland. Opening is 8 pm in winter and 7 pm in summer, checked against Python's time zone data. About names the right next change. Home turns to its night side at 7 pm and back at 6 am, Indian time.
+
+## Not checked
+
+- A real phone, Safari on Apple devices, a screen reader, and browser zoom by hand (tested as narrow windows).
+- A real network that blocks TradingView's prices; I simulated it.
+- A stopped mail server for T12, HTTPS, and a public server.
+- Keyboard use inside TradingView's chart, beyond confirming that Tab leaves it.
+- axe in the admin.
+- Whether the chart and its stored data are allowed: question for the lawyer.
+
+## To re-test
+
+After T15 and T16 are fixed, repeat their steps and run `npm test` in `e2e`. All of it should pass.
+
+# First version, 16 December 2026
+
 Retest of TST-1, TST-2 and TST-3, 16 December 2026. Tested: commit `0b9b58a`, web build `fVK3vicMsHYZJohkUpOmr`. The first round tested `452df10`.
 
 **Ready for the owner to review: yes.** All ten earlier findings are fixed, and no blocker is open. Tell him that the enquiries list does not work on a phone yet (T11).
@@ -26,9 +269,9 @@ Retest of TST-1, TST-2 and TST-3, 16 December 2026. Tested: commit `0b9b58a`, we
 | T8 | Minor | With text at 200%, phone pages scroll sideways | frontend-developer | Closed |
 | T9 | Minor | Confusing words and signs in the admin | backend-developer | Closed |
 | T10 | Minor | No Content-Security-Policy on the site or the admin | both | Closed |
-| T11 | Major | On a phone, the enquiries list is squeezed into a 56 px strip | backend-developer | Fixed in `8fb39e7`; browser test passes |
-| T12 | Minor | An alert that failed is easy to miss | backend-developer | Fixed in `8fb39e7`; lead checked the screenshots |
-| T13 | Minor | The link in an alert does not lead to the enquiry after logging in | backend-developer | Fixed in `8fb39e7`; covered by pytest |
+| T11 | Major | On a phone, the enquiries list is squeezed into a 56 px strip | backend-developer | Closed. Retested 17 December |
+| T12 | Minor | An alert that failed is easy to miss | backend-developer | Closed. Retested 17 December |
+| T13 | Minor | The link in an alert does not lead to the enquiry after logging in | backend-developer | Closed. Retested 17 December |
 | T14 | Minor | Two documents do not know about the email alerts | lead | Fixed in `c0de229` |
 
 ### T11. On a phone, the enquiries list is squeezed into a 56 px strip
@@ -233,7 +476,3 @@ I read all course, question, profile and legal text in the first round. Since th
 - **Axe, keyboard and contrast in the admin.** Only the public site was measured.
 - **Legal and tax facts,** listed in `docs/content-to-verify.md`.
 - **Market hours at the source.** Broker and press pages agree with 9:15 am to 3:30 pm. They also describe a closing auction after 3:30 for some shares since 7 December; the caption's "excluding special sessions" covers it.
-
-## To re-test
-
-After T11 to T13 are fixed, repeat their steps, then run `npm test` in `e2e`. All of it should pass.
