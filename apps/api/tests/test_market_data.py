@@ -6,6 +6,7 @@ import logging
 import re
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -19,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app import key_box, market_fetch, services
 from app.admin.views import FETCHES, isin_is_valid
+from app.market_import import Bar, save_bars
 from app.models import MarketBar, MarketCompany, MarketDataSettings
 from app.seed.market import SAMPLE_SOURCE, companies, sample_bars, seed_market
 from tests.conftest import DATABASE_URL, alembic_config, recreate_database
@@ -34,6 +36,11 @@ LICENCE = {
     "attribution": "Prices: Example Data Ltd.",
     "licence_reference": "Order 1",
     "licence_confirmed": True,
+    "licence_expires_on": date(2099, 12, 31),
+    "licence_india": True,
+    "licence_us": True,
+    "licence_confirmed_by": "teacher",
+    "licence_confirmed_at": NOW,
 }
 
 
@@ -66,20 +73,35 @@ async def market(session: AsyncSession) -> AsyncSession:
 # Companies
 
 
-async def test_companies_endpoint_lists_active_companies_in_order(
+async def test_companies_endpoint_lists_the_kind_served_per_market(
     client: AsyncClient, market: AsyncSession
 ) -> None:
     body = (await client.get("/api/v1/market/companies")).json()
-    assert len(body["items"]) == 44
+    assert [item["symbol"] for item in body["items"]] == ["SAMPLE:A", "SAMPLE:B", "SAMPLE:C",
+            "SAMPLE:D"] * 2  # fmt: skip
     assert body["items"][0] == {
         "market": "india",
-        "symbol": "BSE:ASIANPAINT",
-        "name": "Asian Paints",
-        "exchange": "BSE",
+        "symbol": "SAMPLE:A",
+        "name": "Sample company A",
+        "exchange": "Sample",
+        "kind": "sample",
     }
-    assert body["items"][22]["market"] == "us"
-    assert "isin" not in body["items"][0]
+    real = (await client.get("/api/v1/market/companies?kind=real")).json()["items"]
+    assert len(real) == 44 and real[0]["symbol"] == "BSE:ASIANPAINT"
+    assert all(item["kind"] == "real" for item in real) and "isin" not in real[0]
 
+    # Real mode with only the US licensed: India stays on sample companies.
+    await set_settings(market, **(LICENCE | {"licence_india": False}))
+    items = (await client.get("/api/v1/market/companies")).json()["items"]
+    assert [item["kind"] for item in items] == ["sample"] * 4 + ["real"] * 22
+    sample = (await client.get("/api/v1/market/companies?market=us&kind=sample")).json()
+    assert len(sample["items"]) == 4
+
+
+async def test_companies_endpoint_hides_and_orders(
+    client: AsyncClient, market: AsyncSession
+) -> None:
+    await set_settings(market, **LICENCE)
     company = await market.scalar(select(MarketCompany).where(MarketCompany.symbol == "NYSE:KO"))
     assert company is not None
     company.active = False
@@ -97,10 +119,13 @@ async def test_companies_endpoint_lists_active_companies_in_order(
     assert hidden.status_code == 404
 
 
-async def test_companies_endpoint_rejects_an_unknown_market(client: AsyncClient) -> None:
-    response = await client.get("/api/v1/market/companies?market=both")
+@pytest.mark.parametrize(("query", "field"), [("market=both", "market"), ("kind=fake", "kind")])
+async def test_companies_endpoint_rejects_unknown_values(
+    client: AsyncClient, query: str, field: str
+) -> None:
+    response = await client.get(f"/api/v1/market/companies?{query}")
     assert response.status_code == 422
-    assert response.json()["error"]["fields"][0]["field"] == "market"
+    assert response.json()["error"]["fields"][0]["field"] == field
 
 
 async def test_empty_company_list(client: AsyncClient, session: AsyncSession) -> None:
@@ -115,17 +140,21 @@ def test_seeded_companies_match_the_web_list_they_came_from() -> None:
         assert row["exchange_label"] in ("BSE", "Nasdaq", "NYSE")
         assert row["isin"] is None or isin_is_valid(row["isin"])
     missing = [row["name"] for row in rows if row["isin"] is None]
-    assert missing == ["Bajaj Finance", "Kotak Mahindra Bank"]
+    assert missing == ["Kotak Mahindra Bank"]
+    bajaj = next(row for row in rows if row["symbol"] == "BSE:BAJFINANCE")
+    assert bajaj["isin"] == "INE296A01032"
 
 
 # Sample prices
 
 
-async def test_seed_adds_sample_prices_older_than_the_cutoff(
-    client: AsyncClient, market: AsyncSession, monkeypatch: pytest.MonkeyPatch
+async def test_seed_adds_sample_prices_only_to_invented_companies(
+    client: AsyncClient, market: AsyncSession
 ) -> None:
-    assert await bar_count(market, "sample") == 44 * 260
-    body = (await client.get("/api/v1/market/bars?market=india&symbol=BSE:RELIANCE")).json()
+    assert await bar_count(market, "sample") == 8 * 260
+    symbols = set(await market.scalars(select(MarketBar.symbol).where(MarketBar.kind == "sample")))
+    assert symbols == {"SAMPLE:A", "SAMPLE:B", "SAMPLE:C", "SAMPLE:D"}
+    body = (await client.get("/api/v1/market/bars?market=india&symbol=SAMPLE:D")).json()
     assert body["kind"] == "sample"
     assert body["source"] == SAMPLE_SOURCE
     assert body["provider_name"] is None and body["attribution"] is None
@@ -135,14 +164,30 @@ async def test_seed_adds_sample_prices_older_than_the_cutoff(
     assert all(date.fromisoformat(bar["date"]).weekday() < 5 for bar in body["bars"])
     assert all(bar["low"] <= min(bar["open"], bar["close"]) for bar in body["bars"])
     closes = [bar["close"] for bar in body["bars"]]
-    assert min(closes) > 0.3 * 1400 and max(closes) < 4 * 1400
+    assert min(closes) > 0.3 * 1000 and max(closes) < 4 * 1000
+    # A real company in sample mode is not served.
+    real = await client.get("/api/v1/market/bars?market=india&symbol=BSE:RELIANCE")
+    assert real.status_code == 404
+
+
+async def test_sample_companies_are_invented(market: AsyncSession) -> None:
+    rows = (await market.scalars(select(MarketCompany).where(MarketCompany.is_sample))).all()
+    assert len(rows) == 8
+    for row in rows:
+        assert row.symbol.startswith("SAMPLE:") and row.isin is None
+        assert row.name.startswith("Sample company ") and row.exchange_label == "Sample"
+    market.add(MarketCompany(market="us", symbol="NYSE:X", name="X", exchange_label="NYSE",
+                             is_sample=True))  # fmt: skip
+    with pytest.raises(Exception, match="sample_symbol"):
+        await market.commit()
+    await market.rollback()
 
 
 def test_sample_prices_are_deterministic() -> None:
     end = date(2026, 11, 2)
-    first = sample_bars("BSE:TCS", 3200, end)
-    assert first == sample_bars("BSE:TCS", 3200, end)
-    assert first != sample_bars("BSE:INFY", 3200, end)
+    first = sample_bars("india:SAMPLE:A", 100, end)
+    assert first == sample_bars("india:SAMPLE:A", 100, end)
+    assert first != sample_bars("us:SAMPLE:A", 100, end)
     assert first[-1].date == end and len(first) == 260
 
 
@@ -152,39 +197,89 @@ async def test_seed_twice_changes_nothing_and_keeps_removed_companies_out(
     await market.execute(delete(MarketCompany).where(MarketCompany.symbol == "NYSE:PFE"))
     await market.commit()
     await seed_market(market, NOW + timedelta(days=40))
-    assert await market.scalar(select(func.count(MarketCompany.id))) == 43
-    assert await bar_count(market, "sample") == 44 * 260
+    assert await market.scalar(select(func.count(MarketCompany.id))) == 43 + 8
+    assert await bar_count(market, "sample") == 8 * 260
     assert await market.scalar(select(func.count(MarketDataSettings.id))) == 1
 
 
-async def test_a_new_company_gets_sample_prices_on_the_next_seed(market: AsyncSession) -> None:
+async def test_real_companies_never_get_sample_prices(market: AsyncSession) -> None:
     market.add(MarketCompany(market="us", symbol="NYSE:IBM", name="IBM", exchange_label="NYSE"))
     await market.commit()
     await seed_market(market, NOW)
     count = await market.scalar(
         select(func.count(MarketBar.id)).where(MarketBar.symbol == "NYSE:IBM")
     )
-    assert count == 260
+    assert count == 0
 
 
-async def test_real_mode_serves_only_real_prices_with_the_licence_details(
+async def test_real_mode_serves_real_prices_with_their_own_attribution(
     client: AsyncClient, market: AsyncSession
 ) -> None:
     await set_settings(market, **LICENCE)
     query = "/api/v1/market/bars?market=india&symbol=BSE:RELIANCE"
     body = (await client.get(query)).json()
     assert body["kind"] == "real"
-    assert body["bars"] == []
+    assert body["bars"] == [] and body["attribution"] is None
     assert body["provider_name"] == "Example Data Ltd"
-    assert body["attribution"] == "Prices: Example Data Ltd."
+
+    bars = [Bar(date(2025, 1, 2), Decimal(1), Decimal(2), Decimal(1), Decimal(1), 5)]
+    await save_bars(market, "india", "BSE:RELIANCE", "Hand file", bars,
+                    attribution="Prices: BSE Ltd.")  # fmt: skip
+    body = (await client.get(query)).json()
+    assert body["source"] == "Hand file" and body["attribution"] == "Prices: BSE Ltd."
+    sample = await client.get("/api/v1/market/bars?market=india&symbol=SAMPLE:A")
+    assert sample.status_code == 404
 
     await set_settings(market, data_mode="sample")
-    assert len((await client.get(query)).json()["bars"]) == 260
+    assert (await client.get(query)).status_code == 404
 
 
-async def test_database_refuses_real_mode_without_the_licence(market: AsyncSession) -> None:
+@pytest.mark.parametrize(
+    ("change", "india", "us"),
+    [
+        ({}, "real", "real"),
+        ({"licence_india": False}, "sample", "real"),
+        ({"licence_us": False}, "real", "sample"),
+        ({"licence_expires_on": date(2026, 12, 17)}, "sample", "sample"),
+        ({"licence_expires_on": date(2026, 12, 18)}, "real", "real"),  # its last day
+        ({"licence_confirmed": False}, "sample", "sample"),
+        ({"data_mode": "sample"}, "sample", "sample"),
+    ],
+)
+def test_served_kind_follows_mode_expiry_and_markets(
+    change: dict[str, Any], india: str, us: str
+) -> None:
+    settings = MarketDataSettings(**(LICENCE | change))
+    assert services.served_kind(settings, "india", NOW) == india
+    assert services.served_kind(settings, "us", NOW) == us
+    assert services.served_kind(None, "us", NOW) == "sample"
+
+
+def test_expiry_is_counted_in_each_market_zone() -> None:
+    # 20:00 UTC on 18 Dec: already the 19th in India, still the 18th in New York.
+    settings = MarketDataSettings(**(LICENCE | {"licence_expires_on": date(2026, 12, 18)}))
+    evening = datetime(2026, 12, 18, 20, tzinfo=UTC)
+    assert services.served_kind(settings, "india", evening) == "sample"
+    assert services.served_kind(settings, "us", evening) == "real"
+
+
+@pytest.mark.parametrize(
+    "missing",
+    ["licence_expires_on", "licence_confirmed_by", "licence_confirmed_at", "markets", "all"],
+)
+async def test_database_refuses_real_mode_without_the_licence(
+    market: AsyncSession, missing: str
+) -> None:
+    values: dict[str, Any] = dict(LICENCE)
+    if missing == "markets":
+        values |= {"licence_india": False, "licence_us": False}
+    elif missing == "all":
+        values = {"data_mode": "real"}
+    else:
+        values[missing] = None
     row = await settings_row(market)
-    row.data_mode = "real"
+    for name, value in values.items():
+        setattr(row, name, value)
     with pytest.raises(Exception, match="real_needs_licence"):
         await market.commit()
     await market.rollback()
@@ -232,8 +327,9 @@ async def test_admin_adds_a_company_and_refreshes_the_site(
     response = await admin.post("/admin/market-company/create", data=data)
     assert response.status_code == 302, response.text
     assert refreshes == [True]
-    items = (await client.get("/api/v1/market/companies?market=us")).json()["items"]
-    assert items[-1] == {"market": "us", "symbol": "NYSE:IBM", "name": "IBM", "exchange": "NYSE"}
+    items = (await client.get("/api/v1/market/companies?market=us&kind=real")).json()["items"]
+    assert items[-1] == {"market": "us", "symbol": "NYSE:IBM", "name": "IBM", "exchange": "NYSE",
+                         "kind": "real"}  # fmt: skip
     row = await market.scalar(select(MarketCompany).where(MarketCompany.symbol == "NYSE:IBM"))
     assert row is not None and row.isin == "US4592001014"
 
@@ -277,6 +373,38 @@ async def test_admin_refuses_a_second_company_with_the_same_symbol(
     assert "already in the list" in response.text
 
 
+async def test_admin_shows_sample_companies_and_keeps_their_symbol(
+    admin: AsyncClient, market: AsyncSession
+) -> None:
+    listing = (await admin.get("/admin/market-company/list?pageSize=100")).text
+    assert "Invented (sample prices)" in listing and "Real" in listing
+    sample = await market.scalar(
+        select(MarketCompany).where(MarketCompany.is_sample, MarketCompany.market == "us")
+    )
+    assert sample is not None
+    path = f"market-company/edit/{sample.id}"
+    page = (await admin.get(f"/admin/{path}")).text
+    assert "An invented company" in page and "Upload real prices" not in page
+    change = {"name": "Sample company Z", "symbol": "NYSE:KO", "isin": "US1912161007"}
+    assert (await edit(admin, path, change=change)).status_code == 302
+    await market.refresh(sample)
+    assert (sample.name, sample.symbol, sample.isin) == ("Sample company Z", "SAMPLE:A", None)
+    refused = await admin.post(
+        f"/admin/market-company/action/upload-prices?pks={sample.id}",
+        data={"source": "x", "attribution": "x", "adjustment": "splits"},
+        files={"file": ("prices.csv", CSV, "text/csv")},
+    )
+    assert refused.status_code == 400 and "an invented sample company" in refused.text
+
+
+async def test_admin_keeps_sample_symbols_for_sample_companies(
+    admin: AsyncClient, market: AsyncSession
+) -> None:
+    response = await edit(admin, "market-company/edit/16", change={"symbol": "SAMPLE:Q"})
+    assert response.status_code == 400
+    assert "SAMPLE: is kept for the invented sample companies" in response.text
+
+
 async def test_admin_hides_and_reorders_companies_and_never_deletes_them(
     admin: AsyncClient, client: AsyncClient, market: AsyncSession
 ) -> None:
@@ -304,10 +432,12 @@ async def test_admin_refuses_real_mode_until_the_licence_is_complete(
     admin: AsyncClient, client: AsyncClient, market: AsyncSession
 ) -> None:
     page = (await admin.get("/admin/market-data-settings/edit/1")).text
-    assert "Sample prices (invented" in page and "word for word" in page
+    assert "Sample prices: invented, and labelled as invented" in page
+    assert "word for word" in page and "Licence ends on" in page
+    assert "Licence confirmed: not yet" in page
     response = await edit(admin, "market-data-settings/edit/1", change={"data_mode": "real"})
     assert response.status_code == 400
-    assert "Real prices need every box" in response.text
+    assert "Real prices need every box under" in response.text
     assert (await settings_row(market)).data_mode == "sample"
 
     complete = {
@@ -315,19 +445,55 @@ async def test_admin_refuses_real_mode_until_the_licence_is_complete(
         "provider_name": "Example Data Ltd",
         "attribution": "Prices: Example Data Ltd.",
         "licence_reference": "Order 1",
+        "licence_expires_on": "2099-12-31",
+        "licence_us": "y",
         "licence_confirmed": "y",
     }
-    for missing in ("provider_name", "attribution", "licence_reference", "licence_confirmed"):
-        change = {name: value for name, value in complete.items() if name != missing}
-        values = form_values(page) | change
-        values.pop("licence_confirmed", None) if missing == "licence_confirmed" else None
+    for missing in (
+        "provider_name", "attribution", "licence_reference", "licence_expires_on",
+        "licence_us", "licence_confirmed",
+    ):  # fmt: skip
+        values = form_values(page) | complete
+        del values[missing]
         response = await admin.post("/admin/market-data-settings/edit/1", data=values)
         assert response.status_code == 400, missing
+        assert (await settings_row(market)).data_mode == "sample"
 
     response = await edit(admin, "market-data-settings/edit/1", change=complete)
     assert response.status_code == 302, response.text
-    body = (await client.get("/api/v1/market/bars?market=us&symbol=NASDAQ:AAPL")).json()
-    assert body["kind"] == "real" and body["attribution"] == "Prices: Example Data Ltd."
+    row = await settings_row(market)
+    await market.refresh(row)
+    assert row.licence_confirmed_by == "teacher"
+    assert row.licence_confirmed_at is not None
+    assert abs(row.licence_confirmed_at - datetime.now(UTC)) < timedelta(minutes=1)
+    us = (await client.get("/api/v1/market/companies?market=us")).json()["items"]
+    assert us[0]["kind"] == "real"
+    india = (await client.get("/api/v1/market/companies?market=india")).json()["items"]
+    assert india[0]["kind"] == "sample"  # India not ticked
+    page = (await admin.get("/admin/market-data-settings/edit/1")).text
+    assert "Licence confirmed: by teacher on" in page
+    assert "The licence does not cover India" in page
+
+    # Unticking clears the record; real mode is then refused.
+    values = form_values(page)
+    del values["licence_confirmed"]
+    assert (await admin.post("/admin/market-data-settings/edit/1", data=values)).status_code == 400
+    values["data_mode"] = ["sample"]
+    assert (await admin.post("/admin/market-data-settings/edit/1", data=values)).status_code == 302
+    await market.refresh(row)
+    assert row.licence_confirmed_by is None and row.licence_confirmed_at is None
+
+
+async def test_admin_says_when_the_licence_has_ended(
+    admin: AsyncClient, client: AsyncClient, market: AsyncSession
+) -> None:
+    await set_settings(market, **(LICENCE | {"licence_expires_on": date(2026, 1, 31)}))
+    page = (await admin.get("/admin/market-data-settings/edit/1")).text
+    assert "The licence ended on 31 Jan 2026, so the chart shows invented sample prices" in page
+    items = (await client.get("/api/v1/market/companies")).json()["items"]
+    assert {item["kind"] for item in items} == {"sample"}
+    refusal = await market_fetch.fetch(market, secret=SECRET, now=NOW)
+    assert refusal.startswith("The licence has expired.")
 
 
 async def test_api_key_is_write_only_in_the_admin(
@@ -361,7 +527,8 @@ async def test_api_key_is_write_only_in_the_admin(
 
 
 async def upload(admin: AsyncClient, content: bytes, **fields: str) -> httpx.Response:
-    data = {"source": "Hand file", "adjustment": "splits"} | fields
+    data = {"source": "Hand file", "attribution": "Prices: hand file", "adjustment": "splits"}
+    data |= fields
     return await admin.post(
         "/admin/market-company/action/upload-prices?pks=16",
         data=data,
@@ -396,7 +563,8 @@ async def test_admin_uploads_real_prices_and_shows_warnings(
     [
         (b"date,open,high,low,close,volume\n2025-01-04,1,2,1,1,5\n", {}, "Saturday"),
         (b"date,open,high,low,close,volume\n2025-01-02,1,2,x,1,5\n", {}, "low: &#39;x&#39; is not"),
-        (b"\x89PNG\r\n\x1a\n\xff\xfe", {}, "not a text file"),
+        (b"\x89PNG\r\n\x1a\n\xff\xfe", {}, "this is not a CSV file"),
+        (CSV, {"attribution": " "}, "Fill in the credit line the licence asks for"),
         (b"date,open,high,low,close,volume\n", {}, "no prices"),
         (CSV, {"source": " "}, "Fill in where the prices came from"),
         (CSV, {"adjustment": "dividends"}, "Choose how the prices are adjusted"),
@@ -427,7 +595,7 @@ async def test_admin_upload_keeps_one_source_unless_replace_is_ticked(
     assert (await upload(admin, single, source="Other file", replace="y")).status_code == 200
     sources = (await market.scalars(select(MarketBar.source).where(MarketBar.kind == "real"))).all()
     assert sources == ["Other file"]
-    assert await bar_count(market, "sample") == 44 * 260  # sample prices untouched
+    assert await bar_count(market, "sample") == 8 * 260  # sample prices untouched
 
 
 async def test_admin_upload_needs_login(client: AsyncClient, market: AsyncSession) -> None:
@@ -490,15 +658,15 @@ async def test_fetch_runs_only_in_real_mode_with_a_confirmed_licence_and_key(
 ) -> None:
     seen = mock_client(monkeypatch, twelve_data_answer)
     result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
-    assert result == "Fetching runs only in real data mode."
+    assert result == "Set Prices to real prices and save, then fetch."
     await set_settings(market, **LICENCE)
-    assert "Choose Twelve Data or Massive" in await market_fetch.fetch(
+    assert "Set Where prices come from to Twelve Data or Massive" in await market_fetch.fetch(
         market, secret=SECRET, now=NOW
     )
     await set_settings(market, provider_kind="twelve_data")
     assert (
         await market_fetch.fetch(market, secret=SECRET, now=NOW)
-        == "Save the provider's API key first."
+        == "Paste the API key and save, then fetch."
     )
     assert seen == []
     assert (await settings_row(market)).last_fetch_at is None
@@ -542,7 +710,7 @@ async def test_twelve_data_fetch_maps_symbols_and_saves_the_result(
     params = {request.url.params.get("isin") or request.url.params["symbol"]: request.url.params
               for request in seen}  # fmt: skip
     assert params["INE002A01018"]["mic_code"] == "XBOM"  # Reliance through its ISIN
-    assert params["BAJFINANCE"]["mic_code"] == "XBOM"  # no ISIN yet: the ticker
+    assert params["INE296A01032"]["mic_code"] == "XBOM"  # Bajaj Finance, to confirm
     assert params["AAPL"]["mic_code"] == "XNAS"
     assert params["AAPL"]["start_date"] == "2023-12-15"
     assert params["AAPL"]["end_date"] == "2026-12-17"
@@ -562,9 +730,18 @@ async def test_twelve_data_fetch_maps_symbols_and_saves_the_result(
     [
         (httpx.Response(429), "request limit was reached"),
         (httpx.Response(200, json={"code": 429, "message": "x", "status": "error"}), "limit"),
-        (httpx.Response(200, json={"code": 401, "message": "x", "status": "error"}), "refused"),
-        (httpx.Response(401), "refused the API key"),
-        (httpx.Response(500), "error 500"),
+        (
+            httpx.Response(200, json={"code": 401, "message": "x", "status": "error"}),
+            "did not accept the API key",
+        ),
+        (httpx.Response(401), "did not accept the API key"),
+        (httpx.Response(500), "The provider sent back an error (500). Try again in an hour"),
+        (
+            httpx.Response(
+                200, json={"code": 400, "message": "**symbol** not found: BSE", "status": "error"}
+            ),
+            "The provider says: **symbol** not found: BSE.",
+        ),
         (httpx.Response(200, text="<html>"), "not readable"),
         (
             httpx.Response(
@@ -601,6 +778,85 @@ async def test_fetch_problems_are_saved_in_plain_words(
     assert await bar_count(market, "real") == 0
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(404),
+        httpx.Response(200, json={"code": 404, "message": "not found", "status": "error"}),
+    ],
+)
+async def test_twelve_data_404_means_no_data(
+    market: AsyncSession, monkeypatch: pytest.MonkeyPatch, answer: httpx.Response
+) -> None:
+    await set_settings(market, **LICENCE, provider_kind="twelve_data", api_key=SEALED)
+    await only(market, "NASDAQ:AAPL")
+    mock_client(monkeypatch, lambda request: answer)
+    result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
+    assert result == "Twelve Data: 0 days for 1 companies."
+
+
+async def test_fetch_asks_only_for_licensed_markets_and_real_companies(
+    market: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await set_settings(
+        market, **(LICENCE | {"licence_india": False}), provider_kind="twelve_data",
+        api_key=SEALED,
+    )  # fmt: skip
+    await only(market, "NASDAQ:AAPL", "BSE:TCS", "SAMPLE:A")
+    seen = mock_client(monkeypatch, twelve_data_answer)
+    result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
+    assert result == "Twelve Data: 2 days for 1 companies."
+    assert [request.url.params["symbol"] for request in seen] == ["AAPL"]
+    stored = await market.scalar(
+        select(MarketBar.attribution).where(MarketBar.kind == "real").limit(1)
+    )
+    assert stored == "Prices: Example Data Ltd."
+
+
+async def test_network_errors_name_no_technical_class_except_in_the_log(
+    market: AsyncSession, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    await set_settings(market, **LICENCE, provider_kind="twelve_data", api_key=SEALED)
+    await only(market, "NASDAQ:AAPL")
+
+    def down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    mock_client(monkeypatch, down)
+    result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
+    assert result.endswith(
+        "Apple: Could not reach the provider. Check the internet connection of the server, "
+        "then use Fetch now again."
+    )
+    assert "ConnectError" not in result
+    assert "ConnectError" in caplog.text and KEY not in caplog.text
+
+
+async def test_fetch_result_explains_warnings_and_an_empty_list(
+    market: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await set_settings(market, **LICENCE, provider_kind="twelve_data", api_key=SEALED)
+    await only(market, "NASDAQ:AAPL")
+
+    def jump(request: httpx.Request) -> httpx.Response:
+        values = [
+            {"datetime": "2026-01-05", "open": "10", "high": "10", "low": "10", "close": "10"},
+            {"datetime": "2026-01-06", "open": "20", "high": "20", "low": "20", "close": "20"},
+        ]
+        return httpx.Response(200, json={"values": values, "status": "ok"})
+
+    mock_client(monkeypatch, jump)
+    result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
+    assert result == (
+        "Twelve Data: 2 days for 1 companies. 1 days to check: the price moved more than 40 % "
+        "in a day (often a split), or has more decimals than usual. They are shown on the "
+        "chart; check them against the company's announcements."
+    )
+    await only(market)
+    result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
+    assert result == 'Nothing was fetched: no company is ticked "Show in the company list".'
+
+
 async def test_fetch_timeout_is_a_plain_error(
     market: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -614,7 +870,7 @@ async def test_fetch_timeout_is_a_plain_error(
     result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
     assert result == (
         "Massive: 0 days for 1 companies. Problems: Apple: The provider did not answer "
-        "within 20 seconds"
+        "in time. Try Fetch now again later."
     )
 
 
@@ -643,7 +899,7 @@ async def test_massive_fetch_follows_pages_and_skips_india(
     result = await market_fetch.fetch(market, secret=SECRET, now=NOW, sleep=no_sleep)
     assert result == (
         "Massive: 2 days for 2 companies. Problems: Tata Consultancy Services: "
-        "Massive has US prices only"
+        "Massive has US prices only."
     )
     days = (
         await market.scalars(
@@ -657,7 +913,7 @@ async def test_fetch_now_button_runs_the_fetch_in_the_background(
     app: FastAPI, admin: AsyncClient, market: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     page = (await admin.get("/admin/market-data-settings/edit/1")).text
-    assert "Fetching runs only in real data mode." in page
+    assert "Set Prices to real prices and save, then fetch." in page
     refused = await admin.post("/admin/market-data-settings/action/fetch-now")
     assert "Nothing was fetched" in refused.text
 
@@ -693,6 +949,45 @@ async def test_fetch_command(
 
 
 # Migration
+
+
+def test_migration_0010_drops_sample_bars_of_real_companies_and_goes_back() -> None:
+    url = make_url(DATABASE_URL).set(database="edufex_sample_companies_migration_test")
+    address = url.render_as_string(hide_password=False)
+    config = alembic_config(address)
+
+    async def sql(query: str) -> Any:
+        engine = create_async_engine(address)
+        async with engine.begin() as connection:
+            result = await connection.execute(text(query))
+            rows = result.all() if result.returns_rows else None
+        await engine.dispose()
+        return rows
+
+    bar = (
+        "INSERT INTO market_bars (market, symbol, date, open, high, low, close, volume, "
+        "source, kind) VALUES ('india', 'BSE:TCS', '2025-01-02', 1, 1, 1, 1, 1, 's', '{}')"
+    )
+    asyncio.run(recreate_database(address))
+    command.upgrade(config, "0009")
+    asyncio.run(sql(bar.format("sample")))
+    asyncio.run(sql(bar.format("real")))
+    asyncio.run(sql(
+        "INSERT INTO market_data_settings (data_mode, provider_name, attribution, "
+        "licence_reference, licence_confirmed) VALUES ('real', 'P', 'A', 'R', true)"
+    ))  # fmt: skip
+    command.upgrade(config, "head")
+    assert asyncio.run(sql("SELECT kind FROM market_bars")) == [("real",)]
+    assert asyncio.run(sql("SELECT data_mode, licence_confirmed FROM market_data_settings")) == [
+        ("sample", False)
+    ]
+    asyncio.run(sql(
+        "INSERT INTO market_companies (market, symbol, name, exchange_label, is_sample) "
+        "VALUES ('us', 'SAMPLE:A', 'Sample company A', 'Sample', true)"
+    ))  # fmt: skip
+    command.downgrade(config, "0009")
+    assert asyncio.run(sql("SELECT count(*) FROM market_companies")) == [(0,)]
+    command.upgrade(config, "head")
 
 
 def test_migration_0009_encrypts_a_plain_key_and_goes_back(

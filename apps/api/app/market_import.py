@@ -47,11 +47,18 @@ from app.services import MARKET_ZONES, latest_bar_date
 
 logger = logging.getLogger("edufex")
 
-ADJUSTMENTS = ("splits", "raw")
+ADJUSTMENT_CHOICES = {
+    "splits": "Adjusted for splits and bonus issues (not dividends)",
+    "raw": "As traded, not adjusted",
+}
+ADJUSTMENTS = tuple(ADJUSTMENT_CHOICES)
 MAX_MOVE = Decimal("0.40")
 DECIMALS = {"india": 2, "us": 4}
 CSV_HEADER = ["date", "open", "high", "low", "close", "volume"]
 MAX_CSV_BYTES = 20 * 1024 * 1024
+
+
+SWITCH = 'To switch, tick "Replace this company\'s real prices" and upload again.'
 
 
 class LoadError(ValueError):
@@ -76,6 +83,11 @@ class Source(Protocol):
     async def bars(self, company: MarketCompany) -> Iterable[Bar]: ...
 
 
+def day_text(day: date) -> str:
+    """31 Jan 2025"""
+    return f"{day.day} {day:%b %Y}"
+
+
 def check_bar(bar: Bar, where: str) -> Bar:
     if bar.low <= 0 or bar.volume < 0:
         raise LoadError(f"{where}: prices must be above 0 and volume not below 0")
@@ -95,7 +107,10 @@ def parse_csv(text: str, name: str) -> list[Bar]:
             continue
         where = f"{name} line {number}"
         if len(row) != len(CSV_HEADER):
-            raise LoadError(f"{where}: needs {len(CSV_HEADER)} values")
+            raise LoadError(
+                f"{where}: needs 6 values, separated by commas: "
+                "date, open, high, low, close, volume"
+            )
         try:
             day = date.fromisoformat(row[0].strip())
         except ValueError:
@@ -115,7 +130,7 @@ def parse_csv(text: str, name: str) -> list[Bar]:
         except ValueError:
             raise LoadError(f"{where}, volume: must be a whole number") from None
         if day in bars:
-            raise LoadError(f"{where}: {day} appears twice")
+            raise LoadError(f"{where}: {day_text(day)} appears twice")
         bars[day] = check_bar(Bar(day, open_, high, low, close, volume), where)
     return sorted(bars.values(), key=lambda bar: bar.date)
 
@@ -126,7 +141,9 @@ def decode_csv(content: bytes, name: str) -> str:
     try:
         return content.decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise LoadError(f"{name}: not a text file. Save it as CSV (UTF-8)") from None
+        raise LoadError(
+            f'{name}: this is not a CSV file. In Excel, choose Save As, then "CSV UTF-8"'
+        ) from None
 
 
 class CsvSource:
@@ -149,25 +166,30 @@ def check_series(market: str, bars: Sequence[Bar], now: datetime | None = None) 
     previous: Bar | None = None
     for bar in sorted(bars, key=lambda item: item.date):
         if bar.date.weekday() >= 5:
-            raise LoadError(f"{bar.date} is a {bar.date:%A}: exchanges are closed")
+            raise LoadError(
+                f"{day_text(bar.date)} is a {bar.date:%A}. "
+                "Exchanges are closed then, so remove that line"
+            )
         if bar.date > today:
-            raise LoadError(f"{bar.date} is in the future")
+            raise LoadError(f"{day_text(bar.date)} is in the future. Remove that line")
         prices = (bar.open, bar.high, bar.low, bar.close)
         places = max(-int(price.normalize().as_tuple().exponent) for price in prices)
         if places > DECIMALS[market]:
-            warnings.append(f"{bar.date}: a price has {places} decimals")
+            warnings.append(
+                f"{day_text(bar.date)}: a price has {places} decimals; usual is {DECIMALS[market]}."
+            )
         if previous is not None and abs(bar.close / previous.close - 1) > MAX_MOVE:
             warnings.append(
-                f"{bar.date}: close moved from {previous.close} to {bar.close} "
-                "since the day before; check for a split or bonus issue"
+                f"{day_text(bar.date)}: the close moved from {previous.close} to {bar.close} "
+                "since the day before; check for a split or bonus issue."
             )
         previous = bar
     until = latest_bar_date(market, now or datetime.now(UTC))
     recent = [bar for bar in bars if bar.date > until]
     if recent:
         warnings.append(
-            f"{len(recent)} days are after {until}, newer than the 35-day limit. "
-            "They are stored and show on the site once they are old enough"
+            f"{len(recent)} days are after {day_text(until)}, newer than the 35-day limit. "
+            "They are stored and show on the site once they are old enough."
         )
     return warnings
 
@@ -182,6 +204,8 @@ async def find_company(session: AsyncSession, market: str, symbol: str) -> Marke
         raise LoadError(
             f"{symbol!r} is not in the {market} company list. Add it in the admin first"
         )
+    if company.is_sample:
+        raise LoadError(f"{company.name} is an invented company; it keeps its sample prices")
     return company
 
 
@@ -195,6 +219,7 @@ async def save_bars(
     *,
     replace: bool = False,
     kind: str = "real",
+    attribution: str | None = None,
 ) -> int:
     """Adds the days that are new and replaces the ones already stored. Returns the count.
 
@@ -202,7 +227,7 @@ async def save_bars(
     because mixing raw and adjusted prices draws a false jump where they meet.
     """
     if adjustment not in ADJUSTMENTS:
-        raise LoadError(f"Unknown adjustment {adjustment!r}: use splits or raw")
+        raise LoadError("Choose how the prices are adjusted")
     if not bars:
         return 0
     this_symbol = (
@@ -220,13 +245,14 @@ async def save_bars(
     for stored_adjustment, stored_source in stored:
         if stored_adjustment != adjustment:
             raise LoadError(
-                f"{symbol} is stored as {stored_adjustment}, not {adjustment}. "
-                "Choose replace to delete its bars and load these instead"
+                "The prices already stored for this company are "
+                f'"{ADJUSTMENT_CHOICES[stored_adjustment]}", and this file says '
+                f'"{ADJUSTMENT_CHOICES[adjustment]}". {SWITCH}'
             )
         if stored_source != source:
             raise LoadError(
-                f"{symbol} is stored from {stored_source!r}, not {source!r}. One company keeps "
-                "one source: choose replace to delete its bars and load these instead"
+                f'The prices already stored for this company came from "{stored_source}", '
+                f'not "{source}". One company keeps one source. {SWITCH}'
             )
     rows = [
         {
@@ -241,6 +267,7 @@ async def save_bars(
             "source": source,
             "adjustment": adjustment,
             "kind": kind,
+            "attribution": attribution,
         }
         for bar in bars
     ]
@@ -249,7 +276,16 @@ async def save_bars(
         index_elements=["market", "symbol", "kind", "date"],
         set_={
             name: query.excluded[name]
-            for name in ("open", "high", "low", "close", "volume", "source", "adjustment")
+            for name in (
+                "open",
+                "high",
+                "low",
+                "close",
+                "volume",
+                "source",
+                "adjustment",
+                "attribution",
+            )
         }
         | {"updated_at": func.now()},
     )
@@ -268,22 +304,37 @@ async def load(
     bars: Sequence[Bar],
     adjustment: str = "splits",
     *,
+    attribution: str,
     replace: bool = False,
     now: datetime | None = None,
 ) -> tuple[int, list[str]]:
     """Checks and stores real bars for one company. Returns the count and the warnings."""
     await find_company(session, market, symbol)
     if not source.strip():
-        raise LoadError("Name where the prices came from")
+        raise LoadError("Fill in where the prices came from")
+    if not attribution.strip():
+        raise LoadError("Fill in the credit line the licence asks for")
     warnings = check_series(market, bars, now)
     count = await save_bars(
-        session, market, symbol, source.strip(), bars, adjustment, replace=replace
+        session,
+        market,
+        symbol,
+        source.strip(),
+        bars,
+        adjustment,
+        replace=replace,
+        attribution=attribution.strip(),
     )
     return count, warnings
 
 
 async def run(
-    source: Source, market: str, symbol: str, adjustment: str = "splits", replace: bool = False
+    source: Source,
+    market: str,
+    symbol: str,
+    attribution: str,
+    adjustment: str = "splits",
+    replace: bool = False,
 ) -> int:
     engine = make_engine(get_settings().database_url.get_secret_value())
     try:
@@ -291,7 +342,14 @@ async def run(
             company = await find_company(session, market, symbol)
             bars = list(await source.bars(company))
             count, warnings = await load(
-                session, market, symbol, source.name, bars, adjustment, replace=replace
+                session,
+                market,
+                symbol,
+                source.name,
+                bars,
+                adjustment,
+                attribution=attribution,
+                replace=replace,
             )
     finally:
         await engine.dispose()
@@ -309,6 +367,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     from_csv.add_argument("--symbol", required=True, help="As in the company list, BSE:RELIANCE")
     from_csv.add_argument("--source", required=True, help="Where the file came from, shown")
     from_csv.add_argument(
+        "--attribution", required=True, help="The credit line the licence asks for, shown"
+    )
+    from_csv.add_argument(
         "--adjustment",
         choices=ADJUSTMENTS,
         default="splits",
@@ -325,7 +386,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--source must name where the file came from")
     source = CsvSource(args.file, args.source.strip())
     try:
-        count = asyncio.run(run(source, args.market, args.symbol, args.adjustment, args.replace))
+        count = asyncio.run(
+            run(source, args.market, args.symbol, args.attribution, args.adjustment, args.replace)
+        )
     except (LoadError, OSError) as error:
         print(f"Not loaded: {error}")
         return 1

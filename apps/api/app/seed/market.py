@@ -1,7 +1,8 @@
-"""The market companies, the market data settings, and sample prices for each company.
+"""The market companies, the market data settings, and sample prices.
 
-Sample prices are invented: a random walk around each company's base price in
-companies.json, the same for the same symbol and end date every time. They end
+Real companies come from companies.json. Sample companies are invented ("Sample
+company A" to "D" per market) and are the only ones with sample prices: a random walk
+around a round base price, the same for the same symbol and end date every time. They end
 more than 35 days before the seed runs, so the API shows them at once.
 """
 
@@ -58,21 +59,49 @@ def sample_bars(symbol: str, base: float, end: date, days: int = SAMPLE_DAYS) ->
     return bars
 
 
-async def seed_market(session: AsyncSession, now: datetime | None = None) -> None:
-    """Companies only into an empty list, so ones the teacher removed stay removed.
+SAMPLE_COMPANIES = {
+    "india": [("A", 100), ("B", 250), ("C", 500), ("D", 1000)],
+    "us": [("A", 10), ("B", 25), ("C", 50), ("D", 100)],
+}
 
-    Sample prices for each company that has none, and the settings row if missing.
+
+def sample_companies() -> list[dict[str, Any]]:
+    """Invented companies for sample prices: no real name, ticker or ISIN."""
+    return [
+        {
+            "market": market,
+            "symbol": f"SAMPLE:{letter}",
+            "name": f"Sample company {letter}",
+            "isin": None,
+            "exchange_label": "Sample",
+            "sort_order": position * 10,
+            "is_sample": True,
+        }
+        for market, letters in SAMPLE_COMPANIES.items()
+        for position, (letter, _) in enumerate(letters, start=1)
+    ]
+
+
+async def seed_market(session: AsyncSession, now: datetime | None = None) -> None:
+    """Each kind of company only into an empty list, so ones removed by hand stay removed.
+
+    Sample prices for each sample company that has none, and the settings row if missing.
+    Real companies never get sample prices.
     """
     now = now or datetime.now(UTC)
     if not await session.scalar(select(MarketDataSettings.id).limit(1)):
         session.add(MarketDataSettings())
-    bases = {(row["market"], row["symbol"]): row["sample_base_price"] for row in companies()}
-    if not await session.scalar(select(MarketCompany.id).limit(1)):
-        for row in companies():
-            values = {key: value for key, value in row.items() if key != "sample_base_price"}
-            session.add(MarketCompany(**values))
+    for is_sample, rows in ((False, companies()), (True, sample_companies())):
+        exists = select(MarketCompany.id).where(MarketCompany.is_sample.is_(is_sample))
+        if not await session.scalar(exists.limit(1)):
+            session.add_all(MarketCompany(**row) for row in rows)
     await session.flush()
 
+    bases = {
+        (market, f"SAMPLE:{letter}"): base
+        for market, letters in SAMPLE_COMPANIES.items()
+        for letter, base in letters
+    }
     with_samples = set(
         (
             await session.execute(
@@ -80,10 +109,11 @@ async def seed_market(session: AsyncSession, now: datetime | None = None) -> Non
             )
         ).all()
     )
-    # Copied first: each save commits, which can expire loaded rows.
     every = (
         await session.execute(
-            select(MarketCompany.market, MarketCompany.symbol).order_by(MarketCompany.id)
+            select(MarketCompany.market, MarketCompany.symbol)
+            .where(MarketCompany.is_sample)
+            .order_by(MarketCompany.id)
         )
     ).all()
     rows = []
@@ -91,7 +121,7 @@ async def seed_market(session: AsyncSession, now: datetime | None = None) -> Non
         if (market, symbol) in with_samples:
             continue
         end = latest_bar_date(market, now) - timedelta(days=1)
-        for bar in sample_bars(symbol, bases.get((market, symbol), 100), end):
+        for bar in sample_bars(f"{market}:{symbol}", bases.get((market, symbol), 100), end):
             rows.append(
                 {"market": market, "symbol": symbol, "kind": "sample", "source": SAMPLE_SOURCE,
                  "adjustment": "splits", **asdict(bar)}

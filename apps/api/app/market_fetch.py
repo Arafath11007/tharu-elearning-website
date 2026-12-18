@@ -45,7 +45,11 @@ NEW_YORK = ZoneInfo("America/New_York")
 MIC_CODES = {"BSE": "XBOM", "NSE": "XNSE", "NASDAQ": "XNAS", "NYSE": "XNYS"}
 
 UNREADABLE_KEY = "The saved API key can't be read; enter it again."
-REFUSED = "The provider refused the API key, or the plan does not include this"
+REFUSED = (
+    "The provider did not accept the API key, or your plan does not include these prices. "
+    "Copy the key again from your provider account, or check your plan"
+)
+LIMIT = "The provider's request limit was reached. Try Fetch now again later"
 
 Sleep = Callable[[float], Awaitable[None]]
 
@@ -66,6 +70,11 @@ class FetchError(Exception):
 
 class RateLimited(FetchError):
     pass
+
+
+def sentence(error: Exception) -> str:
+    text = str(error).strip()
+    return text if text.endswith(".") else f"{text}."
 
 
 def ticker(company: Company) -> tuple[str, str]:
@@ -96,19 +105,37 @@ def make_bar(day: date, o: Any, h: Any, low: Any, c: Any, v: Any, where: str) ->
         raise FetchError(str(error)) from None
 
 
-async def get_json(client: httpx.AsyncClient, url: str, **options: Any) -> Any:
+def provider_error(code: object) -> str:
+    return (
+        f"The provider sent back an error ({code}). Try again in an hour; if it happens "
+        "again, send this message to the provider's support"
+    )
+
+
+async def get_json(
+    client: httpx.AsyncClient, url: str, *, not_found_is_empty: bool = False, **options: Any
+) -> Any:
+    """The answer's JSON. None for a 404 when not_found_is_empty."""
     try:
         response = await client.get(url, timeout=TIMEOUT, **options)
     except httpx.TimeoutException:
-        raise FetchError("The provider did not answer within 20 seconds") from None
+        logger.warning("Market fetch: timeout")
+        raise FetchError("The provider did not answer in time. Try Fetch now again later") from None
     except httpx.HTTPError as error:
-        raise FetchError(f"Could not reach the provider ({type(error).__name__})") from None
+        # The class name helps whoever runs the server, not the teacher.
+        logger.warning("Market fetch: %s", type(error).__name__)
+        raise FetchError(
+            "Could not reach the provider. Check the internet connection of the server, "
+            "then use Fetch now again"
+        ) from None
     if response.status_code == 429:
-        raise RateLimited("The provider's request limit was reached. Try again later")
+        raise RateLimited(LIMIT)
     if response.status_code in (401, 403):
         raise FetchError(REFUSED)
+    if response.status_code == 404 and not_found_is_empty:
+        return None
     if response.status_code >= 400:
-        raise FetchError(f"The provider answered with error {response.status_code}")
+        raise FetchError(provider_error(response.status_code))
     try:
         return response.json()
     except ValueError:
@@ -140,20 +167,28 @@ class TwelveData:
             "adjust": "splits",
             "outputsize": "5000",
         }
-        body = await get_json(self.client, self.url, params=params, headers=self.headers)
+        body = await get_json(
+            self.client, self.url, params=params, headers=self.headers, not_found_is_empty=True
+        )
+        if body is None:
+            return []
         if not isinstance(body, dict):
             raise FetchError("The provider's answer was not readable")
         if body.get("status") == "error":
             code = body.get("code")
+            if code == 404:
+                return []  # "the requested data doesn't exist" for these days
             if code == 429:
-                raise RateLimited("The provider's request limit was reached. Try again later")
+                raise RateLimited(LIMIT)
             if code in (401, 403):
+                raise FetchError(REFUSED)
+            if code == 400:
+                # For example a symbol it does not know. It never contains the key.
+                message = str(body.get("message") or "").strip()[:300]
                 raise FetchError(
-                    "The provider refused the API key, or the plan does not include this"
+                    f"The provider says: {message}" if message else provider_error(400)
                 )
-            if code == 400 and "data" in str(body.get("message", "")).lower():
-                return []  # no data in that range
-            raise FetchError(f"The provider answered with error {code}")
+            raise FetchError(provider_error(code))
         bars = []
         for item in body.get("values") or []:
             day = date.fromisoformat(str(item["datetime"])[:10])
@@ -210,16 +245,25 @@ def make_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(follow_redirects=False)
 
 
-def refusal(settings: MarketDataSettings | None) -> str | None:
+def refusal(settings: MarketDataSettings | None, now: datetime | None = None) -> str | None:
     """Why a fetch may not run now, in plain words. None when it may."""
     if settings is None or settings.data_mode != "real":
-        return "Fetching runs only in real data mode."
+        return "Set Prices to real prices and save, then fetch."
     if not settings.licence_confirmed:
-        return "Fetching runs only once the licence is confirmed."
+        return "Tick the licence box and save, then fetch."
+    expires = settings.licence_expires_on
+    if expires is None or expires < (now or datetime.now(UTC)).date():
+        return (
+            "The licence has expired. Enter the new expiry date after renewing it, and save, "
+            "then fetch."
+        )
     if settings.provider_kind not in PROVIDERS:
-        return "Choose Twelve Data or Massive as the provider to fetch prices."
+        return (
+            "Set Where prices come from to Twelve Data or Massive and save. With CSV files, "
+            "upload prices on each company's page instead."
+        )
     if not settings.api_key:
-        return "Save the provider's API key first."
+        return "Paste the API key and save, then fetch."
     return None
 
 
@@ -235,10 +279,20 @@ async def fetch(
     """Fetches and stores new days. Returns the result, which is also saved on the settings."""
     now = now or datetime.now(UTC)
     settings = await session.scalar(select(MarketDataSettings).order_by(MarketDataSettings.id))
-    problem = refusal(settings)
+    problem = refusal(settings, now)
     if problem or settings is None:
         return problem or ""
-    query = select(MarketCompany).where(MarketCompany.active).order_by(MarketCompany.id)
+    ticks = {"india": settings.licence_india, "us": settings.licence_us}
+    covered = [name for name, ticked in ticks.items() if ticked]
+    query = (
+        select(MarketCompany)
+        .where(
+            MarketCompany.active,
+            MarketCompany.is_sample.is_(False),
+            MarketCompany.market.in_(covered),
+        )
+        .order_by(MarketCompany.id)
+    )
     if market:
         query = query.where(MarketCompany.market == market)
     if symbol:
@@ -247,6 +301,7 @@ async def fetch(
         Company(row.market, row.symbol, row.name, row.isin) for row in await session.scalars(query)
     ]
     provider_name = settings.provider_name or ""
+    attribution = settings.attribution or ""
     key = key_box.decrypt(settings.api_key or "", secret)
     if key is None:
         return await save_result(session, now, UNREADABLE_KEY)
@@ -273,28 +328,38 @@ async def fetch(
                 bars = await provider.bars(company, start, end)
                 bars = [bar for bar in bars if start <= bar.date <= end and bar.date.weekday() < 5]
                 count, found = await load(
-                    session, company.market, company.symbol, provider_name, bars, now=now
+                    session,
+                    company.market,
+                    company.symbol,
+                    provider_name,
+                    bars,
+                    attribution=attribution,
+                    now=now,
                 )
             except RateLimited as error:
                 await session.rollback()
-                problems.append(f"{company.name}: {error}")
+                problems.append(f"{company.name}: {sentence(error)}")
                 break
             except (FetchError, LoadError) as error:
                 await session.rollback()
-                problems.append(f"{company.name}: {error}")
+                problems.append(f"{company.name}: {sentence(error)}")
                 continue
             loaded += count
             warnings += len(found)
 
     result = f"{provider.name}: {loaded} days for {len(targets)} companies."
     if warnings:
-        result += f" {warnings} warnings to check (large moves or extra decimals)."
+        result += (
+            f" {warnings} days to check: the price moved more than 40 % in a day (often a "
+            "split), or has more decimals than usual. They are shown on the chart; check them "
+            "against the company's announcements."
+        )
     if problems:
         result += " Problems: " + " ".join(problems[:10])
         if len(problems) > 10:
             result += f" And {len(problems) - 10} more."
     if not targets:
-        result = "No active company matched, so nothing was fetched."
+        result = 'Nothing was fetched: no company is ticked "Show in the company list".'
     logger.info("Market fetch finished: %d days, %d problems", loaded, len(problems))
     return await save_result(session, now, result)
 

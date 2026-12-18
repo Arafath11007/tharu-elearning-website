@@ -34,7 +34,15 @@ async def add_market(session: AsyncSession, mode: str = "real") -> None:
     """The seeded companies, without sample prices, and the data mode."""
     for row in companies():
         session.add(MarketCompany(**{k: v for k, v in row.items() if k != "sample_base_price"}))
-    licence = {"licence_reference": "Order 1", "licence_confirmed": True} | PROVIDER
+    licence = {
+        "licence_reference": "Order 1",
+        "licence_confirmed": True,
+        "licence_expires_on": date(2099, 12, 31),
+        "licence_india": True,
+        "licence_us": True,
+        "licence_confirmed_by": "teacher",
+        "licence_confirmed_at": datetime(2026, 12, 1, tzinfo=UTC),
+    } | PROVIDER
     session.add(MarketDataSettings(data_mode=mode, **(licence if mode == "real" else {})))
     await session.commit()
 
@@ -129,7 +137,7 @@ async def test_endpoint_returns_bars_with_source_and_currency(
         "kind": "real",
         "source": "BSE bhavcopy",
         "provider_name": "Example Data Ltd",
-        "attribution": "Prices: Example Data Ltd.",
+        "attribution": None,
         "adjustment": "splits",
         "last_date": "2025-03-03",
         "bars": [
@@ -151,7 +159,7 @@ async def test_endpoint_returns_an_empty_list_without_data(
         "kind": "real",
         "source": None,
         "provider_name": "Example Data Ltd",
-        "attribution": "Prices: Example Data Ltd.",
+        "attribution": None,
         "adjustment": None,
         "last_date": None,
         "bars": [],
@@ -217,7 +225,9 @@ WEEKDAY = date(2025, 1, 2)  # a Thursday
 
 
 def test_series_refuses_weekend_dates() -> None:
-    with pytest.raises(LoadError, match="2025-01-04 is a Saturday"):
+    with pytest.raises(
+        LoadError, match="4 Jan 2025 is a Saturday. Exchanges are closed then, so remove that line"
+    ):
         check_series("india", [bar(WEEKDAY), bar(date(2025, 1, 4))])
     with pytest.raises(LoadError, match="Sunday"):
         check_series("us", [bar(date(2025, 1, 5))])
@@ -228,10 +238,10 @@ def test_series_refuses_future_dates_in_the_market_zone() -> None:
     now = datetime(2026, 12, 17, 20, tzinfo=UTC)
     warnings = check_series("india", [bar(date(2026, 12, 18))], now)
     assert warnings == [
-        "1 days are after 2026-11-13, newer than the 35-day limit. "
-        "They are stored and show on the site once they are old enough"
+        "1 days are after 13 Nov 2026, newer than the 35-day limit. "
+        "They are stored and show on the site once they are old enough."
     ]
-    with pytest.raises(LoadError, match="2026-12-18 is in the future"):
+    with pytest.raises(LoadError, match="18 Dec 2026 is in the future. Remove that line"):
         check_series("us", [bar(date(2026, 12, 18))], now)
 
 
@@ -244,10 +254,12 @@ def test_series_warns_on_large_moves_and_extra_decimals() -> None:
     ]
     warnings = check_series("india", bars)
     assert len(warnings) == 2
-    assert warnings[0].startswith("2025-01-06: close moved from 139 to 69")
-    assert warnings[1] == "2025-01-07: a price has 3 decimals"
+    assert warnings[0].startswith("6 Jan 2025: the close moved from 139 to 69")
+    assert warnings[1] == "7 Jan 2025: a price has 3 decimals; usual is 2."
     assert check_series("us", bars[3:]) == []
-    assert check_series("us", [bar(WEEKDAY, "1.12345")]) == ["2025-01-02: a price has 5 decimals"]
+    assert check_series("us", [bar(WEEKDAY, "1.12345")]) == [
+        "2 Jan 2025: a price has 5 decimals; usual is 4."
+    ]
 
 
 # The CSV adapter
@@ -298,7 +310,7 @@ async def test_csv_adapter_reads_and_sorts_days(tmp_path: Path) -> None:
         ("date,open,high,low,close,volume\n2025-01-02,1,2,1,1,-5\n", "above 0"),
         (
             "date,open,high,low,close,volume\n2025-01-02,1,2,1,1,5\n2025-01-02,1,2,1,1,5\n",
-            "line 3: 2025-01-02 appears twice",
+            "line 3: 2 Jan 2025 appears twice",
         ),
     ],
 )
@@ -330,7 +342,10 @@ async def test_saving_twice_replaces_days_without_duplicates(session: AsyncSessi
 
 async def test_one_symbol_keeps_one_source_unless_replaced(session: AsyncSession) -> None:
     await save_bars(session, "india", "BSE:TCS", "Source A", [bar(WEEKDAY), bar(date(2025, 1, 3))])
-    with pytest.raises(LoadError, match="stored from 'Source A', not 'Source B'"):
+    with pytest.raises(
+        LoadError,
+        match='came from "Source A", not "Source B". One company keeps one source. To switch, tick',
+    ):
         await save_bars(session, "india", "BSE:TCS", "Source B", [bar(date(2025, 1, 3))])
     await save_bars(session, "india", "BSE:ITC", "Source B", [bar(WEEKDAY)])  # other symbol
     await save_bars(session, "india", "BSE:TCS", "Source B", [bar(date(2025, 1, 6))], replace=True)
@@ -352,7 +367,9 @@ async def test_a_refused_replace_keeps_the_stored_bars(session: AsyncSession) ->
 
 async def test_an_import_in_another_adjustment_mode_is_refused(session: AsyncSession) -> None:
     await save_bars(session, "india", "BSE:TCS", "File", [bar(WEEKDAY)], "raw")
-    with pytest.raises(LoadError, match="stored as raw, not splits"):
+    with pytest.raises(
+        LoadError, match='are "As traded, not adjusted", and this file says "Adjusted for splits'
+    ):
         await save_bars(session, "india", "BSE:TCS", "File", [bar(date(2025, 1, 3))])
     await save_bars(session, "india", "BSE:ITC", "File", [bar(WEEKDAY)])  # other symbol: fine
     await save_bars(session, "india", "BSE:TCS", "File", [bar(date(2025, 1, 3))], "raw")
@@ -366,16 +383,17 @@ def test_command_line_loads_a_csv_file(
 ) -> None:
     monkeypatch.setattr("app.market_import.get_settings", lambda: _settings_with(DATABASE_URL))
     path = write(tmp_path, "date,open,high,low,close,volume\n2025-01-02,1,2,1,1.5,5\n")
-    args = ["csv", str(path), "--market", "us", "--symbol", "NASDAQ:AAPL", "--source", "Hand file"]
+    args = ["csv", str(path), "--market", "us", "--symbol", "NASDAQ:AAPL",
+            "--attribution", "Prices: hand file", "--source", "Hand file"]  # fmt: skip
     assert main(args) == 0
     assert "Loaded 1 days for NASDAQ:AAPL." in capsys.readouterr().out
     assert main([*args[:3], "india", *args[4:]]) == 1
     assert "not in the india company list" in capsys.readouterr().out
     assert main([*args, "--adjustment", "raw"]) == 1
-    assert "stored as splits, not raw" in capsys.readouterr().out
+    assert '"Adjusted for splits and bonus issues (not dividends)"' in capsys.readouterr().out
     other = [*args[:-1], "Another file"]
     assert main(other) == 1
-    assert "not 'Another file'" in capsys.readouterr().out
+    assert 'not "Another file"' in capsys.readouterr().out
     assert main([*other, "--replace"]) == 0
     assert "Loaded 1 days" in capsys.readouterr().out
 
@@ -390,7 +408,7 @@ def test_command_line_loads_a_csv_file(
     )
     assert main(["csv", str(jump), *args[2:]]) == 0
     out = capsys.readouterr().out
-    assert "Warning: 2025-01-03: close moved" in out
+    assert "Warning: 3 Jan 2025: the close moved" in out
     assert "Loaded 2 days" in out
 
 

@@ -19,6 +19,7 @@ FIELD_MESSAGES = {
     "market": "Choose india or us.",
     "level": "Choose beginner or intermediate.",
     "symbol": "Choose a company from the list.",
+    "kind": "Choose sample or real.",
 }
 
 

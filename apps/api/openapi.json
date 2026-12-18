@@ -324,6 +324,26 @@
               ],
               "title": "Market"
             }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "sample",
+                    "real"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
           }
         ],
         "responses": {
@@ -581,6 +601,15 @@
             "type": "string",
             "title": "Exchange",
             "description": "The plain label to show, for example BSE or Nasdaq."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sample",
+              "real"
+            ],
+            "title": "Kind",
+            "description": "sample: an invented company. real: a listed one."
           }
         },
         "type": "object",
@@ -588,7 +617,8 @@
           "market",
           "symbol",
           "name",
-          "exchange"
+          "exchange",
+          "kind"
         ],
         "title": "CompanyOut"
       },
@@ -1251,7 +1281,7 @@
               "real"
             ],
             "title": "Kind",
-            "description": "The site's data mode. sample: invented prices, label them as such."
+            "description": "Decided per market. sample: invented prices of an invented company, label them as such."
           },
           "source": {
             "anyOf": [
@@ -1275,7 +1305,7 @@
               }
             ],
             "title": "Provider Name",
-            "description": "Set in real mode only, shown in the caption."
+            "description": "The licence holder, in real mode only, shown in the caption."
           },
           "attribution": {
             "anyOf": [
@@ -1287,7 +1317,7 @@
               }
             ],
             "title": "Attribution",
-            "description": "Set in real mode only, shown in the caption exactly as written."
+            "description": "The credit line of the bars served, shown exactly as written. Null for sample prices and when bars is empty."
           },
           "adjustment": {
             "anyOf": [

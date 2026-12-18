@@ -1,6 +1,9 @@
 {% extends "sqladmin/edit.html" %}
 {% block edit_form %}
 {{ super() }}
+{% if obj.is_sample %}
+<section class="form-page mt-5"><h2>An invented company</h2><p>{{ obj.name }} exists only for sample prices, which the site makes up. It has no real prices to upload, and its symbol stays {{ obj.symbol }}.</p></section>
+{% else %}
 <section class="form-page mt-5" aria-labelledby="upload-heading">
   <h2 id="upload-heading">Upload real prices for {{ obj.name }}</h2>
   <p>A CSV file, up to 5 MB, with the first line <code>date,open,high,low,close,volume</code> and one trading day per line, dates written like 2025-01-31. The prices are stored as real prices and show only when "Market data" is set to real prices. The site never shows a day from the last 35 days. Save first if you changed anything above.</p>
@@ -12,14 +15,19 @@
     <div class="field">
       <label class="form-label" for="price-source">Where the prices came from</label>
       <input class="form-control" id="price-source" name="source" type="text" maxlength="120" required>
-      <small class="help">For example the provider's name. One company keeps one source.</small>
+      <small class="help">The provider's name, for example BSE bhavcopy. Shown under the chart. Use the same words every time for this company.</small>
+    </div>
+    <div class="field">
+      <label class="form-label" for="price-attribution">Credit line</label>
+      <input class="form-control" id="price-attribution" name="attribution" type="text" maxlength="300" required>
+      <small class="help">The credit the licence for this file asks for, copied word for word. Shown under the chart exactly as you type it.</small>
     </div>
     <div class="field">
       <label class="form-label" for="price-adjustment">Adjustment</label>
       <select class="form-select" id="price-adjustment" name="adjustment">
         {% for value, label in adjustment_choices.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
       </select>
-      <small class="help">Exchange files are as traded. Most providers send prices adjusted for splits. One company keeps one kind.</small>
+      <small class="help">Exchange files are as traded. Most providers send prices adjusted for splits. Use the same choice every time for this company.</small>
     </div>
     <div class="field">
       <label class="form-check"><input class="form-check-input" type="checkbox" name="replace" value="y"> <span class="form-check-label">Replace this company's real prices</span></label>
@@ -28,4 +36,5 @@
     <button type="submit" class="btn btn-primary">Upload prices</button>
   </form>
 </section>
+{% endif %}
 {% endblock %}

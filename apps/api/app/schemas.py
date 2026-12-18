@@ -141,6 +141,7 @@ class CompanyOut(Out):
     symbol: str = Field(description="EXCHANGE:TICKER, the key for /market/bars.")
     name: str
     exchange: str = Field(description="The plain label to show, for example BSE or Nasdaq.")
+    kind: BarKind = Field(description="sample: an invented company. real: a listed one.")
 
 
 class CompanyList(Out):
@@ -152,12 +153,16 @@ class MarketBars(Out):
     symbol: str
     currency: Currency
     kind: BarKind = Field(
-        description="The site's data mode. sample: invented prices, label them as such."
+        description="Decided per market. sample: invented prices of an invented company, "
+        "label them as such."
     )
     source: str | None = Field(description="Where the bars came from. Null when bars is empty.")
-    provider_name: str | None = Field(description="Set in real mode only, shown in the caption.")
+    provider_name: str | None = Field(
+        description="The licence holder, in real mode only, shown in the caption."
+    )
     attribution: str | None = Field(
-        description="Set in real mode only, shown in the caption exactly as written."
+        description="The credit line of the bars served, shown exactly as written. "
+        "Null for sample prices and when bars is empty."
     )
     adjustment: Adjustment | None = Field(
         description="splits: adjusted for splits and bonus issues, not dividends. raw: as "

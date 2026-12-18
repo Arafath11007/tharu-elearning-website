@@ -1,7 +1,8 @@
 import asyncio
 import logging
 import re
-from datetime import datetime
+from contextvars import ContextVar
+from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -21,7 +22,7 @@ from app import key_box, market_fetch
 from app.admin.base import STATUS_CHOICES, ContentView, choice_label, entry_title, short
 from app.admin.fields import LinesField, RowsField, UploadField, WeekdaysField
 from app.alerts import Alerts, ascii_address
-from app.market_import import LoadError, decode_csv, load, parse_csv
+from app.market_import import ADJUSTMENT_CHOICES, LoadError, decode_csv, load, parse_csv
 from app.media import STAND_IN
 from app.models import (
     PUBLISHED,
@@ -782,15 +783,17 @@ SYMBOL = re.compile(r"(BSE|NSE|NASDAQ|NYSE):[A-Z0-9][A-Z0-9_.&-]{0,19}")
 EXCHANGE_MARKETS = {"BSE": "india", "NSE": "india", "NASDAQ": "us", "NYSE": "us"}
 BAR_MARKET_CHOICES = {"india": "India", "us": "US"}
 DATA_MODE_CHOICES = {
-    "sample": "Sample prices (invented, labelled as samples)",
-    "real": "Real prices (needs a data licence)",
+    "sample": "Sample prices: invented, and labelled as invented",
+    "real": "Real prices: needs a data licence",
 }
 PROVIDER_CHOICES = {
     "file_upload": "I upload CSV files myself",
     "twelve_data": "Twelve Data (the site fetches prices)",
-    "massive": "Massive, formerly Polygon (the site fetches US prices)",
+    "massive": "Massive, formerly Polygon (the site fetches US prices only)",
 }
 REMOVE_KEY = "REMOVE"
+EDITING_SAMPLE: ContextVar[bool] = ContextVar("editing_sample", default=False)
+"""True while an invented sample company is saved, so its SAMPLE: symbol passes."""
 CSV_LIMIT = 5 * 1024 * 1024
 
 
@@ -814,8 +817,8 @@ class MarketCompanyAdmin(ContentView, model=MarketCompany):
     can_delete = False
     has_slug = False
     title_field = "name"
-    column_list = ["name", "symbol", "market", "active", "sort_order"]
-    column_labels = {"active": "Shown"}
+    column_list = ["name", "symbol", "market", "is_sample", "active", "sort_order"]
+    column_labels = {"active": "Shown", "is_sample": "Kind"}
     column_searchable_list = ["name", "symbol"]
     sections = {
         "Company": ["name", "market", "symbol", "exchange_label", "isin"],
@@ -826,14 +829,15 @@ class MarketCompanyAdmin(ContentView, model=MarketCompany):
         "market": "Market",
         "symbol": "Chart symbol",
         "exchange_label": "Exchange name shown",
-        "isin": "ISIN",
+        "isin": "ISIN (the company's international code)",
         "active": "Show in the company list",
     }
     help = {
         "name": "As visitors know it, for example Reliance Industries.",
-        "symbol": "Exchange, a colon, then the ticker, in capitals: for example BSE:RELIANCE, "
+        "symbol": "Exchange, a colon, then the ticker: for example BSE:RELIANCE, "
         "NASDAQ:AAPL or NYSE:KO. It must be the symbol TradingView uses, because the "
-        "TradingView chart opens it too. Write & as _ , for example BSE:M_M for M&M.",
+        "TradingView chart opens it too. Write & as _, for example BSE:M_M for M&M. "
+        "Invented sample companies keep their SAMPLE: symbol.",
         "exchange_label": "Shown next to the name, for example BSE, Nasdaq or NYSE.",
         "isin": "12 characters, for example INE002A01018. It is printed on the exchange's page "
         "for the company. Prices are matched through it, so check it twice. "
@@ -843,7 +847,10 @@ class MarketCompanyAdmin(ContentView, model=MarketCompany):
     }
     choices = {"market": BAR_MARKET_CHOICES}
     edit_template = "sqladmin/market_company_edit.html"
-    column_formatters = {"market": choice_label(BAR_MARKET_CHOICES)}  # noqa: RUF012
+    column_formatters = {  # noqa: RUF012
+        "market": choice_label(BAR_MARKET_CHOICES),
+        "is_sample": lambda row, name: "Invented (sample prices)" if row.is_sample else "Real",
+    }
 
     async def on_model_change(
         self,
@@ -856,12 +863,26 @@ class MarketCompanyAdmin(ContentView, model=MarketCompany):
         for name in ("symbol", "isin"):
             if isinstance(data.get(name), str):
                 data[name] = data[name].strip().upper().replace(" ", "")
-        await super().on_model_change(data, model, is_created, request, session)
+        sample = not is_created and bool(model.is_sample)
+        if sample:
+            # An invented company keeps what makes it one.
+            data |= {"symbol": model.symbol, "market": model.market, "isin": None}
+        token = EDITING_SAMPLE.set(sample)
+        try:
+            await super().on_model_change(data, model, is_created, request, session)
+        finally:
+            EDITING_SAMPLE.reset(token)
 
     def check(self, data: dict[str, Any]) -> dict[str, str]:
         errors = {}
         symbol = data.get("symbol") or ""
-        if symbol and not SYMBOL.fullmatch(symbol):
+        if EDITING_SAMPLE.get():
+            return {}
+        if symbol.startswith("SAMPLE:"):
+            errors["symbol"] = (
+                "SAMPLE: is kept for the invented sample companies. Use the real exchange, for example BSE:RELIANCE."
+            )
+        elif symbol and not SYMBOL.fullmatch(symbol):
             errors["symbol"] = (
                 "Write it like BSE:RELIANCE or NASDAQ:AAPL: BSE, NSE, NASDAQ or NYSE, a colon, then the ticker."
             )
@@ -889,7 +910,7 @@ class MarketCompanyAdmin(ContentView, model=MarketCompany):
             return await super().insert_model(request, data)
         except ModelValidationError as error:
             raise ModelValidationError(
-                "This could not be saved. Is this symbol already in the list for this market?"
+                "Not saved: this symbol is already in the list for this market. Open that company instead."
             ) from error
 
     async def edit_context(self, request: Request) -> dict[str, Any]:
@@ -935,12 +956,19 @@ class MarketCompanyAdmin(ContentView, model=MarketCompany):
         form = await request.form()
         upload = form.get("file")
         source = str(form.get("source") or "").strip()
+        attribution = str(form.get("attribution") or "").strip()
         adjustment = str(form.get("adjustment") or "splits")
         replace = form.get("replace") == "y"
         if not isinstance(upload, UploadFile) or not upload.filename:
             return "Choose a CSV file first."
+        if company.is_sample:
+            return (
+                "This is an invented sample company. Upload real prices on a real company's page."
+            )
         if not source:
             return "Fill in where the prices came from."
+        if not attribution:
+            return "Fill in the credit line the licence asks for."
         if adjustment not in ADJUSTMENT_CHOICES:
             return "Choose how the prices are adjusted."
         content = await upload.read(CSV_LIMIT + 1)
@@ -954,19 +982,20 @@ class MarketCompanyAdmin(ContentView, model=MarketCompany):
             if not bars:
                 return "The file has no prices under its first line."
             count, warnings = await load(
-                session, market, symbol, source, bars, adjustment, replace=replace
+                session,
+                market,
+                symbol,
+                source,
+                bars,
+                adjustment,
+                attribution=attribution,
+                replace=replace,
             )
         except LoadError as error:
             await session.rollback()
             return f"Nothing was loaded. {error}."
         context["count"], context["warnings"] = count, warnings
         return None
-
-
-ADJUSTMENT_CHOICES = {
-    "splits": "Adjusted for splits and bonus issues (not dividends)",
-    "raw": "As traded, not adjusted",
-}
 
 
 class MarketDataAdmin(ContentView, model=MarketDataSettings):
@@ -986,6 +1015,9 @@ class MarketDataAdmin(ContentView, model=MarketDataSettings):
             "provider_name",
             "attribution",
             "licence_reference",
+            "licence_expires_on",
+            "licence_india",
+            "licence_us",
             "licence_confirmed",
         ],
         "How real prices arrive": ["provider_kind", "api_key"],
@@ -995,14 +1027,23 @@ class MarketDataAdmin(ContentView, model=MarketDataSettings):
         "provider_name": "Data provider",
         "attribution": "Credit line",
         "licence_reference": "Licence reference",
+        "licence_expires_on": "Licence ends on",
+        "licence_india": "The licence covers Indian prices (BSE or NSE)",
+        "licence_us": "The licence covers US prices (NYSE and Nasdaq)",
         "licence_confirmed": "The licence allows showing these prices on this public website",
         "provider_kind": "Where prices come from",
         "api_key": "Provider API key",
     }
     help = {
-        "data_mode": 'Sample prices: invented, and the chart says "Sample prices, not real". '
-        "Real prices: only after every box in the licence part below is filled in and ticked. "
-        'This only matters when the chart on Home is set to "Our own chart" on the profile page.',
+        "data_mode": "Sample prices: invented, and the chart says so. Real prices: only after "
+        'every box under "The licence for real prices" is filled in and ticked. This shows only '
+        'when Home is set to "Our own chart" (Profile, Market chart on Home).',
+        "licence_expires_on": "The last day of the licence, as written in it. After this day the "
+        "site goes back to sample prices by itself. After renewing, enter the new date.",
+        "licence_india": "Ticked: Indian companies show real prices. Not ticked: they show "
+        "invented sample companies.",
+        "licence_us": "Ticked: US companies show real prices. Not ticked: they show invented "
+        "sample companies.",
         "provider_name": "The company you have the licence from, for example Twelve Data. "
         "It is shown under the chart.",
         "attribution": "The credit the licence asks for, copied word for word. "
@@ -1010,7 +1051,8 @@ class MarketDataAdmin(ContentView, model=MarketDataSettings):
         "licence_reference": "Your contract or order number, so you can find the licence again. "
         "Not shown on the site.",
         "licence_confirmed": "Tick only when the licence says, in writing, that you may show the "
-        "prices on a public website. Ask your lawyer if you are not sure.",
+        "prices on a public website. Ask your lawyer if you are not sure. Saving it records "
+        "your login and the time.",
         "provider_kind": "CSV files: upload them on each company's page under Chart companies. "
         'Twelve Data or Massive: paste the key from your account below, then use "Fetch now".',
         "api_key": "Paste the key from your provider account. It is kept secret: it is never shown "
@@ -1018,7 +1060,7 @@ class MarketDataAdmin(ContentView, model=MarketDataSettings):
     }
     choices = {"data_mode": DATA_MODE_CHOICES, "provider_kind": PROVIDER_CHOICES}
     long_text = {"attribution": 2}
-    form_overrides = {"api_key": PasswordField}  # noqa: RUF012
+    form_overrides = {"api_key": PasswordField, "licence_expires_on": DateField}  # noqa: RUF012
     column_formatters = {  # noqa: RUF012
         "data_mode": choice_label(DATA_MODE_CHOICES),
         "provider_kind": choice_label(PROVIDER_CHOICES),
@@ -1035,6 +1077,13 @@ class MarketDataAdmin(ContentView, model=MarketDataSettings):
     ) -> None:
         key = (data.pop("api_key", None) or "").strip()
         await super().on_model_change(data, model, is_created, request, session)
+        if not data.get("licence_confirmed"):
+            data |= {"licence_confirmed_by": None, "licence_confirmed_at": None}
+        elif not model.licence_confirmed or not model.licence_confirmed_by:
+            data |= {
+                "licence_confirmed_by": request.app.state.admin_username,
+                "licence_confirmed_at": datetime.now(UTC),
+            }
         if key == REMOVE_KEY:
             data["api_key"] = None
         elif key:
@@ -1049,20 +1098,27 @@ class MarketDataAdmin(ContentView, model=MarketDataSettings):
             "licence_reference": "Fill this in to show real prices.",
         }
         errors = {name: message for name, message in needed.items() if not data.get(name)}
+        if not data.get("licence_expires_on"):
+            errors["licence_expires_on"] = "Enter the last day of the licence to show real prices."
+        if not data.get("licence_india") and not data.get("licence_us"):
+            errors["licence_india"] = "Tick the markets the licence covers: India, the US, or both."
         if not data.get("licence_confirmed"):
             errors["licence_confirmed"] = (
                 "Tick this to show real prices, once the licence allows it."
             )
         if errors:
             errors["data_mode"] = (
-                "Real prices need every box in the licence part filled in and ticked. Until then, keep sample prices."
+                'Real prices need every box under "The licence for real prices" filled in and the licence ticked. Until then, choose sample prices.'
             )
         return errors
 
     async def _saved_message(self, model: Any, session: AsyncSession) -> tuple[bool, str]:
-        if model.data_mode == "real":
-            return True, "Saved. Our own chart shows real prices."
-        return True, "Saved. Our own chart shows sample prices."
+        if model.data_mode != "real":
+            return True, "Saved. Our own chart shows sample prices."
+        notice = licence_notice(model, datetime.now(UTC))
+        if notice:
+            return False, f"Saved. {notice}"
+        return True, "Saved. Our own chart shows real prices."
 
     async def edit_context(self, request: Request) -> dict[str, Any]:
         async with self.session_maker() as session:
@@ -1077,6 +1133,11 @@ class MarketDataAdmin(ContentView, model=MarketDataSettings):
             else None,
             "last_fetch_result": settings.last_fetch_result if settings else None,
             "fetch_refusal": market_fetch.refusal(settings),
+            "licence_notice": licence_notice(settings, datetime.now(UTC)),
+            "confirmed_by": settings.licence_confirmed_by if settings else None,
+            "confirmed_at": settings.licence_confirmed_at.astimezone(INDIA)
+            if settings and settings.licence_confirmed_at
+            else None,
             "fetch_running": bool(task and not task.done()),
         }
 
@@ -1094,6 +1155,26 @@ class MarketDataAdmin(ContentView, model=MarketDataSettings):
             request, "sqladmin/market_fetch.html", context | {"started": started}
         )
         return response
+
+
+def licence_notice(settings: MarketDataSettings | None, now: datetime) -> str | None:
+    """Why real mode is set but some or all of the chart still shows sample prices."""
+    if settings is None or settings.data_mode != "real":
+        return None
+    expires = settings.licence_expires_on
+    if expires and expires < now.astimezone(INDIA).date():
+        return (
+            f"The licence ended on {expires.day} {expires:%b %Y}, so the chart shows invented "
+            "sample prices again. After renewing it, enter the new end date and save."
+        )
+    ticks = {"India": settings.licence_india, "the US": settings.licence_us}
+    missing = [name for name, ticked in ticks.items() if not ticked]
+    if missing:
+        return (
+            f"The licence does not cover {missing[0]}, so the chart shows invented sample "
+            "companies there."
+        )
+    return None
 
 
 FETCHES: dict[str, "asyncio.Task[None]"] = {}

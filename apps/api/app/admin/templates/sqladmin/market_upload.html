@@ -10,7 +10,7 @@
       {% else %}
       <h2>Loaded {{ count }} days for {{ company.name }}</h2>
       {% if warnings %}
-      <div class="alert alert-warning" role="status"><div>Check these against the company's announcements (splits, bonus issues):</div></div>
+      <div class="alert alert-warning" role="status"><div>Loaded, but check these days against the company's announcements of splits and bonus issues:</div></div>
       <ul>{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
       {% endif %}
       {% endif %}

@@ -162,9 +162,14 @@ async def market_bars(
     return list(reversed((await session.scalars(query)).all()))
 
 
-async def active_company_exists(session: AsyncSession, market: str, symbol: str) -> bool:
+async def active_company_exists(
+    session: AsyncSession, market: str, symbol: str, is_sample: bool
+) -> bool:
     query = select(MarketCompany.id).where(
-        MarketCompany.market == market, MarketCompany.symbol == symbol, MarketCompany.active
+        MarketCompany.market == market,
+        MarketCompany.symbol == symbol,
+        MarketCompany.active,
+        MarketCompany.is_sample.is_(is_sample),
     )
     return await session.scalar(query) is not None
 

@@ -356,6 +356,8 @@ class MarketBar(Base):
     adjustment: Mapped[str] = mapped_column(server_default="splits")
     # sample: invented by the seed. real: from a provider. The API serves one kind at a time.
     kind: Mapped[str] = mapped_column(server_default="real")
+    # The credit line of the upload or fetch that stored the bar. Null for sample bars.
+    attribution: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), server_onupdate=FetchedValue()
@@ -366,7 +368,14 @@ class MarketCompany(Base):
     """A company a visitor can open in the market chart. Edited in the admin."""
 
     __tablename__ = "market_companies"
-    __table_args__ = (one_of("market", BAR_MARKETS), UniqueConstraint("market", "symbol"))
+    __table_args__ = (
+        one_of("market", BAR_MARKETS),
+        UniqueConstraint("market", "symbol"),
+        CheckConstraint(
+            "is_sample = (symbol LIKE 'SAMPLE:%') AND (NOT is_sample OR isin IS NULL)",
+            name="sample_symbol",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     market: Mapped[str]
@@ -376,10 +385,20 @@ class MarketCompany(Base):
     exchange_label: Mapped[str]
     sort_order: Mapped[int] = mapped_column(Integer, server_default="0")
     active: Mapped[bool] = mapped_column(server_default="true")
+    # An invented company for sample prices, with a SAMPLE: symbol and no ISIN.
+    is_sample: Mapped[bool] = mapped_column(server_default="false")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), server_onupdate=FetchedValue()
     )
+
+
+REAL_NEEDS_LICENCE = (
+    "data_mode = 'sample' OR (licence_confirmed AND provider_name IS NOT NULL "
+    "AND attribution IS NOT NULL AND licence_reference IS NOT NULL "
+    "AND licence_expires_on IS NOT NULL AND (licence_india OR licence_us) "
+    "AND licence_confirmed_by IS NOT NULL AND licence_confirmed_at IS NOT NULL)"
+)
 
 
 class MarketDataSettings(Base):
@@ -390,8 +409,7 @@ class MarketDataSettings(Base):
         one_of("data_mode", DATA_MODES),
         one_of("provider_kind", PROVIDER_KINDS),
         CheckConstraint(
-            "data_mode = 'sample' OR (licence_confirmed AND provider_name IS NOT NULL "
-            "AND attribution IS NOT NULL AND licence_reference IS NOT NULL)",
+            REAL_NEEDS_LICENCE,
             name="real_needs_licence",
         ),
     )
@@ -402,6 +420,12 @@ class MarketDataSettings(Base):
     attribution: Mapped[str | None]
     licence_reference: Mapped[str | None]
     licence_confirmed: Mapped[bool] = mapped_column(server_default="false")
+    licence_expires_on: Mapped[date | None]
+    licence_india: Mapped[bool] = mapped_column(server_default="false")
+    licence_us: Mapped[bool] = mapped_column(server_default="false")
+    # Set by the admin when the tick is saved: the admin user and the time.
+    licence_confirmed_by: Mapped[str | None]
+    licence_confirmed_at: Mapped[datetime | None]
     provider_kind: Mapped[str] = mapped_column(server_default="file_upload")
     # Secret, encrypted with app.key_box. Never returned by the API, shown or logged.
     api_key: Mapped[str | None]

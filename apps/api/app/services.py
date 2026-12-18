@@ -9,6 +9,7 @@ from app.errors import InvalidFieldError, NotFoundError
 from app.models import (
     Credential,
     Enquiry,
+    MarketDataSettings,
     Milestone,
     Profile,
     ScheduleBlock,
@@ -162,37 +163,59 @@ def latest_bar_date(market: str, now: datetime) -> date:
     return now.astimezone(MARKET_ZONES[market]).date() - BAR_AGE
 
 
+def served_kind(settings: MarketDataSettings | None, market: str, now: datetime) -> str:
+    """real only with real mode, a confirmed licence that has not expired and covers the market."""
+    if settings is None or settings.data_mode != "real" or not settings.licence_confirmed:
+        return "sample"
+    today = now.astimezone(MARKET_ZONES[market]).date()
+    if settings.licence_expires_on is None or settings.licence_expires_on < today:
+        return "sample"
+    covered = settings.licence_india if market == "india" else settings.licence_us
+    return "real" if covered else "sample"
+
+
 async def get_market_bars(
     session: AsyncSession, market: str, symbol: str, now: datetime | None = None
 ) -> MarketBars:
-    if not await repositories.active_company_exists(session, market, symbol):
-        raise NotFoundError
+    now = now or datetime.now(UTC)
     settings = await repositories.market_data_settings(session)
-    real = settings is not None and settings.data_mode == "real"
-    kind = "real" if real else "sample"
-    until = latest_bar_date(market, now or datetime.now(UTC))
+    kind = served_kind(settings, market, now)
+    if not await repositories.active_company_exists(session, market, symbol, kind == "sample"):
+        raise NotFoundError
+    until = latest_bar_date(market, now)
     rows = await repositories.market_bars(session, market, symbol, kind, until, MAX_BARS)
+    last = rows[-1] if rows else None
     return MarketBars(
         market=market,
         symbol=symbol,
         currency=CURRENCIES[market],
         kind=kind,
-        provider_name=settings.provider_name if real and settings else None,
-        attribution=settings.attribution if real and settings else None,
-        source=rows[-1].source if rows else None,
-        adjustment=rows[-1].adjustment if rows else None,
-        last_date=rows[-1].date if rows else None,
+        provider_name=settings.provider_name if kind == "real" and settings else None,
+        attribution=last.attribution if last and kind == "real" else None,
+        source=last.source if last else None,
+        adjustment=last.adjustment if last else None,
+        last_date=last.date if last else None,
         bars=[BarOut.model_validate(row) for row in rows],
     )
 
 
-async def list_market_companies(session: AsyncSession, market: str | None) -> CompanyList:
+async def list_market_companies(
+    session: AsyncSession, market: str | None, kind: str | None, now: datetime | None = None
+) -> CompanyList:
+    settings = await repositories.market_data_settings(session)
+    now = now or datetime.now(UTC)
+    wanted = {name: kind or served_kind(settings, name, now) for name in CURRENCIES}
     rows = await repositories.active_companies(session, market)
     return CompanyList(
         items=[
             CompanyOut(
-                market=row.market, symbol=row.symbol, name=row.name, exchange=row.exchange_label
+                market=row.market,
+                symbol=row.symbol,
+                name=row.name,
+                exchange=row.exchange_label,
+                kind="sample" if row.is_sample else "real",
             )
             for row in rows
+            if row.is_sample == (wanted[row.market] == "sample")
         ]
     )
