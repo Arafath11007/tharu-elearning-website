@@ -49,7 +49,7 @@ const shortDate = (iso: string) => {
  * Until the prices arrive, the note of the opening company (read on the server) holds the space, unseen, so the chart
  * below does not move. Without one, a real note of the usual length does.
  */
-const STAND_IN: Drawn = { kind: "real", lastDate: "2026-09-30", provider: "BSE bhavcopy", attribution: "", adjusted: true };
+const STAND_IN: Drawn = { kind: "real", lastDate: "2026-09-30", provider: "BSE bhavcopy", attribution: "Prices: BSE Ltd., licensed through Example Data Ltd.", adjusted: true };
 
 function OwnNote({ drawn, standIn }: { drawn: Drawn | null; standIn: Drawn | null }) {
   const shown = drawn ?? standIn ?? STAND_IN;
@@ -66,7 +66,9 @@ function OwnNote({ drawn, standIn }: { drawn: Drawn | null; standIn: Drawn | nul
     );
   }
   const to = ` to ${shortDate(shown.lastDate)}`;
-  const source = ` Source: ${shown.provider}.${shown.attribution ? ` ${shown.attribution}` : ""}`;
+  // The licence's credit line, exactly as received. It names the source itself, so nothing is added but a full stop.
+  const credit = shown.attribution.trim();
+  const source = credit ? ` ${credit}${credit.endsWith(".") ? "" : "."}` : "";
   return (
     <p {...hidden}>
       <span className="max-md:hidden">

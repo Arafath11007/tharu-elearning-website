@@ -198,9 +198,9 @@ it("draws our own chart from real prices, with its date, provider, credit line a
   expect(plot()).toHaveAttribute("data-state", "ready");
   expect(frame()).toBeNull();
   expect(document.querySelector(".chart-note .max-md\\:hidden")).toHaveTextContent(
-    "Daily prices to 13 Nov 2026, at least 35 days old, adjusted for splits. An example, not a recommendation. Source: BSE bhavcopy. Prices: Example Data Ltd. Chart software: TradingView Lightweight Charts.",
+    "Daily prices to 13 Nov 2026, at least 35 days old, adjusted for splits. An example, not a recommendation. Prices: Example Data Ltd. Chart software: TradingView Lightweight Charts.",
   );
-  expect(screen.getByText(/^Daily prices to 13 Nov 2026, 35\+ days old, split-adjusted\. Not a recommendation\. Source: BSE bhavcopy\. Prices: Example Data Ltd\. Chart software:/)).toBeInTheDocument();
+  expect(screen.getByText(/^Daily prices to 13 Nov 2026, 35\+ days old, split-adjusted\. Not a recommendation\. Prices: Example Data Ltd\. Chart software:/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "TradingView Lightweight Charts" })).toHaveAttribute("href", "https://www.tradingview.com/");
   expect(screen.getByRole("img", { name: "Asian Paints, daily prices in rupees to 13 November 2026" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "What TradingView receives" })).toBeNull();
@@ -303,8 +303,18 @@ it("chooses the caption per market: invented in one, real in the other", async (
   act(() => vi.advanceTimersByTime(20));
   await settle();
   expect(screen.getByRole("img", { name: "Apple, daily prices in dollars to 13 November 2026" })).toBeInTheDocument();
-  expect(document.querySelector(".chart-note.needs-js")).toHaveTextContent(/Source: BSE bhavcopy\. Prices: Example Data Ltd\./);
+  expect(document.querySelector(".chart-note.needs-js")).toHaveTextContent(/not a recommendation\. Prices: Example Data Ltd\. Chart/);
   fireEvent.click(screen.getByRole("button", { name: /^Company shown/ }));
   expect(screen.getByText(/^Large, well-known companies, and invented ones with invented prices\./)).toBeInTheDocument();
   expect(screen.getByText("Invented prices")).toBeInTheDocument();
+});
+
+it("shows the credit line as received, adding only a missing full stop, and never says Source twice", async () => {
+  answer({ ...BARS, attribution: "Source: BSE Ltd" });
+  open("own");
+  await settle();
+  const note = document.querySelector(".chart-note.needs-js")!;
+  expect(note.querySelector(".max-md\\:hidden")).toHaveTextContent(/not a recommendation\. Source: BSE Ltd\. Chart software:/);
+  expect(note.textContent!.match(/Source/g)).toHaveLength(2);
+  expect(note.textContent).not.toContain("bhavcopy");
 });

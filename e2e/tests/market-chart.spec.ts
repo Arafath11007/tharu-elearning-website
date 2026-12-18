@@ -267,7 +267,7 @@ test.describe("with our own chart and real prices", () => {
     await page.goto("/");
     await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
     const note = page.locator(".chart-note").filter({ visible: true });
-    const credit = `Source: ${REAL_SOURCE}. ${TEST_LICENCE.attribution}`;
+    const credit = TEST_LICENCE.attribution;
     await expect(note).toContainText(wideWindow(page)
       ? `at least 35 days old, adjusted for splits. An example, not a recommendation. ${credit} Chart software: TradingView Lightweight Charts.`
       : `35+ days old, split-adjusted. Not a recommendation. ${credit} Chart software: TradingView.`);
@@ -317,7 +317,8 @@ test.describe("with real prices licensed for India only", () => {
     await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
     await expect(page.getByRole("img", { name: /^Asian Paints, daily prices in rupees to / })).toBeAttached();
     const note = page.locator(".chart-note").filter({ visible: true });
-    await expect(note).toContainText(`Source: ${REAL_SOURCE}.`);
+    await expect(note).toContainText(TEST_LICENCE.attribution);
+    await expect(note).not.toContainText(REAL_SOURCE);
     await page.getByRole("group", { name: "Market", exact: true }).getByLabel("US").check({ force: true });
     await expect(page.getByRole("img", { name: /^Sample company A, invented prices$/ })).toBeAttached({ timeout: 15_000 });
     await expect(note).toContainText("Invented company and prices.");
