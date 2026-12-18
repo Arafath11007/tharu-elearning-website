@@ -10,6 +10,19 @@ Tested: commit `188b9ed` plus the uncommitted V13 change in `apps/web/app/home.c
 
 **Result: pass.** T15 to T22 are closed. One new minor finding is open (T23). No blocker or major finding is open, so this part of Gate C passes.
 
+## Lighthouse on Home with the chart loaded, 18 December 2026
+
+Gap 4 from the project manager. Commit `4881327`, web build `L0Cwc0Wxgf3wlxJWaeIpd`, one run, Lighthouse 13.9 mobile, first visit with the loader. Lighthouse waited 8 s after the page loaded, so the chart could arrive: it made 119 requests to TradingView (1,526 KB), and the chart was drawing.
+
+| Performance | Accessibility | Best practices | SEO | FCP ms | LCP ms | Blocking ms | Layout shift | Speed index ms |
+|---|---|---|---|---|---|---|---|---|
+| 100 | 100 | 100 | 100 | 906 | 906 | 19 | 0 | 2154 |
+
+- The chart runs in its own frame from another site, so most of its work is not counted as blocking time on our page. Its 1.5 MB still costs a visitor's data on a phone.
+- Load on the computer was 1.4 to 2.6 on 12 cores. One run only, as asked.
+
+Owner review screenshots of this build are in `docs/review/screens/v2-4881327/`.
+
 ## T15 to T22, original steps repeated
 
 | ID | Result |
