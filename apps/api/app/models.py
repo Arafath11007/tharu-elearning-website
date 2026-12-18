@@ -37,6 +37,7 @@ ENQUIRY_STATUSES = ("new", "contacted", "closed")
 ALERT_STATUSES = ("off", "pending", "sent", "failed")
 CHART_SOURCES = ("off", "tradingview", "own")
 BAR_MARKETS = ("india", "us")
+ADJUSTMENTS = ("raw", "splits")
 
 
 def one_of(column: str, values: tuple[str, ...]) -> CheckConstraint:
@@ -327,6 +328,7 @@ class MarketBar(Base):
     __tablename__ = "market_bars"
     __table_args__ = (
         one_of("market", BAR_MARKETS),
+        one_of("adjustment", ADJUSTMENTS),
         UniqueConstraint("market", "symbol", "date"),
         CheckConstraint(
             "low > 0 AND low <= open AND low <= close AND high >= open AND high >= close",
@@ -345,6 +347,9 @@ class MarketBar(Base):
     close: Mapped[Decimal] = mapped_column(Numeric(14, 4))
     volume: Mapped[int] = mapped_column(BigInteger)
     source: Mapped[str]
+    # raw: as traded. splits: adjusted for splits and bonus issues, not dividends.
+    # The importer keeps it the same for every bar of a symbol.
+    adjustment: Mapped[str] = mapped_column(server_default="splits")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), server_onupdate=FetchedValue()

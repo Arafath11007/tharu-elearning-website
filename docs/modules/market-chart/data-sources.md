@@ -38,17 +38,18 @@ No free source we found allows public display on a commercial site. "Open data" 
 - Risk: exchange (third-party) fees pass through (clause 7.1). Ask whether 31-day-old EOD bars to anonymous visitors count as Edge Users and carry any exchange fee. US only.
 
 ### NSE bhavcopy (NSE Data & Analytics)
-- Pages: https://www.nseindia.com/static/nse-terms-of-use, https://www.nseindia.com/market-data/nse-data-policy, NSE Data Sharing & Usage Policy PDF on nsearchives.nseindia.com. nseindia.com did not answer our fetch on 18 Dec 2026; the summary below is from search extracts, so quote the clause directly before relying on it.
+- Pages: https://www.nseindia.com/static/nse-terms-of-use (our fetch was redirected to www.nseindia.in, so confirm the clause on nseindia.com in a browser; **read 18 Dec 2026**), https://www.nseindia.com/market-data/nse-data-policy, NSE Data Sharing & Usage Policy PDF on nsearchives.nseindia.com (policy pages still from search extracts).
+- Website terms, quoted: "any information or content or data on the Website / Mobile Application shall not be copied, modified, reverse engineer, reproduced, uploaded, transmitted, posted, stored ..., disseminated, distributed, displayed, ... published, ... sold, marketed, licensed ... in any form, without prior written permission of NSE." So bhavcopy downloaded from the website may not be displayed on our site without NSE's written permission. This confirms rank 2 as "paid tier / written licence only".
 - Found: website terms bar scraping and unauthorised use; the data policy prices "market data accessed for commercial purposes" through NSE Data; the free research tier excludes commercial use; the historical-data undertaking says data "will not be used for commercial purposes".
 - Raw prices: we must apply splits, bonuses and dividends ourselves from NSE corporate action files. Time zone `Asia/Kolkata`, currency INR, NSE holiday list.
 
 ### BSE bhavcopy
-- Pages: https://bseindia.com/static/about/Terms_condition.htm, BSE disclaimer, https://www.bseindia.com/market_data_products.html?flag=eod, Information Products Pricing Sheet (Oct 2024). bseindia.com returned 403 on 18 Dec 2026; extracts via search.
+- Pages: https://bseindia.com/static/about/Terms_condition.htm, BSE disclaimer, https://www.bseindia.com/market_data_products.html?flag=eod, Information Products Pricing Sheet (Oct 2024). Re-tried 18 Dec 2026: the terms page now returns 200 but its text loads by script, so the clause still could not be quoted; extracts via search.
 - Found: disclaimer says rights in the information vest with BSE; EOD data is sold as a product under the pricing sheet; outside India, Deutsche Börse handles sales.
 - Raw prices, same corporate-action work as NSE. Some legacy bhavcopy formats were discontinued on 8 July 2024; use the current format.
 
 ### Financial Modeling Prep
-- Terms: https://site.financialmodelingprep.com/terms-of-service (403 on fetch; extracts via search, ToS dated 1 Aug 2023).
+- Terms: https://site.financialmodelingprep.com/terms-of-service (403 on fetch again on 18 Dec 2026; extracts via search, ToS dated 1 Aug 2023).
 - Found: default licence is personal, non-commercial; no distributing or publicly displaying "without FMP's prior written approval"; an Enterprise plan lists "Display and Redistribution".
 - Indian coverage must be confirmed per symbol.
 
@@ -88,6 +89,8 @@ No free source we found allows public display on a commercial site. "Open data" 
 - **India (NSE, BSE): a licence from NSE Data & Analytics, plus BSE only if Rajesh needs BSE-only stocks.** The brief asks for exchange files, and the exchange is the cleanest licensor. If the exchange price is too high or slow, use **Twelve Data with the Redistribution add-on** for India (and it could then cover the US too, giving one vendor).
 - Until a written answer arrives, production keeps our chart off (brief section 14). For client presentations, use clearly labelled sample data, not real bars.
 - Data-quality work either way: adjusted vs raw (exchange files are raw), holidays per exchange, symbol changes, INR vs USD, `Asia/Kolkata` vs `America/New_York`.
+
+Market-correctness review of the module code: [review.md](review.md).
 
 ## Needs a written answer
 

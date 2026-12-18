@@ -93,7 +93,7 @@ Every foreign key has an index.
 
 Daily prices for our own market chart. Not content: no `slug`, `status` or `sort_order`, and not in the admin. Loaded only by `python -m app.market_import`.
 
-`id`, `market` (`text`, check: `india`, `us`), `symbol` (`text`, as in the web app's company list), `date` (`date`, the exchange's trading day), `open`, `high`, `low`, `close` (`numeric(14,4)`, in INR or USD by market; check: low above 0 and high and low contain open and close), `volume` (`bigint`, not below 0), `source` (`text`), `created_at`, `updated_at`. Unique on `market`, `symbol`, `date`; loading a day again replaces it. The API never returns a bar newer than today minus 31 days in the market's time zone, whatever the table holds.
+`id`, `market` (`text`, check: `india`, `us`), `symbol` (`text`, as in the web app's company list), `date` (`date`, the exchange's trading day), `open`, `high`, `low`, `close` (`numeric(14,4)`, in INR or USD by market; check: low above 0 and high and low contain open and close), `volume` (`bigint`, not below 0), `source` (`text`), `adjustment` (`text`, check: `raw`, `splits`, default `splits`; the importer keeps one mode per symbol), `created_at`, `updated_at`. Unique on `market`, `symbol`, `date`; loading a day again replaces it. The API never returns a bar newer than today minus 35 days in the market's time zone, whatever the table holds.
 
 ## Seed
 

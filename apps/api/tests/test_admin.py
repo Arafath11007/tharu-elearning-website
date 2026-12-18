@@ -413,8 +413,9 @@ async def test_market_chart_chooser_switches_between_sources_and_refreshes_the_s
     page = (await admin.get("/admin/profile/edit/1")).text
     assert "Market chart on Home" in page
     assert "Practice trade heading" in page
-    assert "your lawyer and TradingView have said yes" in page
-    assert "at least 31 days old" in page
+    assert "on the live site only after your lawyer and" in page
+    assert "TradingView chart, recent prices (needs legal OK)" in page
+    assert "only once you have a data" in page
     values = form_values(page)
     assert values["market_chart_source"] == ["off"]
 

@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import re
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -12,8 +13,16 @@ from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app import services
-from app.market_import import Bar, CsvSource, LoadError, check_symbol, main, save_bars
-from app.market_symbols import SYMBOLS
+from app.market_import import (
+    Bar,
+    CsvSource,
+    LoadError,
+    check_series,
+    check_symbol,
+    main,
+    save_bars,
+)
+from app.market_symbols import ISINS, SYMBOLS
 from app.models import MarketBar
 from tests.conftest import API_DIR, DATABASE_URL, alembic_config, recreate_database
 
@@ -32,36 +41,37 @@ async def store(session: AsyncSession, market: str, symbol: str, days: list[date
 # The cutoff
 
 
-def test_cutoff_is_31_days_before_today_in_the_market_zone() -> None:
+def test_cutoff_is_one_constant_of_35_days() -> None:
+    assert timedelta(days=35) == services.BAR_AGE
+
+
+def test_cutoff_is_35_days_before_today_in_the_market_zone() -> None:
     noon = datetime(2026, 12, 18, 12, tzinfo=UTC)
-    assert services.latest_bar_date("india", noon) == date(2026, 11, 17)
-    assert services.latest_bar_date("us", noon) == date(2026, 11, 17)
+    assert services.latest_bar_date("india", noon) == date(2026, 11, 13)
+    assert services.latest_bar_date("us", noon) == date(2026, 11, 13)
 
 
 def test_cutoff_follows_each_market_midnight_not_utc() -> None:
     # 19:00 UTC is already the 19th in Kolkata (00:30), still the 18th in New York.
     evening = datetime(2026, 12, 18, 19, tzinfo=UTC)
-    assert services.latest_bar_date("india", evening) == date(2026, 11, 18)
-    assert services.latest_bar_date("us", evening) == date(2026, 11, 17)
+    assert services.latest_bar_date("india", evening) == date(2026, 11, 14)
+    assert services.latest_bar_date("us", evening) == date(2026, 11, 13)
     # 04:30 UTC on the 19th is 23:30 on the 18th in New York.
     late = datetime(2026, 12, 19, 4, 30, tzinfo=UTC)
-    assert services.latest_bar_date("us", late) == date(2026, 11, 17)
-    assert services.latest_bar_date("us", late + timedelta(hours=1)) == date(2026, 11, 18)
+    assert services.latest_bar_date("us", late) == date(2026, 11, 13)
+    assert services.latest_bar_date("us", late + timedelta(hours=1)) == date(2026, 11, 14)
 
 
 def test_cutoff_uses_new_york_daylight_time() -> None:
     # In July New York is UTC-4: 03:59 UTC is 23:59 the day before.
-    assert services.latest_bar_date("us", datetime(2026, 7, 2, 3, 59, tzinfo=UTC)) == date(
-        2026, 5, 31
-    )
-    assert services.latest_bar_date("us", datetime(2026, 7, 2, 4, 0, tzinfo=UTC)) == date(
-        2026, 6, 1
-    )
+    before = datetime(2026, 7, 2, 3, 59, tzinfo=UTC)
+    assert services.latest_bar_date("us", before) == date(2026, 5, 27)
+    assert services.latest_bar_date("us", before + timedelta(minutes=1)) == date(2026, 5, 28)
 
 
 async def test_bars_newer_than_the_cutoff_are_never_returned(session: AsyncSession) -> None:
     now = datetime(2026, 12, 18, 19, tzinfo=UTC)  # India 19 Dec, US 18 Dec
-    days = [date(2026, 11, 16), date(2026, 11, 17), date(2026, 11, 18), date(2026, 12, 17)]
+    days = [date(2026, 11, 12), date(2026, 11, 13), date(2026, 11, 14), date(2026, 12, 17)]
     await store(session, "india", "BSE:TCS", days)
     await store(session, "us", "NASDAQ:AAPL", days)
 
@@ -69,7 +79,7 @@ async def test_bars_newer_than_the_cutoff_are_never_returned(session: AsyncSessi
     us = await services.get_market_bars(session, "us", "NASDAQ:AAPL", now)
     assert [item.date for item in india.bars] == days[:3]
     assert [item.date for item in us.bars] == days[:2]
-    assert us.last_date == date(2026, 11, 17)
+    assert us.last_date == date(2026, 11, 13)
 
 
 async def test_only_the_latest_bars_are_returned_oldest_first(
@@ -102,6 +112,7 @@ async def test_endpoint_returns_bars_with_source_and_currency(
         "symbol": "BSE:M_M",
         "currency": "INR",
         "source": "BSE bhavcopy",
+        "adjustment": "splits",
         "last_date": "2025-03-03",
         "bars": [
             {"date": "2025-03-03", "open": 10.5, "high": 11.25, "low": 10.0, "close": 11.0,
@@ -120,6 +131,7 @@ async def test_endpoint_returns_an_empty_list_without_data(
         "symbol": "NYSE:KO",
         "currency": "USD",
         "source": None,
+        "adjustment": None,
         "last_date": None,
         "bars": [],
     }
@@ -159,6 +171,63 @@ def company_symbols() -> dict[str, set[str]]:
 @pytest.mark.skipif(not COMPANIES.exists(), reason="Needs the web app's company list")
 def test_symbols_match_the_web_company_list() -> None:
     assert {market: set(symbols) for market, symbols in SYMBOLS.items()} == company_symbols()
+
+
+def isin_check_digit_is_right(isin: str) -> bool:
+    digits = "".join(str(int(char, 36)) for char in isin)
+    total = 0
+    for position, digit in enumerate(reversed(digits)):
+        value = int(digit) * (2 if position % 2 else 1)
+        total += value - 9 if value > 9 else value
+    return total % 10 == 0
+
+
+def test_isins_are_well_formed_and_from_the_right_country() -> None:
+    country = {"india": "IN", "us": "US"}
+    known = [(market, isin) for market, isins in ISINS.items() for isin in isins.values() if isin]
+    assert len(known) >= 40
+    for market, isin in known:
+        assert re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}\d", isin), isin
+        assert isin.startswith(country[market]), isin
+        assert isin_check_digit_is_right(isin), isin
+    assert len({isin for _, isin in known}) == len(known)
+    assert isin_check_digit_is_right("US0378331005")  # Apple, as published
+    assert not isin_check_digit_is_right("US0378331006")
+
+
+# Validation
+
+WEEKDAY = date(2025, 1, 2)  # a Thursday
+
+
+def test_series_refuses_weekend_dates() -> None:
+    with pytest.raises(LoadError, match="2025-01-04 is a Saturday"):
+        check_series("india", [bar(WEEKDAY), bar(date(2025, 1, 4))])
+    with pytest.raises(LoadError, match="Sunday"):
+        check_series("us", [bar(date(2025, 1, 5))])
+
+
+def test_series_refuses_future_dates_in_the_market_zone() -> None:
+    # 20:00 UTC on Thursday 17 Dec is Friday 18 Dec in Kolkata, still Thursday in New York.
+    now = datetime(2026, 12, 17, 20, tzinfo=UTC)
+    assert check_series("india", [bar(date(2026, 12, 18))], now) == []
+    with pytest.raises(LoadError, match="2026-12-18 is in the future"):
+        check_series("us", [bar(date(2026, 12, 18))], now)
+
+
+def test_series_warns_on_large_moves_and_extra_decimals() -> None:
+    bars = [
+        bar(WEEKDAY, "100"),
+        bar(date(2025, 1, 3), "139"),  # +39 %: fine
+        bar(date(2025, 1, 6), "69"),  # about -50 %: a split?
+        bar(date(2025, 1, 7), "69.125"),
+    ]
+    warnings = check_series("india", bars)
+    assert len(warnings) == 2
+    assert warnings[0].startswith("2025-01-06: close moved from 139 to 69")
+    assert warnings[1] == "2025-01-07: a price has 3 decimals"
+    assert check_series("us", bars[3:]) == []
+    assert check_series("us", [bar(WEEKDAY, "1.12345")]) == ["2025-01-02: a price has 5 decimals"]
 
 
 # The CSV adapter
@@ -228,6 +297,17 @@ async def test_saving_twice_replaces_days_without_duplicates(session: AsyncSessi
     assert result.source == "Corrected file"
 
 
+async def test_an_import_in_another_adjustment_mode_is_refused(session: AsyncSession) -> None:
+    await save_bars(session, "india", "BSE:TCS", "File", [bar(WEEKDAY)], "raw")
+    with pytest.raises(LoadError, match="stored as raw, not splits"):
+        await save_bars(session, "india", "BSE:TCS", "File", [bar(date(2025, 1, 3))])
+    await save_bars(session, "india", "BSE:ITC", "File", [bar(WEEKDAY)])  # other symbol: fine
+    await save_bars(session, "india", "BSE:TCS", "File", [bar(date(2025, 1, 3))], "raw")
+    result = await services.get_market_bars(session, "india", "BSE:TCS")
+    assert result.adjustment == "raw"
+    assert len(result.bars) == 2
+
+
 def test_command_line_loads_a_csv_file(
     tmp_path: Path, session: AsyncSession, monkeypatch: pytest.MonkeyPatch, capsys: Any
 ) -> None:
@@ -238,6 +318,39 @@ def test_command_line_loads_a_csv_file(
     assert "Loaded 1 days for NASDAQ:AAPL." in capsys.readouterr().out
     assert main([*args[:3], "india", *args[4:]]) == 1
     assert "not in the india company list" in capsys.readouterr().out
+    assert main([*args, "--adjustment", "raw"]) == 1
+    assert "stored as splits, not raw" in capsys.readouterr().out
+
+    weekend = write(tmp_path, "date,open,high,low,close,volume\n2025-01-04,1,2,1,1.5,5\n")
+    assert main(["csv", str(weekend), *args[2:]]) == 1
+    assert "Saturday" in capsys.readouterr().out
+
+    jump = write(
+        tmp_path,
+        "date,open,high,low,close,volume\n2025-01-02,1,2,1,1.5,5\n2025-01-03,3,3,3,3,5\n",
+    )
+    assert main(["csv", str(jump), *args[2:]]) == 0
+    out = capsys.readouterr().out
+    assert "Warning: 2025-01-03: close moved" in out
+    assert "Loaded 2 days" in out
+
+
+async def test_bars_requests_are_logged_without_query_or_address(
+    client: AsyncClient, session: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    response = await client.get(
+        "/api/v1/market/bars",
+        params={"market": "india", "symbol": "BSE:RELIANCE"},
+        headers={"X-Forwarded-For": "203.0.113.9", "User-Agent": "visitor-agent"},
+    )
+    assert response.status_code == 200
+    # httpx is the test's own client; everything else is the server.
+    server = "\n".join(r.getMessage() for r in caplog.records if r.name != "httpx")
+    assert "GET /api/v1/market/bars 200" in server
+    for detail in ("RELIANCE", "symbol=", "203.0.113.9", "127.0.0.1", "visitor-agent"):
+        assert detail not in server
+    assert logging.getLogger("uvicorn.access").disabled
 
 
 def _settings_with(url: str) -> Any:

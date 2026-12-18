@@ -19,6 +19,7 @@ MarketFilter = Literal["india", "us"]
 LevelFilter = Literal["beginner", "intermediate"]
 ChartSource = Literal["off", "tradingview", "own"]
 Currency = Literal["INR", "USD"]
+Adjustment = Literal["raw", "splits"]
 ClockTime = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 
 
@@ -139,9 +140,13 @@ class MarketBars(Out):
     symbol: str
     currency: Currency
     source: str | None = Field(description="Where the prices came from. Null when bars is empty.")
+    adjustment: Adjustment | None = Field(
+        description="splits: adjusted for splits and bonus issues, not dividends. raw: as "
+        "traded. Null when bars is empty."
+    )
     last_date: date | None = Field(description="The date of the last bar. Null when bars is empty.")
     bars: list[BarOut] = Field(
-        description="Daily, oldest first, none newer than today minus 31 days in the market's "
+        description="Daily, oldest first, none newer than today minus 35 days in the market's "
         "time zone."
     )
 

@@ -165,6 +165,24 @@ Order: first screen, Rajesh, practice trade, how a course works, courses, questi
 - Below 48rem the button shows "Move" and is named "Move the chart", and the note leaves out "What TradingView receives", which the company list also has. The note is then three lines and the chart starts at 536 px at 390. From 48 to 64rem the note has its own row.
 - On the first screen the US practice chart shows a buying price and a stop-loss only, never a winning exit.
 
+**Our own chart (`own`).** Same desk, same Move/Done, same fallback. It must look like the practice chart's sibling, not a trading terminal.
+
+| State | What shows |
+|---|---|
+| Waiting | Three candle outlines, "Loading the {company} chart" (no "from TradingView") |
+| Ready | Our candles, 250 fade (none with reduced motion). Move is enabled |
+| Moving | As above: 3px turmeric line on top, "Done" |
+| Empty (listed company, no prices) | Practice chart and "No prices loaded yet for {company}. This is a practice chart: …". Company button stays so another can be chosen. **Move is hidden, not disabled**, and the note takes its place |
+| Failed | As for TradingView: practice chart, reason, "Try the market chart again" |
+
+- Candles: up hollow (ground fill, ink outline), down filled ink, 1px ink wicks. Never red or green.
+- Grid: horizontal lines only, in `--rule`. No vertical lines; the practice chart has none and the time labels are enough.
+- Price labels: whole numbers when the visible range is over 20 (`maximumFractionDigits: 0` for the axis, two decimals in the crosshair label). No currency sign on the axis, as on the practice chart; the currency is in the chart's name for screen readers ("Asian Paints, daily prices in rupees to 24 April 2026").
+- Volume: one single-colour histogram in `--gr-2` at 35% opacity, bottom 18% of the plot, as on the practice chart. Not coloured by up or down.
+- Plot starts at the page margin like the practice chart (the `.plot` offset already does this from 48rem); below 48rem it may run to the window edge.
+- Caption from 48rem: "End-of-day prices to {date}, at least 31 days old. An example, not a recommendation. Source: {source}. Drawn with TradingView Lightweight Charts."
+- Caption below 48rem: "Daily prices to {d Mon yyyy}, at least 31 days old. Not a recommendation. Source: {source}. Chart: TradingView." with "TradingView" linked to tradingview.com (the library's attribution). Three lines at 390, four at 320, so the chart starts near 536 at 390 as with TradingView. `strategist` to confirm the wording.
+
 **First screen with the chart off.** This is how the site launches, so it is the main version, not an error.
 
 | | 1440 × 900 | 390 × 844 |

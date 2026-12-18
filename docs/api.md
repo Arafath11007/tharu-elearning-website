@@ -107,7 +107,7 @@ Rajesh's profile plus everything else that is one-of-a-kind on the site. One req
 - `market_chart_source` is never `null`. It is `off`, `tradingview` or `own`, and chooses what Home shows:
   - `off`, the default: the practice chart with invented prices. The page loads nothing from TradingView and asks nothing from `/market/bars`.
   - `tradingview`: the TradingView market chart, with recent prices.
-  - `own`: our own chart, drawn from `GET /api/v1/market/bars`, with prices at least 31 days old.
+  - `own`: our own chart, drawn from `GET /api/v1/market/bars`, with prices at least 35 days old.
 - Exchange hours are not in the API. The web app calculates them: NSE and BSE 09:15 to 15:30 `Asia/Kolkata`, NYSE and Nasdaq 09:30 to 16:00 `America/New_York`.
 - `testimonials` items are `{ "quote", "author_name", "course_title" }`; `course_title` can be `null`. It is empty until real ones exist, and the section does not render.
 
@@ -223,6 +223,7 @@ Daily prices for our own market chart on Home, used when `market_chart_source` i
   "symbol": "BSE:RELIANCE",
   "currency": "INR",
   "source": "BSE bhavcopy",
+  "adjustment": "splits",
   "last_date": "2026-11-16",
   "bars": [
     { "date": "2026-11-13", "open": 1480.5, "high": 1495.0, "low": 1472.25, "close": 1490.1, "volume": 5123400 },
@@ -232,8 +233,8 @@ Daily prices for our own market chart on Home, used when `market_chart_source` i
 ```
 
 - `bars` are daily, oldest first, at most the latest 500. `date` is the trading day in the exchange's own calendar. Prices are numbers in `currency` (`INR` for `india`, `USD` for `us`); `volume` is a whole number of shares.
-- No bar is newer than today minus 31 days, where today is the date in `Asia/Kolkata` for `india` and in `America/New_York` for `us`. The server enforces this whatever the database holds, so the chart never shows prices from the last 30 days.
-- `source` names where the prices came from and `last_date` is the date of the last bar. Both are `null` when `bars` is `[]`.
+- No bar is newer than today minus 35 days, where today is the date in `Asia/Kolkata` for `india` and in `America/New_York` for `us`. The server enforces this whatever the database holds, so the chart never shows prices from the last 30 days, with a few days to spare.
+- `source` names where the prices came from and `last_date` is the date of the last bar. `adjustment` is `splits` when past prices and volumes are adjusted for splits and bonus issues (not for dividends), or `raw` when they are as traded; every bar of a symbol has the same one. All three are `null` when `bars` is `[]`.
 - A symbol that is not in the list returns 404 `not_found`. A listed symbol with no stored prices returns `200` with `"bars": []`.
 - The symbol must belong to the market: `market=us&symbol=BSE:RELIANCE` returns 404.
 

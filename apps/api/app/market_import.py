@@ -10,6 +10,14 @@ Run, inside the api container or in apps/api:
 
 The CSV has the header date,open,high,low,close,volume and one trading day per line,
 with dates as YYYY-MM-DD. Loading a day again replaces that day's prices.
+
+--adjustment says whether the prices are adjusted for splits and bonus issues
+(splits, the default) or as traded (raw). A symbol keeps one mode: to change it,
+delete its bars and load the whole series again.
+
+Weekend and future dates stop the import. Moves of more than 40 % from one close
+to the next, and prices with more decimals than the currency uses, are printed as
+warnings: check those days against the company's corporate actions.
 """
 
 import argparse
@@ -18,12 +26,12 @@ import csv
 import logging
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Protocol
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -31,9 +39,13 @@ from app.config import get_settings
 from app.db import make_engine
 from app.market_symbols import SYMBOLS
 from app.models import MarketBar
+from app.services import MARKET_ZONES
 
 logger = logging.getLogger("edufex")
 
+ADJUSTMENTS = ("splits", "raw")
+MAX_MOVE = Decimal("0.40")
+DECIMALS = {"india": 2, "us": 4}
 CSV_HEADER = ["date", "open", "high", "low", "close", "volume"]
 MAX_CSV_BYTES = 20 * 1024 * 1024
 
@@ -103,6 +115,29 @@ class CsvSource:
         return sorted(bars.values(), key=lambda bar: bar.date)
 
 
+def check_series(market: str, bars: Sequence[Bar], now: datetime | None = None) -> list[str]:
+    """Stops at dates that cannot be trading days. Returns warnings for a person to check."""
+    today = (now or datetime.now(UTC)).astimezone(MARKET_ZONES[market]).date()
+    warnings = []
+    previous: Bar | None = None
+    for bar in sorted(bars, key=lambda item: item.date):
+        if bar.date.weekday() >= 5:
+            raise LoadError(f"{bar.date} is a {bar.date:%A}: exchanges are closed")
+        if bar.date > today:
+            raise LoadError(f"{bar.date} is in the future")
+        prices = (bar.open, bar.high, bar.low, bar.close)
+        places = max(-int(price.normalize().as_tuple().exponent) for price in prices)
+        if places > DECIMALS[market]:
+            warnings.append(f"{bar.date}: a price has {places} decimals")
+        if previous is not None and abs(bar.close / previous.close - 1) > MAX_MOVE:
+            warnings.append(
+                f"{bar.date}: close moved from {previous.close} to {bar.close} "
+                "since the day before; check for a split or bonus issue"
+            )
+        previous = bar
+    return warnings
+
+
 def check_symbol(market: str, symbol: str) -> None:
     if market not in SYMBOLS:
         raise LoadError(f"Unknown market {market!r}: use india or us")
@@ -111,11 +146,33 @@ def check_symbol(market: str, symbol: str) -> None:
 
 
 async def save_bars(
-    session: AsyncSession, market: str, symbol: str, source: str, bars: Sequence[Bar]
+    session: AsyncSession,
+    market: str,
+    symbol: str,
+    source: str,
+    bars: Sequence[Bar],
+    adjustment: str = "splits",
 ) -> int:
-    """Adds the days that are new and replaces the ones already stored. Returns the count."""
+    """Adds the days that are new and replaces the ones already stored. Returns the count.
+
+    Refuses bars whose adjustment differs from the bars already stored for the symbol,
+    because mixing raw and adjusted prices draws a false jump where they meet.
+    """
+    if adjustment not in ADJUSTMENTS:
+        raise LoadError(f"Unknown adjustment {adjustment!r}: use splits or raw")
     if not bars:
         return 0
+    stored = await session.scalars(
+        select(MarketBar.adjustment)
+        .where(MarketBar.market == market, MarketBar.symbol == symbol)
+        .distinct()
+    )
+    other = [mode for mode in stored if mode != adjustment]
+    if other:
+        raise LoadError(
+            f"{symbol} is stored as {other[0]}, not {adjustment}. "
+            "Delete its bars first to load it in the other mode"
+        )
     rows = [
         {
             "market": market,
@@ -127,6 +184,7 @@ async def save_bars(
             "close": bar.close,
             "volume": bar.volume,
             "source": source,
+            "adjustment": adjustment,
         }
         for bar in bars
     ]
@@ -135,7 +193,7 @@ async def save_bars(
         index_elements=["market", "symbol", "date"],
         set_={
             name: query.excluded[name]
-            for name in ("open", "high", "low", "close", "volume", "source")
+            for name in ("open", "high", "low", "close", "volume", "source", "adjustment")
         }
         | {"updated_at": func.now()},
     )
@@ -146,13 +204,15 @@ async def save_bars(
     return len(rows)
 
 
-async def run(source: Source, market: str, symbol: str) -> int:
+async def run(source: Source, market: str, symbol: str, adjustment: str = "splits") -> int:
     check_symbol(market, symbol)
     bars = list(source.bars(market, symbol))
+    for warning in check_series(market, bars):
+        print(f"Warning: {warning}")
     engine = make_engine(get_settings().database_url.get_secret_value())
     try:
         async with async_sessionmaker(engine)() as session:
-            return await save_bars(session, market, symbol, source.name, bars)
+            return await save_bars(session, market, symbol, source.name, bars, adjustment)
     finally:
         await engine.dispose()
 
@@ -165,13 +225,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     from_csv.add_argument("--market", required=True, choices=sorted(SYMBOLS))
     from_csv.add_argument("--symbol", required=True, help="As in the company list, BSE:RELIANCE")
     from_csv.add_argument("--source", required=True, help="Where the file came from, shown")
+    from_csv.add_argument(
+        "--adjustment",
+        choices=ADJUSTMENTS,
+        default="splits",
+        help="splits (default): adjusted for splits and bonus issues. raw: as traded",
+    )
     args = parser.parse_args(argv)
 
     if not args.source.strip():
         parser.error("--source must name where the file came from")
     source = CsvSource(args.file, args.source.strip())
     try:
-        count = asyncio.run(run(source, args.market, args.symbol))
+        count = asyncio.run(run(source, args.market, args.symbol, args.adjustment))
     except (LoadError, OSError) as error:
         print(f"Not loaded: {error}")
         return 1

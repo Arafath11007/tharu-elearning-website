@@ -148,15 +148,16 @@ async def receive_enquiry(
     return enquiry.id if alert else None
 
 
-# Our own chart never shows prices from the last 30 days (brief, section 14).
-BAR_AGE = timedelta(days=31)
+# Our own chart never shows prices from the last 30 days (brief, section 14). Five days
+# more than that, so a stricter reading of "thirty days" is covered (docs/decisions.md).
+BAR_AGE = timedelta(days=35)
 MAX_BARS = 500
 MARKET_ZONES = {"india": ZoneInfo("Asia/Kolkata"), "us": ZoneInfo("America/New_York")}
 CURRENCIES = {"india": "INR", "us": "USD"}
 
 
 def latest_bar_date(market: str, now: datetime) -> date:
-    """The newest trading day that may be shown: today in the market's zone, minus 31 days."""
+    """The newest trading day that may be shown: today in the market's zone, minus BAR_AGE."""
     return now.astimezone(MARKET_ZONES[market]).date() - BAR_AGE
 
 
@@ -172,6 +173,7 @@ async def get_market_bars(
         symbol=symbol,
         currency=CURRENCIES[market],
         source=rows[-1].source if rows else None,
+        adjustment=rows[-1].adjustment if rows else None,
         last_date=rows[-1].date if rows else None,
         bars=[BarOut.model_validate(row) for row in rows],
     )

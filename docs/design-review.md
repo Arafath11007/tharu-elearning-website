@@ -2,6 +2,23 @@
 
 **Current decision for the redesign: the v2 gate passes (18 December 2026).** V1 to V13 are closed on the running site. The market chart stays off in production until M2 in `docs/redesign/message-review.md` is settled. What voids this: any later change to how a page looks. The sign-off of 16 December, further down, is for the earlier design.
 
+## Market chart, own mode (commit ad493bb, 18 December 2026)
+
+**Verdict: pass for client presentations with sample data once V14 is fixed; V15 to V19 can follow.** Production stays `off` (brief 14). Checked on the running site, Chromium, India and US, at 320, 390, 768, 1440 and 1920, with reduced motion, keyboard focus, Move/Done, bars request blocked, and JavaScript off. No sideways scroll at any width. axe on Home at 390 and 1440: no violations. Specification is in `design.md`, "Our own chart".
+
+| ID | Page | Width | Problem | Why it matters | Exact fix | Severity |
+|---|---|---|---|---|---|---|
+| V14 | Home, own | 390, 320 | Caption runs 5 lines at 390 and 7 at 320. Chart starts at 574 (390) and 680 (320, leaving about 20 px of chart in a 700 px window) | The chart is the focal point of the first screen; at 320 it falls off it | Below 48rem render the phone caption in `design.md` ("Daily prices to 24 Apr 2026, at least 31 days old. Not a recommendation. Source: {source}. Chart: TradingView.", "TradingView" linked). Three lines at 390, four at 320. Strategist to confirm | Should fix |
+| V15 | Home, own | All | Vertical grid lines and two-decimal axis labels ("120.00") make it look like a terminal; the practice chart beside it has horizontal lines only and whole numbers | One family of drawings across the site | `own-chart.tsx`: `grid.vertLines.visible: false`; `localization.priceFormatter` with `maximumFractionDigits: 0` on the axis when the visible range is over 20, two decimals in the crosshair | Should fix |
+| V16 | Home, own | All | No volume bars, while the practice chart has them | Volume is part of reading price action, which is what the courses teach; the two charts should match | Add a `HistogramSeries` in `--gr-2` at 35% opacity, own price scale, `scaleMargins: { top: 0.82, bottom: 0 }`; candles get `bottom: 0.22`. One colour, never by up or down. **Decision: add it** | Should fix |
+| V17 | Home, own, empty | 390, 1440 | Move shows disabled although nothing can move | A control that cannot work reads as broken, and costs a row on phones | Hide Move in the empty state; the note takes its place | Polish |
+| V18 | Home, own | 1440, 1920 | Plot begins at the window edge (about 54 px) while the practice chart and the controls begin at the 64 px margin | Optical alignment with the controls above | Check the `.plot > .own-chart` offset from 48rem matches the practice chart; left grid border off (`leftPriceScale.visible: false`, no left border) | Polish |
+| V19 | Home, own | All | Chart name for screen readers has no currency | The axis has no sign, so the name must say it | `aria-label`: "{company}, daily prices in rupees/dollars to {date}" | Polish |
+
+**What works, keep it:** hollow/filled candles in ground and ink read clearly by day and by night; the turmeric Moving line and "Done" are unmistakable; focus ring on Move is clear at 390; the bars-blocked state falls back to the practice chart with a plain reason and a retry; no JavaScript gives the practice chart and its own note; Lightweight Charts loads only in `own`; the date of the last price is in the caption, so data age is exact.
+
+**Not checked:** the waiting state on a throttled line (seen only in code: "Loading the {company} chart"), 200% text zoom, touch drag on a real phone, frame timing.
+
 ## v2 gate, recheck
 
 Checked on the running site in Chromium at 1440 x 900, 1280 x 800 and 390 x 844, with other widths where a finding named them.

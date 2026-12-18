@@ -76,8 +76,8 @@ CREDENTIAL_CHOICES = {
 }
 CHART_CHOICES = {
     "off": "Practice chart only",
-    "tradingview": "TradingView, recent prices",
-    "own": "Our own chart, prices at least 31 days old",
+    "tradingview": "TradingView chart, recent prices (needs legal OK)",
+    "own": "Our own chart, prices at least 35 days old",
 }
 ENQUIRY_CHOICES = {"new": "New", "contacted": "Contacted", "closed": "Closed"}
 ALERT_LABELS = {"off": "Off", "pending": "Sending", "sent": "Sent", "failed": "Not sent"}
@@ -152,10 +152,14 @@ class ProfileAdmin(ContentView, model=Profile):
         "for example: See the courses. Leave both link boxes empty for no link.",
         "announcement_link_path": "The page it opens: the part after the site's name, "
         "for example: /courses or /contact.",
-        "market_chart_source": "Practice chart only: invented prices, nothing from outside. "
-        "TradingView: recent share prices from TradingView; use it only once your lawyer "
-        "and TradingView have said yes. Our own chart: real prices that are at least "
-        "31 days old, from the files loaded on the server.",
+        "market_chart_source": "Practice chart only: invented prices, nothing sent to anyone. "
+        "Use this on the live site until your lawyer has answered. "
+        "TradingView chart: recent prices shown by TradingView, which receives each visitor's "
+        "IP address. Fine for presentations; on the live site only after your lawyer and "
+        "TradingView agree. "
+        "Our own chart: real daily prices at least 35 days old, from price files you have "
+        "loaded. Nothing goes to TradingView. On the live site only once you have a data "
+        "licence.",
     }
     choices = {"market_chart_source": CHART_CHOICES}
     long_text = {"short_bio": 3, "story": 12, "vision": 2, "mission": 3}

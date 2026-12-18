@@ -1143,6 +1143,22 @@
             "title": "Source",
             "description": "Where the prices came from. Null when bars is empty."
           },
+          "adjustment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "raw",
+                  "splits"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjustment",
+            "description": "splits: adjusted for splits and bonus issues, not dividends. raw: as traded. Null when bars is empty."
+          },
           "last_date": {
             "anyOf": [
               {
@@ -1162,7 +1178,7 @@
             },
             "type": "array",
             "title": "Bars",
-            "description": "Daily, oldest first, none newer than today minus 31 days in the market's time zone."
+            "description": "Daily, oldest first, none newer than today minus 35 days in the market's time zone."
           }
         },
         "type": "object",
@@ -1171,6 +1187,7 @@
           "symbol",
           "currency",
           "source",
+          "adjustment",
           "last_date",
           "bars"
         ],

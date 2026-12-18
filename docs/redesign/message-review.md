@@ -112,3 +112,62 @@ The switch is off in the seed and on in this development copy. Keep it off in pr
 ## Test notes
 
 One test message was sent, shown as "Message sent", and deleted: one row, by its test address. The failed and "too many" states were simulated in the browser. The error page was read in its screenshot and code.
+
+## 8. Market chart module, words (branch market-chart-module, ad493bb, 18 December 2026)
+
+Checked against brief sections 12 and 14 and the module README. No code changed. Developers make the edits below.
+
+### What works
+- The three admin choices name what Home shows, not how it is built. Keep "Practice chart only".
+- The 31-day rule is stated where the prices are, and the date of the last bar is given. That is the brief's "data age is stated".
+- The empty state keeps the visitor moving: the company button stays, the practice chart shows, and the reason is in words.
+- The own-mode loading text drops "from TradingView". Correct, since nothing is fetched from TradingView.
+
+### Findings
+
+| # | Where | What is wrong | Fix | Severity |
+|---|---|---|---|---|
+| C1 | Privacy, "The market chart on the Home page" (`apps/web/content/legal.ts`) | Says the chart comes from TradingView and that TradingView receives the IP address. In `own` mode that is false, and the visitor is told about a transfer that does not happen | Replace the first paragraph with the text under "Privacy" below. Keep the list and the rest, now scoped to the TradingView chart | Blocker before `own` is shown to anyone |
+| C2 | Disclaimer, "The market chart" (`legal.ts`) | "Supplied by TradingView" and "Prices are delayed" are false in `own` mode | Text under "Disclaimer" below | Blocker, same |
+| C3 | Own caption, phones | Five lines at 390 px, longer than the chart's own header | Phone caption below; desktop caption stays | Should fix |
+| C4 | Admin help, `market_chart_source` | "Use it only once your lawyer and TradingView have said yes" contradicts the README: presentations use it now. "From the files loaded on the server" is the system's view | Help text below | Should fix |
+| C5 | Admin label "TradingView, recent prices" | "Recent" is vague; the owner needs to know this is the one with the legal question | "TradingView chart, recent prices (needs legal OK)" | Polish |
+| C6 | Empty state | "This is a practice chart: the company and prices are invented" follows straight after a real company name, so it reads as if Reliance were invented | Text below | Should fix |
+| C7 | Picker group label "End-of-day, at least 31 days old" | Fine in meaning, but "End-of-day" alone is jargon for a beginner | "Daily prices, at least 31 days old" | Polish |
+| C8 | Caption "Drawn with TradingView Lightweight Charts" | Correct and required by the licence. A beginner may read it as TradingView supplying prices | Keep the link, word it "Chart software: TradingView Lightweight Charts." | Polish |
+
+### Replacement text
+
+**Admin, labels** (`CHART_CHOICES`)
+- `off`: Practice chart only
+- `tradingview`: TradingView chart, recent prices (needs legal OK)
+- `own`: Our own chart, prices at least 31 days old
+
+**Admin, help** (`market_chart_source`)
+> Practice chart only: invented prices, nothing sent to anyone. Use this on the live site until your lawyer has answered. TradingView chart: recent prices shown by TradingView, which receives each visitor's IP address. Fine for presentations; on the live site only after your lawyer and TradingView agree. Our own chart: real daily prices at least 31 days old, from price files you have loaded. Nothing goes to TradingView. On the live site only once you have a data licence.
+
+**Own caption, 768 px and up** (unchanged meaning, C8 applied)
+> Daily prices to 14 Nov 2026, at least 31 days old. An example, not a recommendation. Source: BSE bhavcopy. Chart software: [TradingView Lightweight Charts].
+
+**Own caption, below 768 px** (two lines at 390 px; same link)
+> Prices to 14 Nov 2026, 31+ days old. Not a recommendation. Source: BSE. [Chart software]
+
+Notes for the developer: the source in the phone caption uses a short name. Add an optional short label next to `source` in the bars response, falling back to the full one; if that is too much, drop "Source: …" on phones only, since the date already states the age. "[Chart software]" links to tradingview.com, as the licence asks. Before release, check the phone caption at 360 px on a screenshot: three lines at most.
+
+**Empty state** (on screen and in the status announcement)
+> No prices loaded yet for Reliance Industries. Choose another company. Below is a practice chart with an invented company and prices. An example, not a recommendation.
+
+**Loading text**: keep "Loading the Reliance Industries chart" for `own`, "…chart from TradingView" for `tradingview`.
+
+**Picker group label, own mode**: Daily prices, at least 31 days old
+
+**Privacy, first paragraph of "The market chart on the Home page"** (needs legal review)
+> The Home page can show a price chart of a real company, in one of two ways. Our own chart: the prices come from our server and nothing is sent to anyone else. The TradingView chart: your browser gets the chart directly from TradingView, a separate company. This starts when you open the Home page, before you choose a company. When the TradingView chart is on, TradingView receives:
+
+Keep the list, the TradingView policy paragraph and "We do not receive or keep a record of the company you choose" (true in `own` too: the bars request is not logged with the visitor; backend to confirm). Change the cookies line to begin "The TradingView chart may set its own cookies…". Own mode sets none.
+
+**Disclaimer, "The market chart"** (needs legal review)
+> The Home page can show a price chart of a real company. It opens on the first company in an alphabetical list, and you can choose another. The list is not a recommendation. Prices are delayed, from TradingView, or at least 31 days old, from our own chart, and may be wrong. Do not use them to make a trading decision.
+
+### Question only the owner can answer
+- None new. The data licence for `own` (README, Open) is still the owner's choice.
