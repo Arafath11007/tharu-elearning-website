@@ -1,4 +1,5 @@
 from datetime import date, datetime, time
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -12,6 +13,7 @@ from sqlalchemy import (
     Index,
     Integer,
     MetaData,
+    Numeric,
     SmallInteger,
     Text,
     UniqueConstraint,
@@ -33,6 +35,8 @@ MILESTONE_KINDS = ("career", "teaching", "record")
 CREDENTIAL_KINDS = ("registration", "certificate", "education", "membership")
 ENQUIRY_STATUSES = ("new", "contacted", "closed")
 ALERT_STATUSES = ("off", "pending", "sent", "failed")
+CHART_SOURCES = ("off", "tradingview", "own")
+BAR_MARKETS = ("india", "us")
 
 
 def one_of(column: str, values: tuple[str, ...]) -> CheckConstraint:
@@ -83,6 +87,7 @@ class Profile(UniqueSlug, Base):
             "(announcement_link_label IS NULL) = (announcement_link_path IS NULL)",
             name="announcement_link",
         ),
+        one_of("market_chart_source", CHART_SOURCES),
     )
 
     name: Mapped[str]
@@ -101,7 +106,7 @@ class Profile(UniqueSlug, Base):
     announcement_text: Mapped[str | None]
     announcement_link_label: Mapped[str | None]
     announcement_link_path: Mapped[str | None]
-    market_chart_enabled: Mapped[bool] = mapped_column(server_default="false")
+    market_chart_source: Mapped[str] = mapped_column(server_default="off")
 
 
 class SiteSettings(UniqueSlug, Base):
@@ -314,3 +319,33 @@ CONTENT_TABLES = [
     for mapper in Base.registry.mappers
     if issubclass(mapper.class_, Content)
 ]
+
+
+class MarketBar(Base):
+    """One trading day of one company, for our own market chart. Loaded by app.market_import."""
+
+    __tablename__ = "market_bars"
+    __table_args__ = (
+        one_of("market", BAR_MARKETS),
+        UniqueConstraint("market", "symbol", "date"),
+        CheckConstraint(
+            "low > 0 AND low <= open AND low <= close AND high >= open AND high >= close",
+            name="prices",
+        ),
+        CheckConstraint("volume >= 0", name="volume"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    market: Mapped[str]
+    symbol: Mapped[str]
+    date: Mapped[date]
+    open: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    high: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    low: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    close: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    volume: Mapped[int] = mapped_column(BigInteger)
+    source: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        server_default=func.now(), server_onupdate=FetchedValue()
+    )

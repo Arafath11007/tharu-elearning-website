@@ -74,6 +74,11 @@ CREDENTIAL_CHOICES = {
     "education": "Education",
     "membership": "Membership",
 }
+CHART_CHOICES = {
+    "off": "Practice chart only",
+    "tradingview": "TradingView, recent prices",
+    "own": "Our own chart, prices at least 31 days old",
+}
 ENQUIRY_CHOICES = {"new": "New", "contacted": "Contacted", "closed": "Closed"}
 ALERT_LABELS = {"off": "Off", "pending": "Sending", "sent": "Sent", "failed": "Not sent"}
 
@@ -109,7 +114,7 @@ class ProfileAdmin(ContentView, model=Profile):
             "announcement_link_label",
             "announcement_link_path",
         ],
-        "Market chart on Home": ["market_chart_enabled"],
+        "Market chart on Home": ["market_chart_source"],
     }
     labels = {
         "name": "Name",
@@ -128,7 +133,7 @@ class ProfileAdmin(ContentView, model=Profile):
         "announcement_text": "Announcement",
         "announcement_link_label": "Link words",
         "announcement_link_path": "Link page",
-        "market_chart_enabled": "Show the market chart",
+        "market_chart_source": "What the chart on Home shows",
     }
     help = {
         "headline": "The large sentence above the practice trade on the home page.",
@@ -147,10 +152,12 @@ class ProfileAdmin(ContentView, model=Profile):
         "for example: See the courses. Leave both link boxes empty for no link.",
         "announcement_link_path": "The page it opens: the part after the site's name, "
         "for example: /courses or /contact.",
-        "market_chart_enabled": "Ticked: the home page shows recent share prices from TradingView. "
-        "Keep this off until your lawyer has confirmed that it is allowed. "
-        "Not ticked: a practice chart with invented prices shows instead.",
+        "market_chart_source": "Practice chart only: invented prices, nothing from outside. "
+        "TradingView: recent share prices from TradingView; use it only once your lawyer "
+        "and TradingView have said yes. Our own chart: real prices that are at least "
+        "31 days old, from the files loaded on the server.",
     }
+    choices = {"market_chart_source": CHART_CHOICES}
     long_text = {"short_bio": 3, "story": 12, "vision": 2, "mission": 3}
     numbers = {"years_trading": (0, 80)}
     form_overrides = {

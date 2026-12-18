@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import Result, Row, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +12,7 @@ from app.models import (
     Enquiry,
     Faq,
     Lesson,
+    MarketBar,
     Milestone,
     Module,
     Profile,
@@ -139,6 +140,19 @@ async def give_up_old_alerts(session: AsyncSession, before: datetime) -> None:
 async def pending_alerts(session: AsyncSession) -> Sequence[int]:
     query = select(Enquiry.id).where(Enquiry.alert_status == "pending").order_by(Enquiry.id)
     return (await session.scalars(query)).all()
+
+
+async def market_bars(
+    session: AsyncSession, market: str, symbol: str, until: date, limit: int
+) -> list[MarketBar]:
+    """The latest bars up to and including until, oldest first."""
+    query = (
+        select(MarketBar)
+        .where(MarketBar.market == market, MarketBar.symbol == symbol, MarketBar.date <= until)
+        .order_by(MarketBar.date.desc())
+        .limit(limit)
+    )
+    return list(reversed((await session.scalars(query)).all()))
 
 
 async def database_answers(session: AsyncSession) -> None:

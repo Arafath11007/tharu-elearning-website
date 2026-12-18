@@ -1,10 +1,12 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import repositories
 from app.errors import InvalidFieldError, NotFoundError
+from app.market_symbols import SYMBOLS
 from app.models import (
     Credential,
     Enquiry,
@@ -15,6 +17,7 @@ from app.models import (
 )
 from app.schemas import (
     AnnouncementOut,
+    BarOut,
     CourseDetail,
     CourseList,
     CourseSummary,
@@ -22,6 +25,7 @@ from app.schemas import (
     EnquiryIn,
     FaqList,
     FaqOut,
+    MarketBars,
     MilestoneOut,
     ModuleOut,
     ProfileOut,
@@ -142,3 +146,32 @@ async def receive_enquiry(
     )
     await repositories.add_enquiry(session, enquiry)
     return enquiry.id if alert else None
+
+
+# Our own chart never shows prices from the last 30 days (brief, section 14).
+BAR_AGE = timedelta(days=31)
+MAX_BARS = 500
+MARKET_ZONES = {"india": ZoneInfo("Asia/Kolkata"), "us": ZoneInfo("America/New_York")}
+CURRENCIES = {"india": "INR", "us": "USD"}
+
+
+def latest_bar_date(market: str, now: datetime) -> date:
+    """The newest trading day that may be shown: today in the market's zone, minus 31 days."""
+    return now.astimezone(MARKET_ZONES[market]).date() - BAR_AGE
+
+
+async def get_market_bars(
+    session: AsyncSession, market: str, symbol: str, now: datetime | None = None
+) -> MarketBars:
+    if symbol not in SYMBOLS[market]:
+        raise NotFoundError
+    until = latest_bar_date(market, now or datetime.now(UTC))
+    rows = await repositories.market_bars(session, market, symbol, until, MAX_BARS)
+    return MarketBars(
+        market=market,
+        symbol=symbol,
+        currency=CURRENCIES[market],
+        source=rows[-1].source if rows else None,
+        last_date=rows[-1].date if rows else None,
+        bars=[BarOut.model_validate(row) for row in rows],
+    )

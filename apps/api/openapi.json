@@ -222,6 +222,81 @@
         }
       }
     },
+    "/api/v1/market/bars": {
+      "get": {
+        "tags": [
+          "market"
+        ],
+        "summary": "Get Market Bars",
+        "operationId": "get_market_bars",
+        "parameters": [
+          {
+            "name": "market",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "india",
+                "us"
+              ],
+              "type": "string",
+              "title": "Market"
+            }
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Symbol"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketBars"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid body or query value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/enquiries": {
       "post": {
         "tags": [
@@ -364,6 +439,45 @@
           "link_path"
         ],
         "title": "AnnouncementOut"
+      },
+      "BarOut": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "open": {
+            "type": "number",
+            "title": "Open"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "close": {
+            "type": "number",
+            "title": "Close"
+          },
+          "volume": {
+            "type": "integer",
+            "title": "Volume"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume"
+        ],
+        "title": "BarOut"
       },
       "CourseDetail": {
         "properties": {
@@ -995,6 +1109,73 @@
         ],
         "title": "LessonOut"
       },
+      "MarketBars": {
+        "properties": {
+          "market": {
+            "type": "string",
+            "enum": [
+              "india",
+              "us"
+            ],
+            "title": "Market"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "INR",
+              "USD"
+            ],
+            "title": "Currency"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "Where the prices came from. Null when bars is empty."
+          },
+          "last_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Date",
+            "description": "The date of the last bar. Null when bars is empty."
+          },
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/BarOut"
+            },
+            "type": "array",
+            "title": "Bars",
+            "description": "Daily, oldest first, none newer than today minus 31 days in the market's time zone."
+          }
+        },
+        "type": "object",
+        "required": [
+          "market",
+          "symbol",
+          "currency",
+          "source",
+          "last_date",
+          "bars"
+        ],
+        "title": "MarketBars"
+      },
       "MarketText": {
         "properties": {
           "title": {
@@ -1253,10 +1434,15 @@
             ],
             "description": "Null when there is no bar to show."
           },
-          "market_chart_enabled": {
-            "type": "boolean",
-            "title": "Market Chart Enabled",
-            "description": "False shows the practice chart on Home instead of the market chart."
+          "market_chart_source": {
+            "type": "string",
+            "enum": [
+              "off",
+              "tradingview",
+              "own"
+            ],
+            "title": "Market Chart Source",
+            "description": "What Home shows: off is the practice chart, tradingview the TradingView chart, own our chart from /market/bars."
           },
           "site": {
             "$ref": "#/components/schemas/SiteOut"
@@ -1283,7 +1469,7 @@
           "credentials",
           "testimonials",
           "announcement",
-          "market_chart_enabled",
+          "market_chart_source",
           "site"
         ],
         "title": "ProfileOut"

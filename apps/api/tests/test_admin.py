@@ -401,7 +401,7 @@ async def test_announcement_is_saved_and_refreshes_the_site(
     assert refreshes == [True]
 
 
-async def test_market_chart_switch_works_both_ways_and_refreshes_the_site(
+async def test_market_chart_chooser_switches_between_sources_and_refreshes_the_site(
     app: FastAPI,
     admin: AsyncClient,
     client: AsyncClient,
@@ -413,18 +413,22 @@ async def test_market_chart_switch_works_both_ways_and_refreshes_the_site(
     page = (await admin.get("/admin/profile/edit/1")).text
     assert "Market chart on Home" in page
     assert "Practice trade heading" in page
-    assert "until your lawyer has confirmed" in page
+    assert "your lawyer and TradingView have said yes" in page
+    assert "at least 31 days old" in page
     values = form_values(page)
-    assert "market_chart_enabled" not in values  # off until someone ticks it
+    assert values["market_chart_source"] == ["off"]
 
-    ticked = values | {"market_chart_enabled": ["y"]}
-    assert (await admin.post("/admin/profile/edit/1", data=ticked)).status_code == 302
-    assert (await client.get("/api/v1/profile")).json()["market_chart_enabled"] is True
-    assert "market_chart_enabled" in form_values((await admin.get("/admin/profile/edit/1")).text)
+    for choice in ("tradingview", "own", "off"):
+        changed = values | {"market_chart_source": [choice]}
+        assert (await admin.post("/admin/profile/edit/1", data=changed)).status_code == 302
+        assert (await client.get("/api/v1/profile")).json()["market_chart_source"] == choice
+        saved = form_values((await admin.get("/admin/profile/edit/1")).text)
+        assert saved["market_chart_source"] == [choice]
+    assert refreshes == [True, True, True]
 
-    assert (await admin.post("/admin/profile/edit/1", data=values)).status_code == 302
-    assert (await client.get("/api/v1/profile")).json()["market_chart_enabled"] is False
-    assert refreshes == [True, True]
+    wrong = values | {"market_chart_source": ["live"]}
+    assert (await admin.post("/admin/profile/edit/1", data=wrong)).status_code == 400
+    assert (await client.get("/api/v1/profile")).json()["market_chart_source"] == "off"
 
 
 async def test_menu_names_the_announcement_and_chart(

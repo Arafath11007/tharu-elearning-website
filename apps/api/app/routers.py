@@ -20,6 +20,7 @@ from app.schemas import (
     HealthOk,
     HealthUnavailable,
     LevelFilter,
+    MarketBars,
     MarketFilter,
     ProfileOut,
 )
@@ -73,6 +74,11 @@ async def get_course(session: Session, slug: str) -> CourseDetail:
 @router.get("/faqs", tags=["content"])
 async def list_faqs(session: Session) -> FaqList:
     return await services.list_general_faqs(session)
+
+
+@router.get("/market/bars", responses=NOT_FOUND | INVALID, tags=["market"])
+async def get_market_bars(session: Session, market: MarketFilter, symbol: str) -> MarketBars:
+    return await services.get_market_bars(session, market, symbol)
 
 
 @router.post(

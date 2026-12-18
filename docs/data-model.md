@@ -26,11 +26,11 @@ Every **content** table (`profiles`, `site_settings`, `courses`, `modules`, `les
 
 ## `profiles`
 
-`name`, `headline`, `short_bio`, `story`, `vision`, `mission` (`text`), `years_trading` (`smallint`), `photo_url`, `photo_alt` (`text`, nullable), `photo_is_placeholder` (`boolean`), `approach`, `markets`, `class_steps` (`jsonb`), `announcement_text`, `announcement_link_label`, `announcement_link_path` (`text`, nullable; check: label and path are both set or both null), `market_chart_enabled` (`boolean`, default `false`).
+`name`, `headline`, `short_bio`, `story`, `vision`, `mission` (`text`), `years_trading` (`smallint`), `photo_url`, `photo_alt` (`text`, nullable), `photo_is_placeholder` (`boolean`), `approach`, `markets`, `class_steps` (`jsonb`), `announcement_text`, `announcement_link_label`, `announcement_link_path` (`text`, nullable; check: label and path are both set or both null), `market_chart_source` (`text`, `off`, `tradingview` or `own`, default `off`).
 
 A blank `announcement_text` hides the bar and keeps the link for next time. The admin checks the lengths and the path.
 
-`market_chart_enabled` stays `false` in production until the lawyer clears the market chart. The seed leaves it `false` too.
+`market_chart_source` stays `off` in production until the lawyer clears the market chart. The seed leaves it `off` too.
 
 The `jsonb` lists are short, always read together with the profile and never queried alone. Pydantic checks their shape on read. The API serves the first published profile.
 
@@ -88,6 +88,12 @@ Not content, so it has no slug, status or sort order.
 | `created_at` | `timestamptz` | Indexed, for newest-first reading and later deletion of old records |
 
 Every foreign key has an index.
+
+## `market_bars`
+
+Daily prices for our own market chart. Not content: no `slug`, `status` or `sort_order`, and not in the admin. Loaded only by `python -m app.market_import`.
+
+`id`, `market` (`text`, check: `india`, `us`), `symbol` (`text`, as in the web app's company list), `date` (`date`, the exchange's trading day), `open`, `high`, `low`, `close` (`numeric(14,4)`, in INR or USD by market; check: low above 0 and high and low contain open and close), `volume` (`bigint`, not below 0), `source` (`text`), `created_at`, `updated_at`. Unique on `market`, `symbol`, `date`; loading a day again replaces it. The API never returns a bar newer than today minus 31 days in the market's time zone, whatever the table holds.
 
 ## Seed
 

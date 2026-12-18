@@ -40,7 +40,7 @@ Every error, including validation, has this shape:
 
 | HTTP | `code` | When |
 |---|---|---|
-| 404 | `not_found` | No published item has that slug, no profile is published, or the address or method does not exist |
+| 404 | `not_found` | No published item has that slug, no profile is published, a market symbol is not in the list, or the address or method does not exist |
 | 422 | `validation_error` | Invalid body or query value |
 | 429 | `rate_limited` | Too many enquiries; includes `Retry-After` in seconds |
 | 500 | `internal_error` | Anything unexpected; no internal details |
@@ -86,7 +86,7 @@ Rajesh's profile plus everything else that is one-of-a-kind on the site. One req
   ],
   "testimonials": [],
   "announcement": { "text": "string", "link_label": "See the courses", "link_path": "/courses" },
-  "market_chart_enabled": false,
+  "market_chart_source": "off",
   "site": {
     "site_name": "EduFex",
     "tagline": "string",
@@ -104,7 +104,10 @@ Rajesh's profile plus everything else that is one-of-a-kind on the site. One req
 - For milestones and credentials, `is_placeholder: true` must render as a clearly marked empty slot, never as a real entry. For schedule blocks it shows the block with a visible "Example hours" label, and no next live session is announced from it as fact.
 - `story` and other text must not repeat `years_trading`, so changing the number in one place is enough.
 - `announcement` is the slim bar at the top of every page. It is `null` when its text is blank, and then no bar is shown. `text` is plain text of up to 90 characters. `link_label` (up to 30 characters) and `link_path` are both set or both `null`. `link_path` is a page on this site: it starts with a single `/` and never contains `//`, a backslash or a space.
-- `market_chart_enabled` is never `null`. `true` shows the TradingView market chart on Home. `false`, the default, shows the practice chart with invented prices instead, and the page loads nothing from TradingView.
+- `market_chart_source` is never `null`. It is `off`, `tradingview` or `own`, and chooses what Home shows:
+  - `off`, the default: the practice chart with invented prices. The page loads nothing from TradingView and asks nothing from `/market/bars`.
+  - `tradingview`: the TradingView market chart, with recent prices.
+  - `own`: our own chart, drawn from `GET /api/v1/market/bars`, with prices at least 31 days old.
 - Exchange hours are not in the API. The web app calculates them: NSE and BSE 09:15 to 15:30 `Asia/Kolkata`, NYSE and Nasdaq 09:30 to 16:00 `America/New_York`.
 - `testimonials` items are `{ "quote", "author_name", "course_title" }`; `course_title` can be `null`. It is empty until real ones exist, and the section does not render.
 
@@ -205,6 +208,35 @@ Success is `201`:
 - **Rate limit:** 10 requests per IP address in 10 minutes. The limit is loose because many Indian mobile users share one address. The address is the direct connection unless `TRUSTED_PROXIES` is set; only then is `X-Forwarded-For` read.
 - **Privacy:** name, email, phone and message are never logged, and nothing the visitor typed is echoed back in errors.
 
+## `GET /api/v1/market/bars`
+
+Daily prices for our own market chart on Home, used when `market_chart_source` is `own`.
+
+| Query | Values |
+|---|---|
+| `market` | `india`, `us` (required) |
+| `symbol` | One of the symbols in the web app's company list, for example `BSE:RELIANCE` or `NASDAQ:AAPL` (required) |
+
+```json
+{
+  "market": "india",
+  "symbol": "BSE:RELIANCE",
+  "currency": "INR",
+  "source": "BSE bhavcopy",
+  "last_date": "2026-11-16",
+  "bars": [
+    { "date": "2026-11-13", "open": 1480.5, "high": 1495.0, "low": 1472.25, "close": 1490.1, "volume": 5123400 },
+    { "date": "2026-11-16", "open": 1490.0, "high": 1501.0, "low": 1484.0, "close": 1498.75, "volume": 4210050 }
+  ]
+}
+```
+
+- `bars` are daily, oldest first, at most the latest 500. `date` is the trading day in the exchange's own calendar. Prices are numbers in `currency` (`INR` for `india`, `USD` for `us`); `volume` is a whole number of shares.
+- No bar is newer than today minus 31 days, where today is the date in `Asia/Kolkata` for `india` and in `America/New_York` for `us`. The server enforces this whatever the database holds, so the chart never shows prices from the last 30 days.
+- `source` names where the prices came from and `last_date` is the date of the last bar. Both are `null` when `bars` is `[]`.
+- A symbol that is not in the list returns 404 `not_found`. A listed symbol with no stored prices returns `200` with `"bars": []`.
+- The symbol must belong to the market: `market=us&symbol=BSE:RELIANCE` returns 404.
+
 ## Files
 
 `GET /media/{file}` serves photos and certificate files uploaded in the admin. Uploads accept JPEG, PNG, WebP and PDF up to 5 MB, checked by content, under a random name. When a file is replaced or its entry is deleted, the old file is deleted too.
@@ -237,7 +269,7 @@ Each stored enquiry sends one email to the address in Site settings, "Send enqui
 | Page | Requests |
 |---|---|
 | All (announcement bar, header, footer) | `/profile` |
-| Home | `/profile`, `/courses`, `/courses/{slug}` for each course, `/faqs` |
+| Home | `/profile`, `/courses`, `/courses/{slug}` for each course, `/faqs`; in the browser, `/market/bars` when `market_chart_source` is `own` |
 | About | `/profile` |
 | Courses | `/courses` |
 | Course detail | `/courses`, `/courses/{slug}` |
