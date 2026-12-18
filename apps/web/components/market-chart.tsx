@@ -18,7 +18,7 @@ export function drawnFrom(prices: MarketBars): Drawn | null {
   if (!prices.bars.length || !prices.last_date) return null;
   if (prices.kind === "sample") return { kind: "sample" };
   return {
-    kind: "real", lastDate: prices.last_date, provider: prices.provider_name ?? "", attribution: prices.attribution ?? "",
+    kind: "real", lastDate: prices.last_date, provider: prices.source ?? "", attribution: prices.attribution ?? "",
     adjusted: prices.adjustment === "splits",
   };
 }

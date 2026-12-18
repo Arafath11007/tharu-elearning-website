@@ -11,6 +11,11 @@ const idOf = (company: Company) => `company-${company.symbol.replace(/\W/g, "-")
 
 export function CompanyPicker({ market, companies, chosen, own, onChoose, onClose }: Props) {
   const total = companies.india.length + companies.us.length;
+  const all = [...companies.india, ...companies.us];
+  const invented = all.filter(({ kind }) => kind === "sample").length;
+  const intro = invented === all.length
+    ? "Invented companies with invented prices, for learning to read a chart."
+    : invented ? "Large, well-known companies, and invented ones with invented prices." : "Large, well-known companies.";
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   // Choosing a company can change `market` before this unmounts, which must not open the dialog again.
@@ -74,7 +79,8 @@ export function CompanyPicker({ market, companies, chosen, own, onChoose, onClos
           <button type="button" aria-label="Close the list" onClick={() => dialog.current?.close()}><Cross /></button>
         </div>
         <p className="type-small">
-          Large, well-known companies in alphabetical order. They are examples to explore, not Rajesh&apos;s picks.{" "}
+          {intro} They are
+          examples to explore, not Rajesh&apos;s picks.{" "}
           {own ? null : <Link href="/privacy#market-chart" className="inline-block">What TradingView receives</Link>}
         </p>
         <input
@@ -90,7 +96,7 @@ export function CompanyPicker({ market, companies, chosen, own, onChoose, onClos
         <div id="companies" role="listbox" aria-label="Companies">
           {groups.map(({ side, title, age, found }) => (
             <div key={side} role="group" aria-labelledby={`companies-${side}`}>
-              <div id={`companies-${side}`} className="company-group">{title} <span>{own ? "Daily prices, at least 35 days old" : age}</span></div>
+              <div id={`companies-${side}`} className="company-group">{title} <span>{!own ? age : companies[side][0]?.kind === "sample" ? "Invented prices" : "Daily prices, at least 35 days old"}</span></div>
               <div className="company-columns" role="presentation">
                 {found.map((company) => (
                   <div

@@ -83,7 +83,7 @@ export function OwnChart({ market, company, moving, onReady, onFail, onEmpty }: 
       made.timeScale().setVisibleLogicalRange({ from: count - shown(box.current.clientWidth), to: count + 1 });
       chart.current = made;
       box.current.setAttribute("aria-label", about.kind === "sample"
-        ? `${company.name}, sample prices, not real`
+        ? `${company.name}, invented prices`
         : `${company.name}, daily prices in ${CURRENCY[market]} to ${longDate(prices.last_date, true)}`);
       drew(about);
     })().catch(() => {

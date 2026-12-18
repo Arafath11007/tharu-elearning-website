@@ -198,9 +198,9 @@ it("draws our own chart from real prices, with its date, provider, credit line a
   expect(plot()).toHaveAttribute("data-state", "ready");
   expect(frame()).toBeNull();
   expect(document.querySelector(".chart-note .max-md\\:hidden")).toHaveTextContent(
-    "Daily prices to 13 Nov 2026, at least 35 days old, adjusted for splits. An example, not a recommendation. Source: Example Data Ltd. Prices: Example Data Ltd. Chart software: TradingView Lightweight Charts.",
+    "Daily prices to 13 Nov 2026, at least 35 days old, adjusted for splits. An example, not a recommendation. Source: BSE bhavcopy. Prices: Example Data Ltd. Chart software: TradingView Lightweight Charts.",
   );
-  expect(screen.getByText(/^Daily prices to 13 Nov 2026, 35\+ days old, split-adjusted\. Not a recommendation\. Source: Example Data Ltd\. Prices: Example Data Ltd\. Chart software:/)).toBeInTheDocument();
+  expect(screen.getByText(/^Daily prices to 13 Nov 2026, 35\+ days old, split-adjusted\. Not a recommendation\. Source: BSE bhavcopy\. Prices: Example Data Ltd\. Chart software:/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "TradingView Lightweight Charts" })).toHaveAttribute("href", "https://www.tradingview.com/");
   expect(screen.getByRole("img", { name: "Asian Paints, daily prices in rupees to 13 November 2026" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "What TradingView receives" })).toBeNull();
@@ -243,27 +243,27 @@ it("leaves out the split adjustment when the prices are raw", async () => {
 
 const SAMPLE = { ...BARS, kind: "sample", source: "Sample data", provider_name: null, attribution: null };
 
-it("labels sample prices as not real, without a date, exchange or provider", async () => {
+it("labels sample prices as invented, without a date, exchange or provider", async () => {
   answer(SAMPLE);
   open("own");
   await settle();
   expect(plot()).toHaveAttribute("data-state", "ready");
   const note = document.querySelector(".chart-note.needs-js")!;
   expect(note.querySelector(".max-md\\:hidden")).toHaveTextContent(
-    "Sample prices, not real. An example for learning to read a chart. Chart software: TradingView Lightweight Charts.",
+    "Invented company and prices. An example for learning to read a chart, not a recommendation. Chart software: TradingView Lightweight Charts.",
   );
-  expect(note.querySelector(".md\\:hidden")).toHaveTextContent("Sample prices, not real. Chart software: TradingView.");
+  expect(note.querySelector(".md\\:hidden")).toHaveTextContent("Invented company and prices. Not a recommendation. Chart software: TradingView.");
   expect(note.textContent).not.toMatch(/BSE|Sample data|2026|Source/);
-  expect(screen.getByRole("img", { name: "Asian Paints, sample prices, not real" })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Asian Paints, invented prices" })).toBeInTheDocument();
 });
 
 it("holds the caption's space with the opening company's own note, unseen, until the prices arrive", async () => {
   answer(SAMPLE);
-  render(<MarketDesk source="own" companies={COMPANIES} opening={{ kind: "sample" }} practice={null} />);
+  render(<MarketDesk source="own" companies={COMPANIES} opening={{ india: { kind: "sample" }, us: null }} practice={null} />);
   const note = document.querySelector(".chart-note.needs-js")!;
   expect(note).toHaveClass("invisible");
   expect(note).toHaveAttribute("aria-hidden", "true");
-  expect(note).toHaveTextContent(/^Sample prices, not real\./);
+  expect(note).toHaveTextContent(/^Invented company and prices\./);
   act(() => vi.advanceTimersByTime(300));
   await settle();
   expect(note).not.toHaveClass("invisible");
@@ -283,4 +283,28 @@ it("shows only the practice chart when the company list is empty", () => {
   expect(plot()).toHaveAttribute("data-state", "practice");
   expect(fetch).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: /^Company shown/ })).toBeNull();
+});
+
+const SAMPLE_COMPANIES = {
+  india: [{ symbol: "SAMPLE:A", name: "Sample company A", exchange: "Sample", kind: "sample" as const }],
+  us: [{ symbol: "NASDAQ:AAPL", name: "Apple", exchange: "Nasdaq", kind: "real" as const }],
+};
+
+it("chooses the caption per market: invented in one, real in the other", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (address: string) => new Response(JSON.stringify(
+    address.includes("SAMPLE") ? { ...SAMPLE, symbol: "SAMPLE:A" } : { ...BARS, market: "us", symbol: "NASDAQ:AAPL", currency: "USD" },
+  ))));
+  render(<MarketDesk source="own" companies={SAMPLE_COMPANIES} practice={null} />);
+  act(() => vi.advanceTimersByTime(300));
+  await settle();
+  expect(screen.getByRole("img", { name: "Sample company A, invented prices" })).toBeInTheDocument();
+  expect(document.querySelector(".chart-note.needs-js")).toHaveTextContent(/^Invented company and prices\./);
+  fireEvent.click(screen.getByRole("radio", { name: "US" }));
+  act(() => vi.advanceTimersByTime(20));
+  await settle();
+  expect(screen.getByRole("img", { name: "Apple, daily prices in dollars to 13 November 2026" })).toBeInTheDocument();
+  expect(document.querySelector(".chart-note.needs-js")).toHaveTextContent(/Source: BSE bhavcopy\. Prices: Example Data Ltd\./);
+  fireEvent.click(screen.getByRole("button", { name: /^Company shown/ }));
+  expect(screen.getByText(/^Large, well-known companies, and invented ones with invented prices\./)).toBeInTheDocument();
+  expect(screen.getByText("Invented prices")).toBeInTheDocument();
 });

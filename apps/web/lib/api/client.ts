@@ -55,9 +55,9 @@ export async function getCourseDetails(): Promise<CourseDetail[]> {
 }
 
 /** The picker's companies. Home still renders without them, with the practice chart, so a failure gives an empty list. */
-export async function getMarketCompanies(): Promise<Schemas["CompanyOut"][]> {
+export async function getMarketCompanies(kind?: "real"): Promise<Schemas["CompanyOut"][]> {
   try {
-    return (await json<Schemas["CompanyList"]>("/market/companies")).items;
+    return (await json<Schemas["CompanyList"]>(`/market/companies${kind ? `?kind=${kind}` : ""}`)).items;
   } catch {
     return [];
   }

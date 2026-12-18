@@ -21,10 +21,15 @@ import { HOME_HEADLINE } from "@/lib/site";
 export const metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
-  const [profile, courses, faqs, companyList] = await Promise.all([getProfile(), getCourseDetails(), getFaqs(), getMarketCompanies()]);
-  const companies = byMarket(companyList);
-  const first = companies.india[0];
-  const openingBars = profile.market_chart_source === "own" && first ? await getOpeningBars("india", first.symbol) : null;
+  const [profile, courses, faqs] = await Promise.all([getProfile(), getCourseDetails(), getFaqs()]);
+  const own = profile.market_chart_source === "own";
+  // Our own chart lists the kind it serves in each market now; TradingView can open only real companies.
+  const companies = byMarket(await getMarketCompanies(own ? undefined : "real"));
+  const [india, us] = await Promise.all((["india", "us"] as const).map(async (market) => {
+    const first = companies[market][0];
+    const bars = own && first ? await getOpeningBars(market, first.symbol) : null;
+    return bars && drawnFrom(bars);
+  }));
   const facts = [
     ["Trading for", profile.years_trading ? plural(profile.years_trading, "year") : null],
     ["Markets", list(profile.markets.map((market) => market.title))],
@@ -47,7 +52,7 @@ export default async function Home() {
             </div>
           </div>
         </div>
-        <MarketDesk source={profile.market_chart_source} companies={companies} opening={openingBars && drawnFrom(openingBars)} practice={<PracticeChart />} />
+        <MarketDesk source={profile.market_chart_source} companies={companies} opening={{ india, us }} practice={<PracticeChart />} />
       </section>
 
       <section id="rajesh" className="teacher page band" aria-labelledby="teacher-title">

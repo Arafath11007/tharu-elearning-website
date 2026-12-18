@@ -1,5 +1,6 @@
 export type Market = "india" | "us";
-export type Company = { symbol: string; name: string; exchange: string };
+/** `sample` companies are invented, with invented prices, for our own chart only. */
+export type Company = { symbol: string; name: string; exchange: string; kind?: "sample" | "real" };
 
 /** One market's companies, in the order the admin set. The first one opens. */
 export type Companies = Record<Market, Company[]>;

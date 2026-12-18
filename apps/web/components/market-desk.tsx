@@ -58,10 +58,10 @@ function OwnNote({ drawn, standIn }: { drawn: Drawn | null; standIn: Drawn | nul
     return (
       <p {...hidden}>
         <span className="max-md:hidden">
-          Sample prices, not real. An example for learning to read a chart.{" "}
+          Invented company and prices. An example for learning to read a chart, not a recommendation.{" "}
           <span className="inline-block">Chart software: <a {...TRADINGVIEW_LINK}>TradingView Lightweight Charts</a>.</span>
         </span>
-        <span className="md:hidden">Sample prices, not real. Chart software: <a {...TRADINGVIEW_LINK}>TradingView</a>.</span>
+        <span className="md:hidden">Invented company and prices. Not a recommendation. Chart software: <a {...TRADINGVIEW_LINK}>TradingView</a>.</span>
       </p>
     );
   }
@@ -95,8 +95,8 @@ export function chart(source: ChartSource, { key, ...props }: ChartProps & { key
  *
  * The chart waits in "idle" until something calls `setState("loading")`. A consent button would do that instead of `whenIdle`.
  */
-export function MarketDesk({ source: chosenSource, companies, opening = null, practice }: {
-  source: ChartSource; companies: Companies; opening?: Drawn | null; practice: ReactNode;
+export function MarketDesk({ source: chosenSource, companies, opening, practice }: {
+  source: ChartSource; companies: Companies; opening?: Record<Market, Drawn | null>; practice: ReactNode;
 }) {
   // Without companies in both markets there is nothing to open, so only the practice chart shows.
   const source = companies.india.length && companies.us.length ? chosenSource : "off";
@@ -116,7 +116,7 @@ export function MarketDesk({ source: chosenSource, companies, opening = null, pr
   // The company button stays when a company has no prices, so the visitor can choose another.
   const controls = state !== "off" && state !== "failed";
   const practising = !controls || state === "empty";
-  const age = (side: Market) => (own ? "Daily prices, at least 35 days old" : MARKET_COPY[side].age);
+  const age = (side: Market) => (!own ? MARKET_COPY[side].age : chosen[side]?.kind === "sample" ? "Invented prices" : "Daily prices, at least 35 days old");
 
   // The boot script has already coloured the page. This is for arriving from another page, and for the controls.
   useLayoutEffect(() => {
@@ -226,7 +226,7 @@ export function MarketDesk({ source: chosenSource, companies, opening = null, pr
             </button>}
             {own ? (
               state === "empty" ? null : (
-                <OwnNote drawn={drawn} standIn={opening} />
+                <OwnNote drawn={drawn} standIn={opening?.[market] ?? null} />
               )
             ) : (
               <p className="chart-note needs-js">

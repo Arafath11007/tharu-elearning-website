@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect, test } from "@playwright/test";
-import { type ChartSource, TEST_LICENCE, loadRealPrices, removeRealPrices, restoreDataMode, setChartSource, setDataMode } from "../stack";
+import { type ChartSource, REAL_SOURCE, TEST_LICENCE, loadRealPrices, removeRealPrices, restoreDataMode, setChartSource, setDataMode } from "../stack";
 
 const TRADINGVIEW = /^https:\/\/([\w-]+\.)*tradingview(-widget)?\.com\//;
 const plot = (page: Page) => page.locator(".plot");
@@ -216,12 +216,12 @@ test.describe("with our own chart and sample prices", () => {
     await page.goto("/");
     await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
     await expect(plot(page).locator(".own-chart canvas").first()).toBeVisible();
-    await expect(page.getByRole("img", { name: /, sample prices, not real$/ })).toBeAttached();
+    await expect(page.getByRole("img", { name: /^Sample company A, invented prices$/ })).toBeAttached();
     const note = page.locator(".chart-note").filter({ visible: true });
     const wide = wideWindow(page);
     await expect(note.locator("> span").filter({ visible: true })).toHaveText(wide
-      ? "Sample prices, not real. An example for learning to read a chart. Chart software: TradingView Lightweight Charts."
-      : "Sample prices, not real. Chart software: TradingView.");
+      ? "Invented company and prices. An example for learning to read a chart, not a recommendation. Chart software: TradingView Lightweight Charts."
+      : "Invented company and prices. Not a recommendation. Chart software: TradingView.");
     await expect(note.getByRole("link", { name: wide ? "TradingView Lightweight Charts" : "TradingView", exact: true })).toBeVisible();
     await expect(page.locator("iframe")).toHaveCount(0);
     await page.getByRole("button", { name: /^Move/ }).click();
@@ -232,11 +232,13 @@ test.describe("with our own chart and sample prices", () => {
 
   test("the chart does not move when its prices and caption arrive", async ({ page }) => measureShift(page));
 
-  test("the picker lists the admin's companies under their exchanges", async ({ page }) => {
+  test("the picker lists only invented companies, labelled as invented", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: /^Company shown/ }).click();
-    await expect(page.getByRole("dialog").getByText("India, BSE")).toBeVisible();
-    await expect(page.getByRole("dialog").getByText(/^US, /)).toBeAttached();
+    const list = page.getByRole("dialog");
+    await expect(list.getByText("Invented companies with invented prices, for learning to read a chart.", { exact: false })).toBeVisible();
+    await expect(list.getByRole("option")).toHaveCount(8);
+    await expect(list.getByRole("option", { name: /^Sample company A/ }).first()).toBeAttached();
   });
 
   test("when our prices do not arrive, the practice chart takes over", async ({ page }) => {
@@ -265,7 +267,7 @@ test.describe("with our own chart and real prices", () => {
     await page.goto("/");
     await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
     const note = page.locator(".chart-note").filter({ visible: true });
-    const credit = `Source: ${TEST_LICENCE.provider}. ${TEST_LICENCE.attribution}`;
+    const credit = `Source: ${REAL_SOURCE}. ${TEST_LICENCE.attribution}`;
     await expect(note).toContainText(wideWindow(page)
       ? `at least 35 days old, adjusted for splits. An example, not a recommendation. ${credit} Chart software: TradingView Lightweight Charts.`
       : `35+ days old, split-adjusted. Not a recommendation. ${credit} Chart software: TradingView.`);
@@ -294,4 +296,41 @@ test.describe("with our own chart and real prices", () => {
     await expect(plot(page)).toHaveAttribute("data-state", "practice", { timeout: 15_000 });
     await expect(page.getByRole("button", { name: "Try the market chart again" })).toBeVisible();
   });
+});
+
+test.describe("with real prices licensed for India only", () => {
+  let source: ChartSource;
+  let data: string;
+  test.beforeAll(async () => {
+    loadRealPrices("india", "BSE:ASIANPAINT");
+    data = await setDataMode("real", { india: true, us: false });
+    source = await setChartSource("own");
+  });
+  test.afterAll(async () => {
+    removeRealPrices();
+    if (data) await restoreDataMode(data);
+    if (source) await setChartSource(source);
+  });
+
+  test("India shows real prices and the US invented ones, each with its own caption", async ({ page }) => {
+    await page.goto("/");
+    await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+    await expect(page.getByRole("img", { name: /^Asian Paints, daily prices in rupees to / })).toBeAttached();
+    const note = page.locator(".chart-note").filter({ visible: true });
+    await expect(note).toContainText(`Source: ${REAL_SOURCE}.`);
+    await page.getByRole("group", { name: "Market", exact: true }).getByLabel("US").check({ force: true });
+    await expect(page.getByRole("img", { name: /^Sample company A, invented prices$/ })).toBeAttached({ timeout: 15_000 });
+    await expect(note).toContainText("Invented company and prices.");
+    await expect(note).not.toContainText("Source:");
+  });
+});
+
+test("the TradingView picker lists only real companies", async ({ page }) => {
+  await page.route(TRADINGVIEW, (route) => route.abort());
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Company shown/ }).click();
+  const list = page.getByRole("dialog");
+  await expect(list.getByRole("option")).toHaveCount(44);
+  await expect(list.getByRole("option", { name: /^Sample company/ })).toHaveCount(0);
+  await expect(list.getByText("India, BSE")).toBeVisible();
 });

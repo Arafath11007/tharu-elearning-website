@@ -79,11 +79,11 @@ export function loadRealPrices(market: "india" | "us", symbol: string, days = 80
   const file = `/tmp/${MARK}-prices.csv`;
   compose(["exec", "-T", "api", "sh", "-c", `cat > ${file}`], `${lines.join("\n")}\n`);
   // The image has its packages installed and no writable uv cache, so plain python.
-  compose(["exec", "-T", "api", "python", "-m", "app.market_import", "csv", file, "--market", market, "--symbol", symbol, "--source", REAL_SOURCE, "--replace"]);
+  compose(["exec", "-T", "api", "python", "-m", "app.market_import", "csv", file, "--market", market, "--symbol", symbol, "--source", REAL_SOURCE, "--attribution", TEST_LICENCE.attribution, "--replace"]);
   compose(["exec", "-T", "api", "rm", file]);
 }
 
-const REAL_SOURCE = `${MARK} provider file`;
+export const REAL_SOURCE = `${MARK} provider file`;
 
 export function removeRealPrices(): void {
   sql(`DELETE FROM market_bars WHERE kind = 'real' AND source = '${REAL_SOURCE}'`);
@@ -92,11 +92,15 @@ export function removeRealPrices(): void {
 export const TEST_LICENCE = { provider: "Example Data Ltd", attribution: "Prices: Example Data Ltd." };
 
 /** Switches "Market data" to real prices with a filled-in test licence, or back. Returns the settings to put back. */
-export async function setDataMode(mode: "sample" | "real"): Promise<string> {
-  const [before] = sql("SELECT json_build_object('data_mode', data_mode, 'provider_name', provider_name, 'attribution', attribution, 'licence_reference', licence_reference, 'licence_confirmed', licence_confirmed) FROM market_data_settings");
+export async function setDataMode(mode: "sample" | "real", markets: { india: boolean; us: boolean } = { india: true, us: true }): Promise<string> {
+  const [before] = sql(`SELECT json_build_object('data_mode', data_mode, 'provider_name', provider_name, 'attribution', attribution,
+    'licence_reference', licence_reference, 'licence_confirmed', licence_confirmed, 'licence_expires_on', licence_expires_on,
+    'licence_india', licence_india, 'licence_us', licence_us, 'licence_confirmed_by', licence_confirmed_by,
+    'licence_confirmed_at', licence_confirmed_at) FROM market_data_settings`);
   if (mode === "real") {
     sql(`UPDATE market_data_settings SET data_mode = 'real', provider_name = '${TEST_LICENCE.provider}', attribution = '${TEST_LICENCE.attribution}',
-         licence_reference = '${MARK} licence', licence_confirmed = true`);
+         licence_reference = '${MARK} licence', licence_confirmed = true, licence_expires_on = current_date + 30,
+         licence_india = ${markets.india}, licence_us = ${markets.us}, licence_confirmed_by = '${MARK}', licence_confirmed_at = now()`);
   } else {
     sql("UPDATE market_data_settings SET data_mode = 'sample'");
   }
@@ -107,7 +111,11 @@ export async function setDataMode(mode: "sample" | "real"): Promise<string> {
 export async function restoreDataMode(before: string): Promise<void> {
   const json = before.replace(/'/g, "''");
   sql(`UPDATE market_data_settings s SET data_mode = j.data_mode, provider_name = j.provider_name, attribution = j.attribution,
-       licence_reference = j.licence_reference, licence_confirmed = j.licence_confirmed
-       FROM json_to_record('${json}') AS j(data_mode text, provider_name text, attribution text, licence_reference text, licence_confirmed boolean)`);
+       licence_reference = j.licence_reference, licence_confirmed = j.licence_confirmed, licence_expires_on = j.licence_expires_on,
+       licence_india = j.licence_india, licence_us = j.licence_us, licence_confirmed_by = j.licence_confirmed_by,
+       licence_confirmed_at = j.licence_confirmed_at
+       FROM json_to_record('${json}') AS j(data_mode text, provider_name text, attribution text, licence_reference text,
+         licence_confirmed boolean, licence_expires_on date, licence_india boolean, licence_us boolean,
+         licence_confirmed_by text, licence_confirmed_at timestamptz)`);
   await refreshSite();
 }

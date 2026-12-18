@@ -204,6 +204,12 @@ export interface components {
              * @description The plain label to show, for example BSE or Nasdaq.
              */
             exchange: string;
+            /**
+             * Kind
+             * @description sample: an invented company. real: a listed one.
+             * @enum {string}
+             */
+            kind: "sample" | "real";
         };
         /** CourseDetail */
         CourseDetail: {
@@ -459,7 +465,7 @@ export interface components {
             currency: "INR" | "USD";
             /**
              * Kind
-             * @description The site's data mode. sample: invented prices, label them as such.
+             * @description Decided per market. sample: invented prices of an invented company, label them as such.
              * @enum {string}
              */
             kind: "sample" | "real";
@@ -470,12 +476,12 @@ export interface components {
             source: string | null;
             /**
              * Provider Name
-             * @description Set in real mode only, shown in the caption.
+             * @description The licence holder, in real mode only, shown in the caption.
              */
             provider_name: string | null;
             /**
              * Attribution
-             * @description Set in real mode only, shown in the caption exactly as written.
+             * @description The credit line of the bars served, shown exactly as written. Null for sample prices and when bars is empty.
              */
             attribution: string | null;
             /**
@@ -872,6 +878,7 @@ export interface operations {
         parameters: {
             query?: {
                 market?: ("india" | "us") | null;
+                kind?: ("sample" | "real") | null;
             };
             header?: never;
             path?: never;
