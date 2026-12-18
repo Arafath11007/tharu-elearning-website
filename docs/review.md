@@ -1,6 +1,6 @@
 # Test review
 
-- [Market data and companies in the admin, 18 December 2026](#market-data-and-companies-in-the-admin-18-december-2026): current.
+- [Market data and companies in the admin, 18 December 2026](#market-data-and-companies-in-the-admin-18-december-2026): current; T29 to T34 closed in the retest at `43a6230`.
 - [Market chart module, 18 December 2026](#market-chart-module-18-december-2026): T24 to T28, see the status update in the section above.
 - [Retest, 18 December 2026](#retest-18-december-2026): redesign, closed.
 - [Redesign, 17 December 2026](#redesign-17-december-2026): first round.
@@ -10,7 +10,30 @@
 
 Tested: branch `market-chart-module` at `3c80536`, web build `uIUkVkgNparxm1MgtlPCA`, migration `0010`. The running web and API source matches the branch (`diff -rq` on the copied folders: no difference).
 
-**Result: fail, one major (T29).** Five minor findings (T30 to T34). Everything else in the task passed. The dev database is back as it was: `tradingview`, sample mode, no key, no real bars, companies as seeded, no enquiries.
+**Result of the first round: fail, one major (T29).** Five minor findings (T30 to T34). Everything else in the task passed. The dev database is back as it was: `tradingview`, sample mode, no key, no real bars, companies as seeded, no enquiries.
+
+## Retest at 43a6230, 18 December 2026
+
+Web and API rebuilt; the running source matches `43a6230` (`diff -rq`: no difference), migration `0010`. I repeated the original steps below.
+
+**Result: pass. T29 to T34 are all closed, and there are no new findings.**
+
+| ID | Status | Evidence from the retest |
+|---|---|---|
+| T29 | Closed | On Create, each case now shows its own field message: `probe test` "Write it like BSE:RELIANCE…", `SAMPLE:X` "SAMPLE: is kept for the invented sample companies…", `NASDAQ:PRB` "BSE and NSE companies belong to India…", `INE002A01019` "This is not a valid ISIN…", `US0378331005` "Indian ISINs start with IN.". A real duplicate (`BSE:ASIANPAINT`) still says "already in the list". Nothing was saved. |
+| T30 | Closed | All three now use each market's own date. With an end date of 17 Dec, at 17 Dec 18:00 UTC both markets are real, with no notice and no refusal. From 20:00 UTC to 18 Dec 04:30 UTC, India is sample and the US real, the notice names India only, and a fetch is allowed for the US only (`open_markets`). At 05:30 UTC both are sample, the notice names both, and the fetch is refused. |
+| T31 | Closed | The caption shows the credit line exactly as written, once: "…Source: Other (test). Chart software: TradingView Lightweight Charts." On a phone: "…Source: Other (test). Chart software: TradingView." The admin help for Data provider now says it is not shown on its own. |
+| T32 | Closed | "Show in the company list" is ticked on Create; the new company saved as "is in the chart's company list". |
+| T33 | Closed | On a sample company, the symbol and ISIN are `readonly` and the market is `disabled`, with a hidden field. A forged save still leaves the row unchanged. |
+| T34 | Closed | The message is now: "…One company keeps one source. To switch, upload again with "Replace this company's real prices" ticked." No double full stop, and no "Correct the file". Replace still works: 60 rows, new source. |
+
+Side effects checked: add, edit, reorder and hide a company; hidden company prices return 404; no upload form on a sample company; a forged upload to a sample company is refused; sample bars unchanged. Own mode made 0 requests to TradingView. T26 (the phone caption wording) is unchanged and stays with the strategist.
+
+Suites: API 343 passed, ruff, format and mypy clean. Web: typecheck and lint clean, 130 passed. e2e, all projects with WebKit: 312 passed, 2 skipped, 11.1 minutes.
+
+Clean-up: test company, its prices and all real bars deleted. Settings and profile restored (`tradingview`, sample mode, no key); only `updated_at` and the id sequence differ from the snapshot. 2080 sample bars, 0 real, 0 enquiries.
+
+## First round at 3c80536
 
 ## Findings
 
