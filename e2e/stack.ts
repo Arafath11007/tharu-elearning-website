@@ -65,7 +65,7 @@ export async function setChartSource(source: ChartSource): Promise<ChartSource> 
   return before as ChartSource;
 }
 
-/** Loads invented daily prices for one company through the API's importer, ending well over 31 days ago. */
+/** Loads invented daily prices for one company through the API's importer, ending well over 35 days ago. */
 export function loadSamplePrices(market: "india" | "us", symbol: string, days = 80): void {
   const lines = ["date,open,high,low,close,volume"];
   const day = new Date(Date.UTC(2026, 0, 5));

@@ -33,7 +33,7 @@ export const LEGAL = {
       {
         heading: "The market chart",
         blocks: [
-          "The Home page can show a price chart supplied by TradingView. It opens on the first company in an alphabetical list, and you can choose another. The list is not a recommendation. Prices are delayed and may be wrong. Do not use them to make a trading decision.",
+          "The Home page can show a price chart of a real company. It opens on the first company in an alphabetical list, and you can choose another. The list is not a recommendation. Prices are delayed, from TradingView, or at least 35 days old, from our own chart, and may be wrong. Do not use them to make a trading decision. [Needs legal review.]",
         ],
       },
       {
@@ -83,8 +83,8 @@ export const LEGAL = {
         heading: "The market chart on the Home page",
         id: "market-chart",
         blocks: [
-          "The Home page can show a price chart from TradingView, a separate company. When the chart is on, your browser gets it directly from TradingView. This starts when you open the Home page, before you choose a company.",
-          "TradingView then receives:",
+          "The Home page can show a price chart of a real company, in one of two ways. Our own chart: the prices come from our server and nothing is sent to anyone else. The TradingView chart: your browser gets the chart directly from TradingView, a separate company. This starts when you open the Home page, before you choose a company. [Needs legal review.]",
+          "When the TradingView chart is on, TradingView receives:",
           ["your IP address", "the address of the page you are on", "the company shown on the chart, including any you choose", "details that browsers send with every request, such as your browser type"],
           "TradingView decides how it uses these details. Its [privacy policy](https://www.tradingview.com/privacy-policy/) explains this. Your details may be handled outside India. [Countries, and TradingView's role under Indian law: lawyer to confirm.]",
           "We do not receive or keep a record of the company you choose. We do not send TradingView anything you write in the enquiry form.",
@@ -95,7 +95,7 @@ export const LEGAL = {
         heading: "Cookies and storage in your browser",
         blocks: [
           "This site sets no advertising or tracking cookies. It may remember in your browser that you closed the announcement or have seen the opening animation. That note stays on your device.",
-          "TradingView's chart may set its own cookies or store data in your browser. [List what it stores, after testing the live site. Lawyer to say whether consent is needed first.]",
+          "The TradingView chart may set its own cookies or store data in your browser. [List what it stores, after testing the live site. Lawyer to say whether consent is needed first.]",
         ],
       },
       {

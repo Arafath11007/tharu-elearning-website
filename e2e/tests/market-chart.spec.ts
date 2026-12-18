@@ -199,8 +199,11 @@ test.describe("with our own chart", () => {
     await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
     await expect(plot(page).locator(".own-chart canvas").first()).toBeVisible();
     const note = page.locator(".chart-note").filter({ visible: true });
-    await expect(note).toContainText(/End-of-day prices to \d+ \w+ 2026, at least 31 days old\. An example, not a recommendation\. Source: Sample data\./);
-    await expect(note.getByRole("link", { name: "TradingView Lightweight Charts" })).toBeVisible();
+    const wide = (page.viewportSize()?.width ?? 0) >= 768;
+    await expect(note).toContainText(wide
+      ? /Daily prices to \d+ \w{3} 2026, at least 35 days old, adjusted for splits\. An example, not a recommendation\. Source: Sample data\. Chart software: TradingView Lightweight Charts\./
+      : /Daily prices to \d+ \w{3} 2026, 35\+ days old\. Not a recommendation\. Source: Sample data\. Chart: TradingView\./);
+    await expect(note.getByRole("link", { name: wide ? "TradingView Lightweight Charts" : "TradingView", exact: true })).toBeVisible();
     await expect(page.locator("iframe")).toHaveCount(0);
     await page.getByRole("button", { name: /^Move/ }).click();
     await expect(page.getByRole("button", { name: "Done" })).toBeFocused();
@@ -213,7 +216,8 @@ test.describe("with our own chart", () => {
     await expect(plot(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
     await page.getByRole("button", { name: /^Company shown/ }).click();
     await page.getByRole("option", { name: /^Axis Bank/ }).click();
-    await expect(page.getByText("No prices loaded yet for Axis Bank. This is a practice chart: the company and prices are invented.")).toBeVisible();
+    await expect(page.locator(".chart-note", { hasText: "No prices loaded yet for Axis Bank. Choose another company. Below is a practice chart with an invented company and prices." })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Move/ })).toHaveCount(0);
     await expect(page.locator(".practice")).toBeVisible();
     await page.getByRole("button", { name: /^Company shown/ }).click();
     await page.getByRole("option", { name: /^Asian Paints/ }).click();

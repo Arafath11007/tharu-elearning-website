@@ -173,6 +173,7 @@ it("picks the chart provider from the admin's source", () => {
 
 const BARS = {
   market: "india", symbol: "BSE:ASIANPAINT", currency: "INR", source: "Sample data", last_date: "2026-11-13",
+  adjustment: "splits",
   bars: [{ date: "2026-11-13", open: 10, high: 12, low: 9, close: 11, volume: 5 }],
 };
 const answer = (body: unknown, status = 200) =>
@@ -193,8 +194,12 @@ it("draws our own chart from our prices, with its date, source and credit, and n
   expect(vi.mocked(fetch).mock.calls[0][0]).toBe(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/market/bars?market=india&symbol=BSE%3AASIANPAINT`);
   expect(plot()).toHaveAttribute("data-state", "ready");
   expect(frame()).toBeNull();
-  expect(screen.getByText(/End-of-day prices to 13 November 2026, at least 31 days old\. An example, not a recommendation\. Source: Sample data\./)).toBeVisible();
+  expect(document.querySelector(".chart-note .max-md\\:hidden")).toHaveTextContent(
+    "Daily prices to 13 Nov 2026, at least 35 days old, adjusted for splits. An example, not a recommendation. Source: Sample data. Chart software: TradingView Lightweight Charts.",
+  );
+  expect(screen.getByText(/^Daily prices to 13 Nov 2026, 35\+ days old\. Not a recommendation\. Source: Sample data\. Chart:/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "TradingView Lightweight Charts" })).toHaveAttribute("href", "https://www.tradingview.com/");
+  expect(screen.getByRole("img", { name: "Asian Paints, daily prices in rupees to 13 November 2026" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "What TradingView receives" })).toBeNull();
   // Hollow up, filled down, one ink: no colour of its own.
   const [style] = drawing.series as Record<string, string>[];
@@ -210,9 +215,11 @@ it("says plainly when a company has no prices yet, and keeps the company button"
   open("own");
   await settle();
   expect(plot()).toHaveAttribute("data-state", "practice");
-  expect(screen.getByText(/^No prices loaded yet for Asian Paints\. This is a practice chart: the company and prices are/)).toBeVisible();
+  const text = "No prices loaded yet for Asian Paints. Choose another company. Below is a practice chart with an invented company and prices. An example, not a recommendation.";
+  expect(screen.getByText(text, { selector: ".chart-note" })).toBeVisible();
+  expect(screen.getByText(text, { selector: "[role=status]" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Company shown/ })).toBeVisible();
-  expect(screen.getByRole("button", { name: /^Move/ })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: /^Move/ })).toBeNull();
 });
 
 it("falls back to the practice chart when our prices do not arrive", async () => {
@@ -221,4 +228,11 @@ it("falls back to the practice chart when our prices do not arrive", async () =>
   await settle();
   expect(plot()).toHaveAttribute("data-state", "practice");
   expect(screen.getByRole("button", { name: "Try the market chart again" })).toBeVisible();
+});
+
+it("leaves out the split adjustment when the prices are raw", async () => {
+  answer({ ...BARS, adjustment: "raw" });
+  open("own");
+  await settle();
+  expect(screen.getByText(/^Daily prices to 13 Nov 2026, at least 35 days old\. An example/)).toBeInTheDocument();
 });

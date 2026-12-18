@@ -76,9 +76,11 @@
   .plot[data-state="ready"] > :is(iframe, .own-chart) { opacity: 1; }
   /* The chart starts under the logo and runs to the right edge of the window. */
   @media (width >= 75rem) {
-    .plot > :is(iframe, .own-chart) { left: calc(var(--side) - 12px); width: calc(100% - var(--side) + 14px); }
+    .plot > iframe { left: calc(var(--side) - 12px); width: calc(100% - var(--side) + 14px); }
     .plot:not([data-state="practice"])::after { content: ""; position: absolute; inset: 0 auto 0 0; z-index: 1; width: calc(var(--side) - 10px); background: var(--ground); }
   }
+  /* Our own chart starts at the page margin, like the practice chart's drawing. */
+  @media (width >= 64rem) { .plot > .own-chart { left: var(--side); width: calc(100% - var(--side)); } }
   .plot-tap { position: absolute; inset: 0; z-index: 2; cursor: pointer; touch-action: pan-y; }
   .plot[data-moving]::before { content: ""; position: absolute; inset: 0 0 auto; z-index: 3; height: 3px; background: var(--color-turmeric); }
   .plot-loading {

@@ -8,6 +8,7 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { IChartApi } from "lightweight-charts";
 import { longDate } from "@/lib/format";
+import type { Market } from "@/lib/companies";
 import type { ChartProps, MarketBars } from "./market-chart";
 
 /** The same wait as TradingView's first answer. */
@@ -15,6 +16,8 @@ const WAIT_MS = 15_000;
 
 /** Candles in view at first: the practice chart's counts. The rest is a drag away once the visitor moves the chart. */
 const shown = (width: number) => (width >= 1024 ? 68 : 36);
+
+const CURRENCY: Record<Market, string> = { india: "rupees", us: "dollars" };
 
 const barsAddress = ({ market, company }: Pick<ChartProps, "market" | "company">) =>
   `${process.env.NEXT_PUBLIC_API_URL}/api/v1/market/bars?${new URLSearchParams({ market, symbol: company.symbol })}`;
@@ -45,18 +48,29 @@ export function OwnChart({ market, company, moving, onReady, onFail, onEmpty }: 
       const style = getComputedStyle(box.current);
       const name = (property: string) => style.getPropertyValue(property).trim();
       const [ground, ink, quiet, rule] = ["--ground", "--on", "--on-2", "--rule"].map(name);
+      const locale = market === "india" ? "en-IN" : "en-US";
+      const decimals = (digits: number) => new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
       const made = library.createChart(box.current, {
         autoSize: true,
         layout: {
           background: { type: library.ColorType.Solid, color: ground }, textColor: quiet,
           fontFamily: style.fontFamily, fontSize: 13, attributionLogo: false,
         },
-        grid: { vertLines: { color: rule }, horzLines: { color: rule } },
+        grid: { vertLines: { visible: false }, horzLines: { color: rule } },
+        leftPriceScale: { visible: false },
         rightPriceScale: { borderColor: rule },
         timeScale: { borderColor: rule, rightOffset: 2 },
         crosshair: { vertLine: { color: quiet, labelBackgroundColor: ink }, horzLine: { color: quiet, labelBackgroundColor: ink } },
         handleScroll: false, handleScale: false,
-        localization: { locale: market === "india" ? "en-IN" : "en-US" },
+        localization: {
+          locale,
+          // Two decimals where a price is read, in the crosshair; whole numbers on the axis unless the range is narrow.
+          priceFormatter: (price: number) => decimals(2).format(price),
+          tickmarksPriceFormatter: (prices: number[]) => {
+            const whole = Math.max(...prices) - Math.min(...prices) > 20;
+            return prices.map((price) => decimals(whole ? 0 : 2).format(price));
+          },
+        },
       });
       // Hollow when the close is up, filled when it is down. Never red and green.
       const candles = made.addSeries(library.CandlestickSeries, {
@@ -67,8 +81,8 @@ export function OwnChart({ market, company, moving, onReady, onFail, onEmpty }: 
       const count = prices.bars.length;
       made.timeScale().setVisibleLogicalRange({ from: count - shown(box.current.clientWidth), to: count + 1 });
       chart.current = made;
-      box.current.setAttribute("aria-label", `${company.name}, daily prices to ${longDate(prices.last_date, true)}`);
-      drew({ source: prices.source, lastDate: prices.last_date });
+      box.current.setAttribute("aria-label", `${company.name}, daily prices in ${CURRENCY[market]} to ${longDate(prices.last_date, true)}`);
+      drew({ source: prices.source, lastDate: prices.last_date, adjusted: prices.adjustment === "splits" });
     })().catch(() => {
       if (!gone) fail();
     });

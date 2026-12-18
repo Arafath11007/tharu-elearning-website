@@ -87,7 +87,7 @@ export function CompanyPicker({ market, chosen, own, onChoose, onClose }: Props)
         <div id="companies" role="listbox" aria-label="Companies">
           {groups.map(({ side, title, age, found }) => (
             <div key={side} role="group" aria-labelledby={`companies-${side}`}>
-              <div id={`companies-${side}`} className="company-group">{title} <span>{own ? "End-of-day, at least 31 days old" : age}</span></div>
+              <div id={`companies-${side}`} className="company-group">{title} <span>{own ? "Daily prices, at least 35 days old" : age}</span></div>
               <div className="company-columns" role="presentation">
                 {found.map((company) => (
                   <div

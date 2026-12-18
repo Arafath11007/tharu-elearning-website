@@ -4,7 +4,6 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import Link from "next/link";
 import { LOADER_END } from "@/lib/boot";
 import { type Company, type Market, COMPANIES } from "@/lib/companies";
-import { longDate } from "@/lib/format";
 import { CompanyPicker } from "./company-picker";
 import type { ChartProps, ChartSource, Drawn } from "./market-chart";
 import { OwnChart } from "./own-chart";
@@ -32,6 +31,34 @@ function whenIdle(start: () => void): () => void {
     removeEventListener(LOADER_END, wait);
     stop();
   };
+}
+
+const emptyText = (name: string) =>
+  `No prices loaded yet for ${name}. Choose another company. Below is a practice chart with an invented company and prices. An example, not a recommendation.`;
+
+const TRADINGVIEW_LINK = { href: "https://www.tradingview.com/", rel: "noopener nofollow", target: "_blank" } as const;
+
+/** "2026-04-24" → "24 Apr 2026" */
+const shortDate = (iso: string) => {
+  const [year, month, day] = iso.split("-").map(Number);
+  return `${day} ${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[month - 1]} ${year}`;
+};
+
+/** Our own chart's note: a long one from 48rem, a short one on phones. Lightweight Charts' licence asks for the link. */
+function OwnNote({ drawn }: { drawn: Drawn | null }) {
+  const to = drawn ? ` to ${shortDate(drawn.lastDate)}` : "";
+  const source = drawn ? ` Source: ${drawn.source}.` : "";
+  return (
+    <p className="chart-note needs-js">
+      <span className="max-md:hidden">
+        Daily prices{to}, at least 35 days old{drawn?.adjusted ? ", adjusted for splits" : ""}. An example, not a recommendation.{source}{" "}
+        <span className="inline-block">Chart software: <a {...TRADINGVIEW_LINK}>TradingView Lightweight Charts</a>.</span>
+      </span>
+      <span className="md:hidden">
+        Daily prices{to}, 35+ days old. Not a recommendation.{source} Chart: <a {...TRADINGVIEW_LINK}>TradingView</a>.
+      </span>
+    </p>
+  );
 }
 
 /** The chart provider for a source. `off` has none: then nothing is asked from outside. */
@@ -65,7 +92,7 @@ export function MarketDesk({ source, practice }: { source: ChartSource; practice
   // The company button stays when a company has no prices, so the visitor can choose another.
   const controls = state !== "off" && state !== "failed";
   const practising = !controls || state === "empty";
-  const age = (side: Market) => (own ? "End-of-day prices, at least 31 days old" : COMPANIES[side].age);
+  const age = (side: Market) => (own ? "Daily prices, at least 35 days old" : COMPANIES[side].age);
 
   // The boot script has already coloured the page. This is for arriving from another page, and for the controls.
   useLayoutEffect(() => {
@@ -137,7 +164,7 @@ export function MarketDesk({ source, practice }: { source: ChartSource; practice
   function empty() {
     setMoving(false);
     setState("empty");
-    setAnnouncement(`No prices loaded yet for ${company.name}. This is a practice chart.`);
+    setAnnouncement(emptyText(company.name));
   }
 
   function retry() {
@@ -170,17 +197,12 @@ export function MarketDesk({ source, practice }: { source: ChartSource; practice
                 <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 6l5 5 5-5" /></svg>
               </span>
             </button>
-            <button ref={moveButton} type="button" className="move-button needs-js" data-on={moving ? "" : undefined} disabled={state !== "ready"} onClick={() => setMoving(!moving)}>
+            {state === "empty" ? null : <button ref={moveButton} type="button" className="move-button needs-js" data-on={moving ? "" : undefined} disabled={state !== "ready"} onClick={() => setMoving(!moving)}>
               {moving ? "Done" : <>Move<span className="max-md:sr-only">&nbsp;the chart</span></>}
-            </button>
+            </button>}
             {own ? (
               state === "empty" ? null : (
-                <p className="chart-note needs-js">
-                  End-of-day prices{drawn ? ` to ${longDate(drawn.lastDate, true)}` : ""}, at least 31 days old. An example, not a recommendation.
-                  {drawn ? ` Source: ${drawn.source}.` : ""}{" "}
-                  {/* The licence of Lightweight Charts asks for this link. */}
-                  <span className="md:inline-block">Drawn with <a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank">TradingView Lightweight Charts</a>.</span>
-                </p>
+                <OwnNote drawn={drawn} />
               )
             ) : (
               <p className="chart-note needs-js">
@@ -195,9 +217,9 @@ export function MarketDesk({ source, practice }: { source: ChartSource; practice
         ) : null}
         <p className={`chart-note ${practising ? "" : "only-without-js"}`}>
           {state === "failed" ? "The market chart did not load. This is a practice chart: the" : null}
-          {state === "empty" ? `No prices loaded yet for ${company.name}. This is a practice chart: the` : null}
-          {state !== "failed" && state !== "empty" ? "Practice chart. The" : null} company and prices are
-          invented. An example, not a recommendation.{" "}
+          {state === "empty" ? emptyText(company.name) : (
+            <>{state === "failed" ? null : "Practice chart. The"} company and prices are invented. An example, not a recommendation.</>
+          )}{" "}
           {state === "failed" ? <button type="button" className="text-button standalone" onClick={retry}>Try the market chart again</button> : null}
         </p>
         <p className="sr-only" role="status">{announcement}</p>

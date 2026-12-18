@@ -421,13 +421,18 @@ export interface components {
              */
             source: string | null;
             /**
+             * Adjustment
+             * @description splits: adjusted for splits and bonus issues, not dividends. raw: as traded. Null when bars is empty.
+             */
+            adjustment: ("raw" | "splits") | null;
+            /**
              * Last Date
              * @description The date of the last bar. Null when bars is empty.
              */
             last_date: string | null;
             /**
              * Bars
-             * @description Daily, oldest first, none newer than today minus 31 days in the market's time zone.
+             * @description Daily, oldest first, none newer than today minus 35 days in the market's time zone.
              */
             bars: components["schemas"]["BarOut"][];
         };

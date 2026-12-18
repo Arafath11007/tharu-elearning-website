@@ -6,7 +6,7 @@ export type ChartSource = components["schemas"]["ProfileOut"]["market_chart_sour
 export type MarketBars = components["schemas"]["MarketBars"];
 
 /** What a chart says once it has drawn. TradingView says nothing; our own chart names its prices. */
-export type Drawn = { source: string; lastDate: string };
+export type Drawn = { source: string; lastDate: string; adjusted: boolean };
 
 /**
  * What every chart provider gets: components/tradingview-chart.tsx and components/own-chart.tsx. market-desk.tsx picks one.
