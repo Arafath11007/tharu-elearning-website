@@ -1,8 +1,89 @@
 # Test review
 
-- [Retest, 18 December 2026](#retest-18-december-2026): current.
+- [Market chart module, 18 December 2026](#market-chart-module-18-december-2026): current.
+- [Retest, 18 December 2026](#retest-18-december-2026): redesign, closed.
 - [Redesign, 17 December 2026](#redesign-17-december-2026): first round.
 - [First version, 16 December 2026](#first-version-16-december-2026): closed.
+
+# Market chart module, 18 December 2026
+
+Tested: branch `market-chart-module` at `5bac0f1`, web build `PtNY7wNrEOwCoPc69okQn`, migration `0007`. The running web and API source is the same as the branch.
+
+**Result: pass.** No blocker or major finding. Five minor findings (T24 to T28). The dev database is back on `tradingview`, with `market_bars` empty and no enquiries.
+
+## Findings
+
+| ID | Severity | Finding | Owner | State |
+|---|---|---|---|---|
+| T24 | Minor | The own chart pushes itself down when its caption arrives | frontend-developer | Open |
+| T25 | Minor | Privacy says we do not receive the chosen company, which is untrue in own mode | strategist | Open |
+| T26 | Minor | On phones the own caption says "Chart: TradingView." | strategist, ui-ux-engineer | Open |
+| T27 | Minor | A symbol loaded from two sources is captioned with one of them | backend-developer | Open |
+| T28 | Minor | Two importer and API messages are not plain | backend-developer | Open |
+
+### T24. The own chart pushes itself down when its caption arrives
+
+- **Steps:** source `own`, sample prices for Asian Paints, open Home at 390 px.
+- **Expected:** the chart stays where it is. **Actual:** when the prices arrive, the caption grows from the loading text to four lines and the chart moves down. Measured: 20 px at 360, 19 at 390, 0 at 768, 11 at 1440.
+- **Evidence:** Lighthouse layout shift is 0.05 in all three runs, all from `div.plot`. In TradingView mode it is 0.025, and with the chart off 0. Still under 0.1.
+
+### T25. Privacy says we do not receive the chosen company
+
+- `/privacy`, "The market chart on the Home page", says: "We do not receive or keep a record of the company you choose."
+- In own mode the browser asks our API for `market/bars?symbol=…` for each company chosen, so we do receive it. We do not keep it: the API logs only `GET /api/v1/market/bars 200`, without the query or the address (76 such lines checked). A reverse proxy in production may log the full address, query included, unless it is set not to.
+- Suggested: "In our own chart, your browser asks our server for the company's prices. We do not keep a record of which company you chose."
+- The Disclaimer is right for every mode.
+
+### T26. On phones the own caption says "Chart: TradingView."
+
+- At 320 and 390 px: "Daily prices to 13 Nov 2026, 35+ days old. Not a recommendation. Source: Sample data. Chart: TradingView."
+- On a page whose other mode is the TradingView chart, this reads as if the prices came from TradingView. The phone text also leaves out "adjusted for splits", which the desktop caption gives.
+- Desktop says "Chart software: TradingView Lightweight Charts", which is clear.
+
+### T27. A symbol loaded from two sources is captioned with one of them
+
+- **Steps:** load days for BSE:TCS with `--source "Source A"`, then reload one of them with `--source "Source B"`.
+- **Actual:** both loads are accepted, the bars come from two sources, and the API and caption say only "Source: Source B".
+- **Expected:** refuse a second source for a symbol, as the importer already does for a second adjustment mode, or name both.
+
+### T28. Two messages are not plain
+
+- A price that is not a number: `Not loaded: t.csv line 2: [<class 'decimal.ConversionSyntax'>]`. The other errors name the problem plainly, for example "prices must be numbers".
+- `market/bars?market=india` without `symbol` gives 422 with `field: body`, "Check the details sent.", instead of naming `symbol`.
+- A file with only the header prints "Loaded 0 days" and succeeds. It does no harm.
+
+## What passed
+
+| Check | Result |
+|---|---|
+| Off | Practice chart. No request to TradingView, to `market/bars` or for the chart library, also when arriving from About |
+| TradingView | As in the retest above. The full browser run covers it |
+| Own | 0 requests to TradingView at 320, 390 and 1440, both markets. One request to our API. The library loads only in this mode (62 KB) |
+| 35-day cutoff, API | Today 18 December 2026: bars on 12 and 13 November are returned, and 16 November and 17 December are not. `last_date` is 13 November, for India and the US. The time zone cases are in pytest (`test_cutoff_follows_each_market_midnight_not_utc`, New York summer time) |
+| 35-day cutoff, page | With prices loaded to 17 December, the chart and caption end at "13 Nov 2026", and the chart label reads "to 13 November 2026" |
+| Adjustment | `splits`: the caption says "adjusted for splits". `raw`: it does not. Loading `splits` onto a `raw` symbol is refused, and so is any other value |
+| Importer refuses | Wrong header or column order, weekend, future date, repeated date, high below close, zero or negative values, NaN and inf, text, other date formats, a symbol outside the list or in the other market, an empty source, and a file over 20 MB (26 MB tried). A 40 % jump loads with a warning. Loading a day again replaces it |
+| API | Unknown symbol 404, injected text 404, bad market 422. Only the site's origin is allowed by CORS |
+| Empty state | Infosys without prices: "No prices loaded yet for Infosys. Choose another company." over the practice chart, also read aloud. No Move button. Choosing TCS then draws it |
+| Error state | 500, refused, bad JSON: practice chart and "Try again" in about 1.3 s. No answer: after 16.3 s |
+| Captions | No sideways scroll at 320, 390 or 1440. Desktop: 2 to 3 lines. Phones: 4 lines at 390, 5 at 320. axe clean on all six |
+| Move/Done | Before Move, wheel and finger scroll the page over the chart. After Move, a mouse drag pans the chart and the wheel zooms it, in Chromium, Firefox and WebKit, and a finger pans it on a phone. Moving the pointer away ends it |
+| T23 in own mode | After a click inside the chart, one Tab leaves it. The chart has no tab stops of its own |
+| Lighthouse, Home, own mode | Three runs, mobile, first visit, 5 s after load: performance 100 in every run, LCP 905 to 906 ms, blocking 22 to 58 ms, layout shift 0.05 (T24). Accessibility, best practices and SEO 100 |
+
+## Suites
+
+| Suite | Result |
+|---|---|
+| API | 252 passed. Ruff, format and mypy clean |
+| Web | 124 passed. Types and lint clean |
+| Browser, all projects including WebKit | 284 passed, 2 skipped (layout shift is measured only in Chromium), none failed, 9.5 min |
+
+## Not checked
+
+- A real data source or licence: there is none yet.
+- The importer with a real exchange file, and the ISIN mapping.
+- A real phone and a screen reader on the own chart.
 
 # Retest, 18 December 2026
 
