@@ -171,3 +171,94 @@ Keep the list, the TradingView policy paragraph and "We do not receive or keep a
 
 ### Question only the owner can answer
 - None new. The data licence for `own` (README, Open) is still the owner's choice.
+
+## 9. Market data and chart companies in the admin, and the sample and real captions (branch market-chart-module, 42d8e8d, 18 December 2026)
+
+Read against brief section 15 and `docs/modules/market-chart/README.md`. Words only; the developers make the changes.
+
+### Verdict
+The admin is close. Most help text is plain and says what to do. Four things must change before release: the sample caption names a real company but does not say the prices are not that company's; the Disclaimer says every own-chart price is "at least 35 days old", which is false in sample mode; the CSV upload errors still use developer words ("bars", "splits or raw", "choose replace"); and the fetch result shows error class names (for example "ConnectTimeout") to Rajesh.
+
+### What works (keep)
+- "Data provider", "Credit line", "Licence reference": plain names, each says where it is shown or that it is not shown.
+- The licence tick label and its help ("Tick only when the licence says, in writing...") are exactly right.
+- The API key help: kept secret, never shown again, empty keeps it, REMOVE deletes it.
+- "Companies are never deleted" and the untick-to-hide rule, said both in the help and in the save message.
+- Save messages name the result: "Saved. Our own chart shows sample prices." Keep this pattern.
+- The ISIN error that explains the check digit and says where to copy it from.
+
+### Blockers
+**B1. Sample caption, Home, 768 px and up** (`market-desk.tsx`). The chart is titled with a real name such as Reliance Industries. "Sample prices, not real" can be read as "these are Reliance's prices, but sample". Say whose they are not, and keep the not-a-recommendation line the real caption has.
+> Invented prices, not the real prices of this company. An example for learning to read a chart, not a recommendation. Chart software: [TradingView Lightweight Charts].
+
+**Below 768 px** (two lines at 360 px; check on a screenshot):
+> Invented prices, not this company's real ones. Not a recommendation. Chart software: [TradingView].
+
+**Chart label for screen readers** (`own-chart.tsx`, `aria-label`):
+> {company}, invented prices, not real
+
+"Invented" is the word the admin choice, the README and the Disclaimer already use; "sample" alone reads like a free trial.
+
+**B2. Disclaimer, "The market chart"** (`legal.ts`; needs legal review). Replace the paragraph:
+> The Home page can show a price chart of a real company. It opens on the first company in an alphabetical list, and you can choose another. The list is not a recommendation. The chart shows either delayed prices from TradingView, real prices at least 35 days old from our own chart, or invented prices that are labelled as invented. Real prices may be wrong. Do not use any of them to make a trading decision. [Needs legal review.]
+
+Also "Examples": change "The charts in the site's examples use invented names and synthetic prices." to "The practice charts use invented names and invented prices." (one word for one thing).
+
+**B3. CSV upload errors** (`market_import.py`, shown after "Nothing was loaded."). Replace:
+| Now | Replace with |
+|---|---|
+| `{symbol} is stored as {a}, not {b}. Choose replace to delete its bars and load these instead` | `The prices already stored for this company are "{label a}", and this file says "{label b}". To switch, tick "Replace this company's real prices" and upload again` (labels from `ADJUSTMENT_CHOICES`) |
+| `{symbol} is stored from '{a}', not '{b}'. One company keeps one source: choose replace...` | `The prices already stored for this company came from "{a}", not "{b}". One company keeps one source. To switch, tick "Replace this company's real prices" and upload again` |
+| `Unknown adjustment ...: use splits or raw` | `Choose how the prices are adjusted` (same as the form check) |
+| `Name where the prices came from` | `Fill in where the prices came from` (same as the form check) |
+| `{date} is a Saturday: exchanges are closed` | `{date} is a Saturday. Exchanges are closed then, so remove that line` |
+| `{date} is in the future` | `{date} is in the future. Remove that line` |
+| `{where}: needs 6 values` | `{where}: needs 6 values, separated by commas: date, open, high, low, close, volume` |
+| `not a text file. Save it as CSV (UTF-8)` | `this is not a CSV file. In Excel, choose Save As, then "CSV UTF-8"` |
+Dates in these messages: write them as "31 Jan 2025", not "2025-01-31".
+
+**B4. Fetch result and errors** (`market_fetch.py`, shown as "Last fetch" on Market data).
+| Now | Replace with |
+|---|---|
+| `Could not reach the provider (ConnectTimeout)` | `Could not reach the provider. Check the internet connection of the server, then use Fetch now again` (keep the class name in the log only) |
+| `The provider answered with error {code}` | `The provider sent back an error ({code}). Try again in an hour; if it happens again, send this message to the provider's support` |
+| `The provider did not answer within 20 seconds` | `The provider did not answer in time. Try Fetch now again later` |
+| `The provider refused the API key, or the plan does not include this` | `The provider did not accept the API key, or your plan does not include these prices. Copy the key again from your provider account, or check your plan` |
+| `{n} warnings to check (large moves or extra decimals).` | `{n} days to check: the price moved more than 40 % in a day (often a split), or has more decimals than usual. They are shown on the chart; check them against the company's announcements.` |
+| `No active company matched, so nothing was fetched.` | `Nothing was fetched: no company is ticked "Show in the company list".` |
+
+### Should fix
+**S1. Fetch refusals** (`refusal()`). Each says what to do:
+- "Fetching runs only in real data mode." -> "Set Prices to real prices and save, then fetch."
+- "Fetching runs only once the licence is confirmed." -> "Tick the licence box and save, then fetch."
+- "Choose Twelve Data or Massive as the provider to fetch prices." -> "Set Where prices come from to Twelve Data or Massive and save. With CSV files, upload prices on each company's page instead."
+- "Save the provider's API key first." -> "Paste the API key and save, then fetch."
+
+**S2. Market data, "Prices" help.** It refers to "the licence part below"; the section is called "The licence for real prices". And it asks him to know a setting on another page. Replace:
+> Sample prices: invented, and the chart says so. Real prices: only after every box under "The licence for real prices" is filled in and ticked. This shows only when Home is set to "Our own chart" (Profile, Market chart on Home).
+
+Error on `data_mode`: "Real prices need every box under "The licence for real prices" filled in and the licence ticked. Until then, choose sample prices."
+
+**S3. Choices** (`DATA_MODE_CHOICES`): "Sample prices (invented, labelled as samples)" -> "Sample prices: invented, and labelled as invented". "Real prices (needs a data licence)" -> "Real prices: needs a data licence". `PROVIDER_CHOICES` "Massive, formerly Polygon (the site fetches US prices)" -> "Massive, formerly Polygon (the site fetches US prices only)".
+
+**S4. Chart company help.**
+- "ISIN" label -> "ISIN (the company's international code)".
+- Symbol help: fix "Write & as _ , for example" to "Write & as _, for example BSE:M_M for M&M." and drop "in capitals" (the admin capitalises it).
+- Duplicate error: "This could not be saved. Is this symbol already in the list for this market?" -> "Not saved: this symbol is already in the list for this market. Open that company instead."
+
+**S5. Upload help on the company page.** "The prices are stored as real prices and show only when "Market data" is set to real prices." is fine. Change "Where the prices came from" help to: "The provider's name, for example BSE bhavcopy. Shown under the chart. Use the same words every time for this company." The adjustment help: "Exchange files are as traded. Most providers send prices adjusted for splits. Use the same choice every time for this company."
+
+**S6. Upload result warnings header** -> "Loaded, but check these days against the company's announcements of splits and bonus issues:"; the warning "{date}: a price has 3 decimals" -> "{date}: a price has 3 decimals; usual is 2."
+
+### Polish
+- "Fetch prices from the provider" heading and "Fetch now" button agree; keep. Result page "Fetching has started" agrees too.
+- "A fetch is running now. Open this page again in a few minutes" -> "A fetch is running. Reload this page in a few minutes to see the result."
+
+### Privacy
+Still fits both modes: in sample and real mode the prices come from our server and nothing goes to TradingView. One line needs a word: "When the chart is off, or your browser blocks it, the page shows a practice chart with invented prices." -> add "Our own chart can also show invented prices; it says so under the chart." (needs legal review). The data provider never receives visitor data (the server fetches); add, if the lawyer wants it: "When we fetch prices from a data provider, our server asks for them; no visitor details are sent." [Needs legal review.]
+
+### Consistency check
+The README and code say 35 days; section 8 of this file said 31. 35 is current; ignore 31 in section 8.
+
+### Only the owner can answer
+- None new. Which provider and licence he uses is still his choice.
